@@ -210,6 +210,42 @@ function SampleRanking() {
   );
 }
 
+
+// Plain-language answer to "what do you measure?", ahead of the detail below.
+const SUMMARY_ROWS = [
+  { what: "Price against your budget", see: "Asking price, and how far it is over or under your budget", how: "0 to 100 score" },
+  { what: "Space", see: "Floor area and flat type", how: "0 to 100 score" },
+  { what: "Lease left", see: "Years remaining on the lease", how: "0 to 100 score" },
+  { what: "Fair price", see: "How far the asking price is above or below an estimate from past resale sales, with a likely range", how: "A plain label. It becomes a 0 to 100 score only if you rank it as a priority" },
+  { what: "Bus and train", see: "Time to your first bus or train, backup entry time, direct bus corridors, extra corridors with one transfer, and MRT/LRT stations within 30 minutes", how: "“Better than X% of HDB blocks”, across Singapore and in the block’s town" },
+  { what: "Driving", see: "Drive to a major road, plus route choice, peak-hour delay and parking", how: "Drive to a major road: “Better than X% of HDB blocks”. The rest: 0 to 100 scores" },
+  { what: "Schools", see: "Schools within 1 km and 2 km, and the distance to schools you name", how: "Points: 15 per school within 1 km, 5 per school from 1 to 2 km, up to 100" },
+  { what: "Your regular places", see: "Journey time from each flat to the places you add", how: "Minutes. A 0 to 100 score only if you rank it as a priority" },
+] as const;
+
+function MeasureSummary() {
+  return (
+    <section id="everything-we-measure" className="nh-method-section nh-method-summary" aria-labelledby="summary-heading">
+      <h2 id="summary-heading">Everything we measure</h2>
+      <p className="nh-method-question">The short version. The full rules for each one are further down the page.</p>
+      <div className="nh-method-summary-wrap">
+        <table>
+          <thead>
+            <tr><th scope="col">Measure</th><th scope="col">What you see</th><th scope="col">How it is compared</th></tr>
+          </thead>
+          <tbody>
+            {SUMMARY_ROWS.map((row) => (
+              <tr key={row.what}><th scope="row">{row.what}</th><td>{row.see}</td><td>{row.how}</td></tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p className="nh-method-note">Every flat is judged on its own data. A flat is never marked up or down because of the other flats on your shortlist.</p>
+      <ScoreKey />
+    </section>
+  );
+}
+
 export default function HowFlatsAreEvaluatedPage() {
   const twoWeights = rescaledWeights([true, true, false]);
   return (
@@ -218,6 +254,7 @@ export default function HowFlatsAreEvaluatedPage() {
         <nav className="nh-method-nav" aria-label="On this page">
           <p>ON THIS PAGE</p>
           <ul>
+            <li><a href="#everything-we-measure">Everything we measure</a></li>
             <li><a href="#from-evidence">From evidence to your ranking</a></li>
             {methodology.map((item) => <li key={item.id}><a href={`#${item.id}`}>{item.label}</a></li>)}
             <li><a href="#block-comparisons">Comparing blocks across Singapore</a></li>
@@ -235,8 +272,9 @@ export default function HowFlatsAreEvaluatedPage() {
                 <div key={title}><h2><Icon size={17} aria-hidden="true" /> {title}</h2><p>{text}</p></div>
               ))}
             </div>
-            <ScoreKey />
           </header>
+
+          <MeasureSummary />
 
           <section id="from-evidence" className="nh-method-section" aria-labelledby="from-evidence-heading">
             <h2 id="from-evidence-heading">From evidence to your ranking</h2>
@@ -267,9 +305,9 @@ export default function HowFlatsAreEvaluatedPage() {
                 <p className="nh-method-note">With two priorities the weights become {Math.round(twoWeights[0] * 100)}% and {Math.round(twoWeights[1] * 100)}%. With one, it is 100%.</p>
               </div>
               <div className="nh-method-card">
-                <h3>Coverage and ties</h3>
+                <h3>Missing data and close calls</h3>
                 <div className="nh-method-points-block">
-                  <h4>Coverage</h4>
+                  <h4>When a priority can’t be scored</h4>
                   <ul className="nh-method-points">
                     <li><span className="nh-method-pointtag nh-method-pointtag-meaning">Meaning</span><span>How many of your priorities could be scored for a flat.</span></li>
                     <li><span className="nh-method-pointtag nh-method-pointtag-example">Example</span><span>You rank affordability, space and public transport. Transport can’t be assessed for one flat, so only 2 of 3 are scored: coverage is 67%.</span></li>
@@ -278,7 +316,7 @@ export default function HowFlatsAreEvaluatedPage() {
                   </ul>
                 </div>
                 <div className="nh-method-points-block">
-                  <h4>Practical tie</h4>
+                  <h4>When flats are too close to call</h4>
                   <ul className="nh-method-points">
                     <li><span className="nh-method-pointtag nh-method-pointtag-meaning">Meaning</span><span>Flats that are too close to separate.</span></li>
                     <li><span className="nh-method-pointtag nh-method-pointtag-rule">Rule</span><span>The best and worst overall fit across your shortlist are within {TIE_THRESHOLD} points.</span></li>
