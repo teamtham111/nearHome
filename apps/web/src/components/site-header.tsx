@@ -25,26 +25,26 @@ export function SiteHeader({ demoMode = false }: { demoMode?: boolean }) {
 
   return (
     <header className="sticky top-0 z-40 border-b border-[#d7e1dc]/80 bg-white/95 backdrop-blur">
-      <div className="nh-page-grid flex min-h-[76px] items-center gap-4 py-3">
+      <div className="nh-page-grid flex min-h-[56px] items-center gap-3 py-2 md:min-h-[68px] md:gap-4">
         <Link href="/" className="inline-flex items-center gap-1.5 rounded-md text-[25px] font-extrabold tracking-[-1.2px] text-[#087b72] focus:outline-none focus:ring-2 focus:ring-teal-600 focus:ring-offset-2" onClick={() => setOpen(false)}>
           <Home size={21} strokeWidth={2.1} aria-hidden="true" />
           <span>nearhome<span className="text-[#e1a74e]">.</span></span>
           {demoMode && <span className="nh-badge-demo" aria-label="Demo data mode">Demo data</span>}
         </Link>
 
-        {!isWorkflow && !isMethod && <nav className={`ml-auto min-w-0 flex-wrap items-center justify-end gap-2 sm:gap-5 text-[12px] sm:text-[13px] text-[#344742] md:gap-7 ${isHomepage ? "flex" : "hidden md:flex"}`} aria-label="Primary navigation">
+        {!isWorkflow && !isMethod && <nav className="ml-auto hidden min-w-0 flex-wrap items-center justify-end gap-7 text-[15px] text-[#344742] md:flex" aria-label="Primary navigation">
           {visibleLinks.map((link) => (
-            <Link key={link.href} href={link.href} className={`py-2 font-medium transition focus:outline-none focus:ring-2 focus:ring-teal-600 focus:ring-offset-2 ${isHomepage ? "rounded-[4px] border border-[#bdcbc5] px-3 sm:px-4" : ""} ${pathname === link.href ? "text-[#087b72]" : "hover:text-[#087b72]"}`}>
+            <Link key={link.href} href={link.href} className={`py-3 font-medium underline-offset-4 transition hover:underline focus:outline-none focus:ring-2 focus:ring-teal-600 focus:ring-offset-2 ${pathname === link.href ? "text-[#087b72]" : "hover:text-[#087b72]"}`}>
               {link.label}
             </Link>
           ))}
         </nav>}
 
-        {!isHomepage && !isWorkflow && <Link href="/#start-comparison" className={`${isMethod ? "ml-auto inline-flex" : "hidden md:inline-flex"} min-h-[40px] items-center rounded-[4px] bg-[var(--pine)] px-5 text-[13px] font-semibold text-[#fffdf7] shadow-[0_3px_0_#0d3833] transition hover:-translate-y-px hover:bg-[#0f403a]`}>
-          Start a comparison
+        {!isWorkflow && <Link href="/#start-comparison" onClick={(event) => { const start = isHomepage ? document.getElementById("start-comparison") : null; if (start) { event.preventDefault(); start.click(); } }} className={`${isMethod ? "ml-auto" : "ml-auto md:ml-0"} inline-flex min-h-[44px] items-center rounded-[8px] bg-[var(--pine)] px-4 text-[15px] font-semibold text-[#fffdf7] transition hover:bg-[#0f403a] md:px-5`}>
+          <span className="md:hidden">Compare</span><span className="hidden md:inline">Compare your flats →</span>
         </Link>}
 
-        {!isHomepage && !isWorkflow && !isMethod && <button type="button" className="ml-auto nh-icon-button border-[#bdcbc5] text-[#17634e] md:hidden" aria-label={open ? "Close navigation" : "Open navigation"} aria-expanded={open} onClick={() => setOpen((value) => !value)}>
+        {!isWorkflow && !isMethod && <button type="button" className="nh-icon-button border-[#bdcbc5] text-[#17634e] md:hidden" aria-label={open ? "Close navigation" : "Open navigation"} aria-expanded={open} onClick={() => setOpen((value) => !value)}>
           {open ? <X size={20} /> : <Menu size={20} />}
         </button>}
       </div>
