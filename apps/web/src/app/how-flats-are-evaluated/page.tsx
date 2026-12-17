@@ -218,7 +218,7 @@ const SUMMARY_ROWS = [
   { what: "Lease left", see: "Years remaining on the lease", how: "0 to 100 score" },
   { what: "Fair price", see: "How far the asking price is above or below an estimate from past resale sales, with a likely range", how: "A plain label. It becomes a 0 to 100 score only if you rank it as a priority" },
   { what: "Bus and train", see: "Time to your first bus or train, backup entry time, direct bus corridors, extra corridors with one transfer, and MRT/LRT stations within 30 minutes", how: "“Better than X% of HDB blocks”, across Singapore and in the block’s town" },
-  { what: "Driving", see: "Drive to a major road, plus route choice, peak-hour delay and parking", how: "Drive to a major road: “Better than X% of HDB blocks”. The rest: 0 to 100 scores" },
+  { what: "Driving", see: "Drive to a major road, extra minutes if the usual route is blocked, and extra minutes at the morning peak. Nearby parking is shown for reference", how: "“Better than X% of HDB blocks” for each of the three drive times. Parking is not scored" },
   { what: "Schools", see: "Schools within 1 km and 2 km, and the distance to schools you name", how: "Points: 15 per school within 1 km, 5 per school from 1 to 2 km, up to 100" },
   { what: "Your regular places", see: "Journey time from each flat to the places you add", how: "Minutes. A 0 to 100 score only if you rank it as a priority" },
 ] as const;
