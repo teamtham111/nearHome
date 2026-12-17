@@ -105,13 +105,14 @@ def baseline_route_batches(
     order), so a block's nearest entries are never dropped in favour of road
     diversity, nor road diversity in favour of the nearest entries. It is at
     most twice ``batch_size``. Later batches take the remaining entries in
-    road-diverse order, ``batch_size`` at a time.
+    plain nearest-first order, ``batch_size`` at a time, so widening never
+    jumps to far-away entries before nearer ones.
     """
     batch_size = max(1, batch_size)
     diverse = diversify_by_road(nearest_first)
     first_ids = {id(point) for point in nearest_first[:batch_size]} | {id(point) for point in diverse[:batch_size]}
     first = [point for point in nearest_first if id(point) in first_ids]
-    rest = [point for point in diverse if id(point) not in first_ids]
+    rest = [point for point in nearest_first if id(point) not in first_ids]
     batches = [first] if first else []
     batches.extend(rest[i : i + batch_size] for i in range(0, len(rest), batch_size))
     return batches[: max(1, max_batches)]

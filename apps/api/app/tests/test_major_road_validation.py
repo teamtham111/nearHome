@@ -340,6 +340,16 @@ class TestRoadDiverseBatches:
         assert sorted(flat) == sorted(p.candidate_id for p in nearest_first)  # nothing lost or repeated
         assert len(batches[0]) <= 2 * 3
 
+    def test_later_batches_are_plain_nearest_first(self) -> None:
+        a = [road_entry("a", "A", 103.80 + 0.001 * i, 1.30) for i in range(8)]
+        b = [road_entry("b", "B", 103.90 + 0.001 * i, 1.30) for i in range(2)]
+        nearest_first = [*a, *b]  # B is far; diverse order would pull b1 forward
+        batches = baseline_route_batches(nearest_first, 3, 5)
+        later = [p.candidate_id for batch in batches[1:] for p in batch]
+        expected = [p.candidate_id for p in nearest_first if p not in batches[0]]
+        assert later == expected
+        assert sorted(later + [p.candidate_id for p in batches[0]]) == sorted(p.candidate_id for p in nearest_first)
+
     def test_first_batch_is_plain_when_one_road(self) -> None:
         only = [entry(lon) for lon in LONGITUDES]
         batches = baseline_route_batches(only, BATCH, 3)
