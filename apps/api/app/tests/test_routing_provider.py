@@ -419,7 +419,8 @@ class TestRoutePolylineOverlap:
     def test_google_polyline_decoder_round_trips_coordinates(self) -> None:
         points = [(1.3, 103.8), (1.3, 103.801), (1.301, 103.801)]
         decoded = decode_google_polyline(_encode_polyline(points))
-        assert decoded == pytest.approx(points)
+        # pytest.approx does not compare nested tuples, so compare the flattened coordinates.
+        assert [value for point in decoded for value in point] == pytest.approx([value for point in points for value in point])
 
     def test_same_directed_osm_route_is_substantially_overlapping(self) -> None:
         points = [(1.3, 103.8), (1.3, 103.801), (1.3, 103.802)]
