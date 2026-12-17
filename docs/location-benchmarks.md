@@ -160,7 +160,7 @@ parking (walk time/distance, selected and alternative carparks, type,
 shelter, restrictions, capacity, live and historical availability), schools
 and personal journeys.
 
-**Genuine nothing versus failure** (`measurements-v3`). When data loaded and
+**Genuine nothing versus failure** (`measurements-v3`, backup rule `measurements-v4`). When data loaded and
 routing succeeded but nothing practical exists, the block ranks last instead of
 dropping out: no walkable stop within 400 m, or no direct corridor running at
 15 minutes or better, gives 0 corridors for both bus measures; Access
@@ -171,6 +171,8 @@ a major road keeps "no validated entry" as `unavailable`, because a failed
 validation can be our own road-matching fault. The published summary lists,
 per measurement and per town, how many blocks are measured, worst and
 unavailable (`town_coverage`).
+
+**Backup independence** (`measurements-v4`). A path's dependencies are its bus corridor and the rail lines of the station it reaches (a feeder bus ends at a station; a direct walk is the station). A backup must board at a different stop or station and share no corridor or line with the selected path, so a feeder to another East-West station does not back up a walk into an East-West station.
 
 **Showing minutes.** Access cost and backup entry time are weighted costs used
 only for ranking (walk x1.25, wait x1.5, ...). People are shown the selected

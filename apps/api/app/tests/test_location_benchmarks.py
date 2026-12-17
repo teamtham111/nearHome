@@ -300,3 +300,38 @@ class TestBackupEntryTime:
         chosen = _bus("A", "c1", 5.0, 4.0)
         result = extract_measurements("public_transport", _access(chosen, [chosen]))["pt_access_cost_minutes"]
         assert (result["value"], result["display_value"]) == (5.0, 4.0)
+
+
+def _feeder(stop: str, corridor: str, station: str, lines: list[str], cost: float, minutes: float) -> dict:
+    return {
+        "access_mode": "feeder_bus",
+        "bus_stop_code": stop,
+        "corridor_id": corridor,
+        "physical_station_id": station,
+        "direct_lines": lines,
+        "generalised_access_cost": cost,
+        "total_expected_minutes": minutes,
+    }
+
+
+class TestBackupSharesRailLines:
+    def test_feeder_to_another_station_on_the_same_line_is_not_independent(self) -> None:
+        chosen = _rail("Tanah Merah", ["EWL"], 5.0, 4.0)
+        paths = [chosen, _feeder("S1", "c1", "Simei", ["EWL"], 8.0, 7.0)]
+        result = extract_measurements("public_transport", _access(chosen, paths))["pt_backup_entry_cost_minutes"]
+        assert result["status"] == "worst"
+
+    def test_feeder_on_another_corridor_to_another_line_is_independent(self) -> None:
+        chosen = _feeder("S0", "cA", "Tanah Merah", ["EWL"], 5.0, 4.0)
+        same_line = _feeder("S1", "cB", "Simei", ["EWL"], 6.0, 5.0)
+        other_line = _feeder("S2", "cB", "Bishan", ["NSL"], 9.0, 8.0)
+        result = extract_measurements("public_transport", _access(chosen, [chosen, same_line, other_line]))[
+            "pt_backup_entry_cost_minutes"
+        ]
+        assert (result["status"], result["value"]) == ("measured", 9.0)
+
+    def test_feeder_sharing_the_same_corridor_is_not_independent(self) -> None:
+        chosen = _feeder("S0", "cA", "Tanah Merah", ["EWL"], 5.0, 4.0)
+        same_corridor = _feeder("S1", "cA", "Bishan", ["NSL"], 7.0, 6.0)
+        result = extract_measurements("public_transport", _access(chosen, [chosen, same_corridor]))
+        assert result["pt_backup_entry_cost_minutes"]["status"] == "worst"

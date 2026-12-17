@@ -24,7 +24,7 @@ FeatureSet = Literal["public_transport", "driving_baseline"]
 
 # Bump when an extraction below changes meaning. Stored measurements carry the
 # feature-set calculation version; this version covers the extraction layer.
-MEASUREMENT_VERSION = "measurements-v3"
+MEASUREMENT_VERSION = "measurements-v4"
 
 BASELINE_MEASUREMENT = "baseline_estimated_driving_time"
 # Mock routing is only ever used in demo mode, which is never published.
@@ -153,11 +153,17 @@ def _boarding_key(path: dict[str, Any]) -> str | None:
 
 
 def _line_keys(path: dict[str, Any]) -> set[str]:
-    """The bus corridor or rail line(s) a path depends on."""
-    if path.get("access_mode") == "direct_walk":
-        return {f"line:{line}" for line in path.get("direct_lines") or []}
+    """Everything a path depends on: its bus corridor and/or the rail lines it reaches.
+
+    A feeder bus path depends on its bus corridor AND the rail lines of the
+    station it ends at, so a bus to another station on the same line is not
+    independent of walking into a station on that line.
+    """
+    keys = {f"line:{line}" for line in path.get("direct_lines") or []}
     corridor = path.get("corridor_id")
-    return {f"corridor:{corridor}"} if corridor else set()
+    if corridor and path.get("access_mode") != "direct_walk":
+        keys.add(f"corridor:{corridor}")
+    return keys
 
 
 def _backup_entry_cost(rollup: dict[str, Any]) -> MeasuredValue:
