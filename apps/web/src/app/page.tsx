@@ -247,6 +247,7 @@ export default function HomePage() {
             <b>Product</b>
             <a href="#how-it-works-demo">How it works</a>
             <Link href="/how-flats-are-evaluated">How flats are evaluated</Link>
+            <Link href="/how-it-works">Help</Link>
           </nav>
           <nav aria-label="Data">
             <b>Data</b>

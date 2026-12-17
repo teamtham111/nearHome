@@ -5,10 +5,11 @@ import { Home, Menu, X } from "lucide-react";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
 
+// One set of links on every page.
 const links = [
-  { href: "/#why-nearhome", label: "Why NearHome" },
-  { href: "/how-it-works", label: "How it works" },
-  { href: "/how-flats-are-evaluated", label: "Resources" },
+  { href: "/#how-it-works-demo", label: "How it works" },
+  { href: "/how-flats-are-evaluated", label: "How flats are evaluated" },
+  { href: "/how-it-works", label: "Help" },
 ];
 
 export function SiteHeader({ demoMode = false }: { demoMode?: boolean }) {
@@ -19,9 +20,7 @@ export function SiteHeader({ demoMode = false }: { demoMode?: boolean }) {
   // The methodology page keeps the header to the logo and one way into the product.
   const isMethod = pathname === "/how-flats-are-evaluated";
   const [open, setOpen] = useState(false);
-  const visibleLinks = isHomepage
-    ? [{ href: "/#how-it-works-demo", label: "How it works" }, { href: "/how-flats-are-evaluated", label: "How flats are evaluated" }]
-    : links;
+  const visibleLinks = links;
 
   return (
     <header className="sticky top-0 z-40 border-b border-[#d7e6de]/80 bg-white/95 backdrop-blur">
@@ -40,7 +39,7 @@ export function SiteHeader({ demoMode = false }: { demoMode?: boolean }) {
           ))}
         </nav>}
 
-        {!isWorkflow && <Link href="/#start-comparison" onClick={(event) => { const start = isHomepage ? document.getElementById("start-comparison") : null; if (start) { event.preventDefault(); start.click(); } }} className={`${isMethod ? "ml-auto" : "ml-auto md:ml-0"} inline-flex min-h-[44px] items-center rounded-[8px] bg-[var(--pine)] px-4 text-[15px] font-semibold text-[#fffdf7] transition hover:bg-[#174d45] md:px-5`}>
+        {!isWorkflow && <Link href="/#start-comparison" onClick={(event) => { const start = isHomepage ? document.getElementById("start-comparison") : null; if (start) { event.preventDefault(); start.click(); } }} className={`${isMethod ? "ml-auto" : "ml-auto md:ml-0"} inline-flex min-h-[44px] items-center rounded-[8px] bg-[var(--pine)] px-4 text-[15px] font-semibold text-[#fffdf7] transition hover:bg-[var(--pine-dark)] md:px-5`}>
           <span className="md:hidden">Compare</span><span className="hidden md:inline">Compare your flats →</span>
         </Link>}
 

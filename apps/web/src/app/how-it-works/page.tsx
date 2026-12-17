@@ -1,92 +1,93 @@
 import Image from "next/image";
 import Link from "next/link";
-import {
-  ArrowDown,
-  ArrowRight,
-  BarChart3,
-  BusFront,
-  Car,
-  Check,
-  CircleAlert,
-  ClipboardCheck,
-  ClipboardPaste,
-  Database,
-  FilePenLine,
-  GraduationCap,
-  House,
-  MapPin,
-  Scale,
-  ShieldCheck,
-  Sparkles,
-  WalletCards,
-} from "lucide-react";
-import type { ReactNode } from "react";
+import type { Metadata } from "next";
 
-const faqs = [
-  ["How many homes can I compare?", "NearHome compares a shortlist of 2–5 confirmed HDB resale listings."],
-  ["Which listing websites can I use?", "NearHome supports pasted listing text and complete Singapore listing URLs from PropertyGuru and 99.co. You can also enter a listing manually."],
-  ["Why do I need to copy the listing page?", "Some property websites restrict automated URL retrieval. Copying and pasting the full page gives NearHome the listing text directly and is usually the most reliable option."],
-  ["Can I correct information extracted from a listing?", "Yes. NearHome shows extracted fields in an editable review form before you confirm the home."],
-  ["How long does a comparison take?", "The initial property comparison is immediate. Evidence enrichment commonly takes one to two minutes, depending on the available data sources."],
-  ["Why might some categories be unavailable?", "A result can be unavailable when a required listing field or external source is missing. NearHome shows the gap instead of inventing a substitute result."],
-  ["Does NearHome rank every home using one overall score?", "No. NearHome shows factor-level evidence, a transparent recommendation rationale and the trade-offs relevant to your priorities—not one unexplained overall score."],
+export const metadata: Metadata = {
+  title: "Help · NearHome",
+  description: "Answers to common questions about comparing HDB resale flats with NearHome, how to copy a listing, and where our data comes from.",
+};
+
+// The step-by-step walkthrough now lives in the homepage demo. This page keeps
+// what people come back for: answers, the copy-a-listing guide, and limits.
+const FAQS = [
+  { q: "How many flats can I compare?", a: "2 to 5 at a time." },
+  { q: "Which property sites work?", a: "Paste the page from PropertyGuru or 99.co, paste a link to one, or type the details in yourself." },
+  { q: "Why copy the whole page instead of the link?", a: "Some sites block us from reading links. Copying the page always works, and messy text is fine." },
+  { q: "What if you read something wrong?", a: "You check every detail before a flat is added, and you can fix anything that looks off." },
+  { q: "How long does it take?", a: "About 5 minutes to set up. Most comparisons are ready a minute or two after that." },
+  { q: "Why is something marked “Unavailable”?", a: "We couldn’t find it in the listing or our data, so we say so instead of guessing." },
+  {
+    q: "Do you give each flat one score?",
+    a: "Each flat gets a fit score built only from the priorities you pick, in the order you pick them. You also see every measure behind it, side by side, so you can check the reasoning.",
+  },
 ] as const;
 
-const comparisonCategories = [
-  [WalletCards, "Price and affordability", "Asking price, position against your budget and price per square metre."],
-  [House, "Space and property", "Floor area, flat type, model and other confirmed property details."],
-  [ClipboardCheck, "Lease and floor", "Remaining lease and storey information when the listing provides it."],
-  [MapPin, "Important locations", "Available journey evidence to the regular places you add to your profile."],
-  [BusFront, "Public transport", "Walking access, bus coverage, MRT reach and route resilience."],
-  [Car, "Driving", "Road access, connectivity, route evidence and nearby HDB parking evidence."],
-  [GraduationCap, "Schools", "Nearby-school and selected named-school distance evidence when requested."],
-  [BarChart3, "Fair-price estimate", "An analytical estimate from relevant HDB resale evidence when sufficient data exists."],
-  [FilePenLine, "Observations", "Your unverified viewing notes, kept visible as context and outside scoring."],
+const COPY_STEPS = [
+  { src: "/paste-guide/open-page.jpg", alt: "A property listing open in a browser", title: "Open the listing" },
+  { src: "/paste-guide/select-page.jpg", alt: "The listing page with all its text selected", title: "Select all and copy", note: "Mac: ⌘A then ⌘C. Windows: Ctrl+A then Ctrl+C." },
+  { src: "/paste-guide/paste-nearhome.jpg", alt: "The copied text pasted into NearHome", title: "Paste it into NearHome" },
 ] as const;
 
-function Annotation({ number, label, className }: { number: number; label: string; className: string }) {
-  return <span className={`absolute hidden items-center gap-2 rounded-full bg-slate-950/90 py-1.5 pl-1.5 pr-3 text-xs font-semibold text-white shadow-lg sm:flex ${className}`}><span className="grid h-6 w-6 place-items-center rounded-full bg-teal-400 text-[11px] font-bold text-slate-950">{number}</span>{label}</span>;
-}
+export default function HelpPage() {
+  return (
+    <div className="nh-help">
+      <header className="nh-v2-shell nh-help-head">
+        <h1>Questions people ask</h1>
+        <p className="nh-v2-lede">
+          New here? <Link href="/#how-it-works-demo">Watch the demo on the homepage</Link> to see a comparison from start to finish.
+        </p>
+      </header>
 
-function ScreenshotFrame({ src, alt, children, tall = false }: { src: string; alt: string; children?: ReactNode; tall?: boolean }) {
-  return <div className="relative overflow-hidden rounded-2xl border border-slate-200 bg-white p-2 shadow-[0_24px_70px_-32px_rgba(15,23,42,0.45)] sm:p-3"><div className="flex items-center gap-1.5 border-b border-slate-100 px-1 pb-2" aria-hidden="true"><span className="h-2.5 w-2.5 rounded-full bg-rose-300" /><span className="h-2.5 w-2.5 rounded-full bg-amber-300" /><span className="h-2.5 w-2.5 rounded-full bg-emerald-300" /></div><Image src={src} alt={alt} width={1200} height={tall ? 900 : 675} unoptimized className={`mt-2 w-full rounded-xl border border-slate-100 object-cover object-top ${tall ? "aspect-[4/3]" : "aspect-[16/9]"}`} />{children}</div>;
-}
+      <section className="nh-v2-shell nh-help-faq" aria-label="Frequently asked questions">
+        {FAQS.map(({ q, a }, index) => (
+          <details key={q} open={index < 2}>
+            <summary>{q}</summary>
+            <p>{a}</p>
+          </details>
+        ))}
+      </section>
 
-function WorkflowConnector({ flip = false }: { flip?: boolean }) {
-  return <div className="relative mx-auto h-24 w-full max-w-4xl" aria-hidden="true"><div className="absolute left-1/2 top-2 h-16 border-l-2 border-dotted border-teal-300 lg:hidden" /><ArrowDown className="absolute bottom-2 left-1/2 -translate-x-1/2 text-teal-500 lg:hidden" size={20} /><svg className={`hidden h-full w-full text-teal-300 lg:block ${flip ? "-scale-x-100" : ""}`} viewBox="0 0 900 120" fill="none"><path d="M720 6 C720 70 180 50 180 108" stroke="currentColor" strokeWidth="2.5" strokeDasharray="7 9" strokeLinecap="round" /><path d="M169 96 L180 109 L191 96" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" /></svg></div>;
-}
+      <section id="copy-and-paste" className="nh-v2-shell nh-help-section" aria-labelledby="copy-heading">
+        <h2 id="copy-heading" className="nh-v2-h2">Copying a listing</h2>
+        <p className="nh-v2-sub">Copy the whole listing page and paste it in. You’ll check what we found before the flat is added.</p>
+        <ol className="nh-help-steps">
+          {COPY_STEPS.map((step) => (
+            <li key={step.title}>
+              <Image src={step.src} alt={step.alt} width={800} height={600} unoptimized />
+              <b>{step.title}</b>
+              {"note" in step && <span>{step.note}</span>}
+            </li>
+          ))}
+        </ol>
+      </section>
 
-function StepShell({ number, heading, copy, bullets, visual, visualFirstDesktop = false, id }: { number: number; heading: string; copy: string; bullets?: readonly string[]; visual: ReactNode; visualFirstDesktop?: boolean; id?: string }) {
-  return <section id={id} className="scroll-mt-28 rounded-3xl border border-slate-200 bg-white px-5 py-8 shadow-sm sm:px-8 sm:py-10 lg:px-12 lg:py-14" aria-labelledby={`workflow-step-${number}`}><div className="grid min-w-0 gap-9 lg:grid-cols-[0.8fr_1.2fr] lg:items-center lg:gap-14"><div className={visualFirstDesktop ? "lg:order-2" : ""}><p className="inline-flex items-center gap-2 rounded-full bg-teal-50 px-3 py-1.5 text-sm font-bold text-teal-800"><span className="grid h-6 w-6 place-items-center rounded-full bg-teal-700 text-xs text-white">{number}</span> Step {number}</p><h2 id={`workflow-step-${number}`} className="mt-5 text-3xl font-bold tracking-[-0.03em] text-blue-950 sm:text-4xl">{heading}</h2><p className="mt-4 text-base leading-7 text-slate-600">{copy}</p>{bullets && <ul className="mt-5 space-y-3">{bullets.map((item) => <li key={item} className="flex gap-3 text-sm leading-6 text-slate-700"><Check className="mt-1 shrink-0 text-teal-700" size={17} aria-hidden="true" />{item}</li>)}</ul>}</div><div className={`min-w-0 ${visualFirstDesktop ? "lg:order-1" : ""}`}>{visual}</div></div></section>;
-}
+      <section className="nh-v2-shell nh-help-section nh-help-two" aria-label="Supported sites and limits">
+        <div>
+          <h2 className="nh-v2-h2">Sites that work</h2>
+          <ul>
+            <li><b>Copied page (best):</b> any PropertyGuru or 99.co Singapore listing.</li>
+            <li><b>Link:</b> a full PropertyGuru or 99.co listing link, when the site lets us read it.</li>
+            <li><b>Type it in:</b> enter the address, price, size and flat type yourself.</li>
+          </ul>
+        </div>
+        <div>
+          <h2 className="nh-v2-h2">Limits</h2>
+          <ul>
+            <li>Listings can be wrong or out of date, so check every detail.</li>
+            <li>Travel times are estimates, not promises.</li>
+            <li>Fair price compares with past resale sales. It is not a valuation.</li>
+            <li>Every data source is listed on <Link href="/how-flats-are-evaluated">How flats are evaluated</Link>.</li>
+          </ul>
+        </div>
+      </section>
 
-export default function HowItWorksPage() {
-  return <div className="overflow-x-clip">
-    <section className="relative border-b border-blue-100 bg-gradient-to-b from-blue-50/80 via-white to-slate-50 py-14 sm:py-20">
-      <div className="nh-page-grid grid items-center gap-12 lg:grid-cols-[0.9fr_1.1fr]">
-        <div><p className="inline-flex items-center gap-2 rounded-full border border-teal-200 bg-white px-3 py-1.5 text-sm font-semibold text-teal-800"><Sparkles size={16} aria-hidden="true" /> Personal priorities, consistent evidence</p><h1 className="mt-6 text-4xl font-bold tracking-[-0.045em] text-blue-950 sm:text-6xl">How NearHome works</h1><p className="mt-5 max-w-2xl text-lg leading-8 text-slate-600">NearHome helps you compare 2–5 shortlisted HDB resale listings using your personal priorities and consistent, factor-level evidence.</p><div className="mt-8 flex flex-wrap items-center gap-4"><Link href="/" className="nh-primary px-5">Start comparing <ArrowRight className="ml-2" size={17} aria-hidden="true" /></Link><a href="#workflow" className="inline-flex min-h-11 items-center text-sm font-semibold text-teal-800 hover:underline focus:outline-none focus:ring-2 focus:ring-teal-600 focus:ring-offset-4">See the workflow <ArrowDown className="ml-2" size={17} aria-hidden="true" /></a></div></div>
-        <div className="overflow-hidden rounded-3xl border border-blue-100 bg-slate-950 p-2 shadow-[0_30px_90px_-40px_rgba(15,23,42,0.65)] sm:p-3"><video className="aspect-video w-full rounded-2xl bg-slate-900 object-cover" controls muted playsInline preload="metadata" poster="/how-it-works/comparison-nearhome.jpg" aria-label="Silent 34-second NearHome walkthrough with step captions on screen"><source src="/how-it-works/nearhome-walkthrough.mp4" type="video/mp4" />Your browser does not support embedded video.</video><p className="px-2 pb-1 pt-3 text-sm font-medium text-slate-200">34-second silent walkthrough · on-screen step captions</p></div>
-      </div>
-    </section>
-
-    <div id="workflow" className="nh-page-grid scroll-mt-24 py-16 sm:py-20">
-      <div className="mx-auto mb-10 max-w-2xl text-center"><p className="nh-section-kicker">From shortlist to decision</p><h2 className="mt-3 text-3xl font-bold tracking-[-0.03em] text-blue-950 sm:text-4xl">One connected comparison workflow</h2><p className="mt-3 text-slate-600">Tell us what matters, add the homes you already like, then inspect the evidence and trade-offs side by side.</p></div>
-      <StepShell number={1} heading="Tell NearHome what matters" copy="Set the context for your decision before adding homes. NearHome uses these inputs to decide which trade-offs deserve the most attention." bullets={["Set your maximum budget and transport mode.", "Choose priorities such as affordability or fair price.", "Add regular destinations and school preferences when they matter."]} visual={<ScreenshotFrame tall src="/how-it-works/profile-nearhome.jpg" alt="NearHome buyer profile showing budget, transport, priorities and important locations"><Annotation number={1} label="Budget & transport" className="left-[7%] top-[26%]" /><Annotation number={2} label="Your priorities" className="right-[4%] top-[52%]" /><Annotation number={3} label="Important locations" className="bottom-[7%] left-[13%]" /></ScreenshotFrame>} />
-      <WorkflowConnector />
-      <StepShell number={2} id="copy-and-paste" heading="Copy and paste property listings" copy="Copy the contents of a PropertyGuru or 99.co listing page and paste the unedited text into NearHome. Listing layouts vary, so always review what was extracted." bullets={["macOS: Command + A, then Command + C", "Windows: Ctrl + A, then Ctrl + C", "NearHome looks for the address, asking price, floor area and flat type."]} visualFirstDesktop visual={<div className="grid min-w-0 gap-3 sm:grid-cols-3">{[["1", "Open the listing", "/paste-guide/open-page.jpg", "A representative property listing open in a browser"], ["2", "Select and copy", "/paste-guide/select-page.jpg", "A property listing page with its contents selected for copying"], ["3", "Paste into NearHome", "/paste-guide/paste-nearhome.jpg", "Messy listing page text pasted into the NearHome listing text field"]].map(([number, title, src, alt]) => <figure key={number} className="min-w-0 overflow-hidden rounded-2xl border border-slate-200 bg-slate-50 shadow-sm"><div className="relative"><Image src={src} alt={alt} width={800} height={600} unoptimized className="aspect-[4/3] w-full object-cover object-top" /><span className="absolute left-3 top-3 grid h-8 w-8 place-items-center rounded-full bg-teal-700 text-sm font-bold text-white shadow">{number}</span></div><figcaption className="px-3 py-3 text-sm font-semibold text-blue-950">{title}</figcaption></figure>)}<div className="rounded-xl border border-blue-100 bg-blue-50/70 p-4 sm:col-span-3"><p className="text-sm leading-6 text-slate-700"><strong className="text-blue-950">Don&apos;t worry if it looks messy.</strong> NearHome organises available details into editable fields before anything is confirmed.</p></div></div>} />
-      <WorkflowConnector flip />
-      <StepShell number={3} heading="Review the details and add more homes" copy="Check the formatted listing before it joins your shortlist. Repeat the same process until you have 2–5 homes ready to compare." bullets={["Correct any extracted value that does not match the listing.", "Fill in useful information that was missing.", "Add viewing observations, then confirm the home."]} visual={<ScreenshotFrame src="/paste-guide/review-nearhome.jpg" alt="NearHome listing review form with neatly organised editable fields"><Annotation number={1} label="Correct extracted fields" className="right-[4%] top-[27%]" /><Annotation number={2} label="Review before confirming" className="bottom-[8%] left-[8%]" /></ScreenshotFrame>} />
-      <WorkflowConnector />
-      <StepShell number={4} heading="Compare the trade-offs" copy="Review each factor with its supporting context. NearHome highlights strengths, limitations and the recommendation rationale instead of reducing your decision to one unexplained score." bullets={["Compare price, space and lease details consistently.", "Review transport, driving, school and journey evidence where relevant.", "Open fair-price evidence and note any unavailable or partial results."]} visualFirstDesktop visual={<ScreenshotFrame src="/how-it-works/comparison-nearhome.jpg" alt="A realistic NearHome result comparing two shortlisted HDB flats"><Annotation number={1} label="Trade-off summary" className="right-[4%] top-[22%]" /><Annotation number={2} label="Factor-level evidence" className="bottom-[9%] left-[8%]" /></ScreenshotFrame>} />
+      <section className="nh-v2-shell nh-help-cta">
+        <div>
+          <h2>Ready to compare your flats?</h2>
+          <p>Free, no sign-up, about 5 minutes.</p>
+        </div>
+        <Link className="nh-v2-button nh-help-cta-button" href="/#start-comparison">Compare your flats <span aria-hidden="true">→</span></Link>
+      </section>
     </div>
-
-    <section className="border-y border-slate-200 bg-white py-16 sm:py-20" aria-labelledby="example-comparison-heading"><div className="nh-page-grid"><div className="grid gap-10 lg:grid-cols-[0.75fr_1.25fr] lg:items-center"><div><p className="nh-section-kicker">Example comparison</p><h2 id="example-comparison-heading" className="mt-3 text-3xl font-bold tracking-tight text-blue-950">Read the result as a set of trade-offs</h2><p className="mt-4 leading-7 text-slate-600">The highlighted option is the one best supported by your selected priorities and available evidence. Check what it leads on, what the other home does better, and which results carry limitations.</p></div><div className="grid gap-4 sm:grid-cols-2"><article className="rounded-2xl border-2 border-emerald-400 bg-emerald-50/50 p-5 shadow-sm"><span className="rounded-full bg-emerald-100 px-2.5 py-1 text-xs font-bold text-emerald-800">Leading option</span><h3 className="mt-4 text-lg font-bold text-blue-950">501 Bishan Street 11</h3><ul className="mt-4 space-y-2 text-sm text-slate-700"><li><strong>Strength:</strong> closer to regular destinations</li><li><strong>Trade-off:</strong> higher asking price</li><li><strong>Evidence:</strong> transport result available</li></ul></article><article className="rounded-2xl border border-slate-200 bg-slate-50 p-5"><span className="rounded-full bg-blue-100 px-2.5 py-1 text-xs font-bold text-blue-800">Alternative</span><h3 className="mt-4 text-lg font-bold text-blue-950">220 Tampines Street 23</h3><ul className="mt-4 space-y-2 text-sm text-slate-700"><li><strong>Strength:</strong> lower asking price</li><li><strong>Trade-off:</strong> longer regular journeys</li><li><strong>Limitation:</strong> one source is partial</li></ul></article></div></div></div></section>
-
-    <section className="nh-page-grid py-16 sm:py-20"><div className="grid gap-8 lg:grid-cols-2"><article className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8"><ClipboardPaste className="text-teal-700" size={28} aria-hidden="true" /><h2 className="mt-4 text-2xl font-bold text-blue-950">Supported listing sources</h2><div className="mt-6 space-y-4 text-sm leading-6 text-slate-600"><p><strong className="text-slate-900">Copied listing text — recommended:</strong> PropertyGuru or 99.co Singapore listing pages.</p><p><strong className="text-slate-900">Listing URL:</strong> Complete PropertyGuru or 99.co Singapore listing URLs, where the source site permits retrieval.</p><p><strong className="text-slate-900">Manual entry:</strong> Add the confirmed property details yourself when text or URL extraction is not suitable.</p></div></article><article className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8"><Database className="text-teal-700" size={28} aria-hidden="true" /><h2 className="mt-4 text-2xl font-bold text-blue-950">Data sources and limitations</h2><p className="mt-4 text-sm leading-6 text-slate-600">NearHome combines confirmed listing details with available evidence from Singapore government datasets and mapping, routing and place providers described in the project documentation.</p><ul className="mt-5 space-y-3 text-sm leading-6 text-slate-700"><li className="flex gap-3"><CircleAlert className="mt-1 shrink-0 text-amber-600" size={17} aria-hidden="true" />Listing information can be incomplete or outdated; review every extracted field.</li><li className="flex gap-3"><CircleAlert className="mt-1 shrink-0 text-amber-600" size={17} aria-hidden="true" />Results depend on source accuracy, availability and sufficient evidence.</li><li className="flex gap-3"><ShieldCheck className="mt-1 shrink-0 text-teal-700" size={17} aria-hidden="true" />Estimates and travel results are decision aids, not guarantees or official valuations.</li></ul></article></div>
-      <section className="mt-16" aria-labelledby="what-nearhome-compares"><div className="max-w-2xl"><p className="nh-section-kicker">Factor by factor</p><h2 id="what-nearhome-compares" className="mt-3 text-3xl font-bold tracking-tight text-blue-950">What NearHome compares</h2><p className="mt-3 text-slate-600">Only results supported by your profile, listing details and available source evidence are shown.</p></div><div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{comparisonCategories.map(([Icon, title, description]) => <article key={title} className="rounded-2xl border border-slate-200 bg-white p-5"><Icon className="text-teal-700" size={23} aria-hidden="true" /><h3 className="mt-4 font-semibold text-blue-950">{title}</h3><p className="mt-2 text-sm leading-6 text-slate-600">{description}</p></article>)}</div></section>
-      <section className="mt-16" aria-labelledby="faq-heading"><p className="nh-section-kicker">Questions, answered</p><h2 id="faq-heading" className="mt-3 text-3xl font-bold tracking-tight text-blue-950">Frequently asked questions</h2><div className="mt-7 divide-y divide-slate-200 overflow-hidden rounded-2xl border border-slate-200 bg-white">{faqs.map(([question, answer]) => <details key={question} className="group p-5 sm:p-6"><summary className="cursor-pointer list-none font-semibold text-blue-950 focus:outline-none focus:ring-2 focus:ring-teal-600 focus:ring-offset-4"><span className="flex items-center justify-between gap-4">{question}<span aria-hidden="true" className="text-xl text-teal-700 transition group-open:rotate-45">+</span></span></summary><p className="mt-3 max-w-3xl text-sm leading-6 text-slate-600">{answer}</p></details>)}</div></section>
-    </section>
-
-    <section className="bg-blue-950 py-16 text-center sm:py-20"><div className="nh-page-grid"><Scale className="mx-auto text-teal-300" size={32} aria-hidden="true" /><h2 className="mt-5 text-3xl font-bold tracking-tight text-white sm:text-4xl">Ready to compare your shortlisted homes?</h2><p className="mx-auto mt-4 max-w-xl text-blue-100">Bring the 2–5 HDB listings you already like. NearHome will help you inspect the differences consistently.</p><Link href="/" className="nh-primary mt-8 bg-teal-500 px-6 text-blue-950 hover:bg-teal-400">Start comparing <ArrowRight className="ml-2" size={17} aria-hidden="true" /></Link></div></section>
-  </div>;
+  );
 }
