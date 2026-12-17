@@ -292,6 +292,24 @@ export function restoreDemoFixtures(snapshot: string | null) {
   else localStorage.setItem(key, snapshot);
 }
 
+/**
+ * The fixture state the walkthrough would have built by the time it reached a
+ * step, so a jump can land there directly instead of replaying earlier steps.
+ */
+export function buildDemoFixtureState(options: { buyerProfile: Record<string, unknown> | null; listingCount: number; jobStartedAt?: number }): string | null {
+  const { buyerProfile, listingCount, jobStartedAt } = options;
+  if (!buyerProfile && listingCount === 0) return null;
+  const state: DemoState = {
+    ...emptyState(),
+    profile_saved: buyerProfile !== null,
+    buyer_profile: buyerProfile,
+    // Mirrors what Smart Paste and the confirm call store for each flat.
+    listings: listings.slice(0, listingCount).map((listing, index): DemoListing => ({ ...listing, listing_id: `demo-flat-${index + 1}` })),
+    ...(jobStartedAt !== undefined ? { job_started: true, job_started_at: jobStartedAt } : {}),
+  };
+  return JSON.stringify(state);
+}
+
 export function getDemoGeocode(query: string) {
   const school = /school|primary|secondary|institution/i.test(query);
   const name = school ? "Ang Mo Kio Primary School" : "Raffles Place";
