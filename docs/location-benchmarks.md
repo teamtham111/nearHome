@@ -93,8 +93,8 @@ read, plus demo/live mode) match, and it is younger than
 `BLOCK_FEATURE_MAX_AGE_DAYS_PUBLIC_TRANSPORT` (30) /
 `BLOCK_FEATURE_MAX_AGE_DAYS_DRIVING_BASELINE` (90) days.
 
-**Incomplete block results** (Public Transport): a result whose Access rests
-on routing requests that failed after the single retry (the retry waits
+**Incomplete block results** (Public Transport and baseline driving): a result
+that rests on routing requests that failed after the single retry (the retry waits
 `ROUTE_RETRY_PAUSE_SECONDS_BENCHMARK`, 5 s in the job and
 `ROUTE_RETRY_PAUSE_SECONDS_LIVE`, 0.5 s for a listing) is stored with status
 `incomplete`, as evidence, and is never treated as a current result.
@@ -106,10 +106,30 @@ complete but genuinely finds no access is final. The live listing path never
 reuses a stored incomplete result: it calculates for the listing, and never
 stores an incomplete one. `status` reports `incomplete_blocks`,
 `incomplete_will_retry`, `incomplete_retries_exhausted`, `incomplete_final` and
-the reasons. Walking detours (implausibly long routed walks) are counted
-separately from failed requests; `PublicTransportConfig.walking_detour_policy`
-chooses whether a flagged detour makes the whole result incomplete
-(`unrank_block`, the default) or only drops the flagged stop (`drop_stop`).
+the reasons.
+
+*Driving retry.* The same rule applies to the baseline major-road result: if
+the routes that came back did not validate and some requests failed
+transiently (or all of them did), the result is stored as incomplete evidence,
+re-selected by later `measure` runs up to the attempt cap, never reused live
+and never ranked. A validated entry, routes that returned but none validated,
+and a definitive "no route" answer are final.
+
+**Walking detours** (implausibly long routed walks; ratio 3.0 and a 600 m
+floor) are counted separately from failed requests. The flagged stop or
+station is always dropped; no walk is invented. `walking_detour_policy`
+decides whether the block is also incomplete and unranked: `hybrid` (default)
+does so only when the nearest candidate bus stop by straight line is flagged
+or half or more of the candidate bus stops are flagged; `drop_stop` never
+does; `unrank_block` does for any flagged walk. Flagged rail stations are only
+dropped.
+
+**Road-diverse first batch** (major-road drive time). The free baseline routes
+entries in batches of 10, widening only when nothing validates. Candidates are
+interleaved across roads (roads ordered by their nearest entry, nearest-first
+within a road) so the first batch reaches every nearby road rather than ten
+entries of one dense road. Batch size and request count are unchanged. The
+paid Google path keeps plain nearest-first.
 
 ## 3. Approved measurements
 
