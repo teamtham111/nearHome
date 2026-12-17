@@ -218,7 +218,7 @@ const SUMMARY_ROWS = [
   { what: "Lease left", see: "Years remaining on the lease", how: "0 to 100 score" },
   { what: "Fair price", see: "How far the asking price is above or below an estimate from past resale sales, with a likely range", how: "A plain label. It becomes a 0 to 100 score only if you rank it as a priority" },
   { what: "Bus and train", see: "Time to your first bus or train, backup entry time, direct bus corridors, extra corridors with one transfer, and MRT/LRT stations within 30 minutes", how: "“Better than X% of HDB blocks”, across Singapore and in the block’s town" },
-  { what: "Driving", see: "Drive to a major road, extra minutes if the usual route is blocked, and extra minutes at the morning peak. Nearby parking is shown for reference", how: "“Better than X% of HDB blocks” for each of the three drive times. Parking is not scored" },
+  { what: "Driving", see: "Drive to a major road, extra minutes if the usual route is blocked, and extra minutes at the morning peak. Nearby parking is shown for reference", how: "Drive to a major road: “Better than X% of HDB blocks”. The other two drive times are ranked the same way; their comparisons are coming soon to results. Parking is not scored" },
   { what: "Schools", see: "Schools within 1 km and 2 km, and the distance to schools you name", how: "Points: 15 per school within 1 km, 5 per school from 1 to 2 km, up to 100" },
   { what: "Your regular places", see: "Journey time from each flat to the places you add", how: "Minutes. A 0 to 100 score only if you rank it as a priority" },
 ] as const;
@@ -240,7 +240,7 @@ function MeasureSummary() {
           </tbody>
         </table>
       </div>
-      <p className="nh-method-note">Every flat is judged on its own data. A flat is never marked up or down because of the other flats on your shortlist.</p>
+      <p className="nh-method-note">Every flat is judged on its own data. The one exception: if any flat on your shortlist has no block comparison yet, bus and train and driving use the older 0 to 100 score for every flat, so all flats are compared on the same scale.</p>
       <ScoreKey />
     </section>
   );
