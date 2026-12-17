@@ -5,7 +5,7 @@ export const COMPONENT_MEASUREMENT: Record<string, string> = {
   access: "pt_access_cost_minutes",
   bus_coverage: "pt_direct_bus_corridors",
   mrt_reach: "pt_mrt_stations_within_30_min",
-  route_resilience: "pt_independent_fallbacks",
+  route_resilience: "pt_backup_entry_cost_minutes",
   major_road_access: "drive_major_road_baseline_minutes",
   // route_connectivity, peak_access_penalty and parking_convenience are
   // evidence only: they are deliberately never ranked.
@@ -45,11 +45,14 @@ export function formatMeasurementValue(measurement: BenchmarkMeasurement): strin
   }
   if (measurement.value_status !== "measured" || measurement.value == null) return "Not available";
   const value = measurement.value;
+  // Ranked values for entry time are weighted costs. People see the real
+  // expected minutes (walk plus wait); without them it is labelled a score.
+  if (measurement.display_value != null) return `about ${formatNumber(Math.round(measurement.display_value))} min`;
+  if (measurement.unit === "access score") return `${formatNumber(Math.round(value * 10) / 10)} (access score, lower is better)`;
   switch (measurement.unit) {
     case "km":
       return value < 1 ? `${Math.round(value * 1000)} m` : `${formatNumber(Math.round(value * 100) / 100)} km`;
     case "minutes":
-    case "generalised minutes":
       return `${formatNumber(Math.round(value * 10) / 10)} min`;
     default:
       return `${formatNumber(value)} ${value === 1 ? measurement.unit.replace(/s$/, "") : measurement.unit}`;
@@ -94,4 +97,34 @@ export function coverageNote(measurement: BenchmarkMeasurement): string | null {
   if (measurement.complete_national_benchmark || measurement.national_coverage == null) return null;
   const pct = Math.floor(measurement.national_coverage * 100);
   return `Based on ${pct < 1 ? "under 1" : pct}% of Singapore's HDB residential blocks measured so far.`;
+}
+
+export type PercentileRating = "Excellent" | "Good" | "Fair" | "Limited" | "Very limited";
+
+/** Plain-words band for an average "better than" percentage; never a 0-100 composite. */
+export function percentileRating(pct: number | null | undefined): PercentileRating | null {
+  if (pct == null || !Number.isFinite(pct)) return null;
+  if (pct >= 80) return "Excellent";
+  if (pct >= 60) return "Good";
+  if (pct >= 40) return "Fair";
+  if (pct >= 20) return "Limited";
+  return "Very limited";
+}
+
+/**
+ * The block's rating from its separate Singapore comparisons (each measurement
+ * stays its own comparison; the average only picks the word). Null when no
+ * measurement of the feature set has an available comparison.
+ */
+export function benchmarkRating(
+  benchmarks: LocationBenchmarks | undefined,
+  featureSet: BenchmarkMeasurement["feature_set"],
+): { rating: PercentileRating; averagePct: number; measurements: number } | null {
+  const pcts = measurementsForFeature(benchmarks, featureSet)
+    .filter((m) => (m.value_status === "measured" || m.value_status === "worst") && m.national?.status === "available" && m.national.better_than_pct != null)
+    .map((m) => m.national.better_than_pct as number);
+  if (pcts.length === 0) return null;
+  const averagePct = pcts.reduce((a, b) => a + b, 0) / pcts.length;
+  const rating = percentileRating(averagePct);
+  return rating ? { rating, averagePct, measurements: pcts.length } : null;
 }

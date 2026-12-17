@@ -14,6 +14,7 @@ import type {
 } from "@/lib/api";
 import {
   COMPONENT_MEASUREMENT,
+  benchmarkRating,
   benchmarksEnabled,
   comparisonSentence,
   coverageNote,
@@ -652,6 +653,13 @@ function PublicTransportComparison({ listingIds, listingNames, byListing }: { li
   return <ShortlistedHomesComparison headingId="transport-comparison-heading" listingIds={listingIds} listingNames={listingNames} byListing={byListing} factors={factors} />;
 }
 
+/** Summary word from the block's Singapore comparisons; the old composite word only when none exist, and it says so. */
+function benchmarkSummary(benchmarks: LocationBenchmarks | undefined, featureSet: BenchmarkMeasurement["feature_set"], compositeWord: string | null): string {
+  const rating = benchmarkRating(benchmarks, featureSet);
+  if (rating) return `${rating.rating} compared with other HDB blocks`;
+  return `${compositeWord ?? "Not assessed"} (overall score only; no block comparison yet)`;
+}
+
 function BenchmarkLines({ measurement }: { measurement: BenchmarkMeasurement }) {
   const ties = tieNote(measurement.national);
   const coverage = coverageNote(measurement);
@@ -752,13 +760,13 @@ function PublicTransportDetails({ rollup, benchmarks, useBenchmarks = false }: {
       <div className="space-y-3 p-3">
         <ExpandableScoreRow title="Access" component={access} benchmark={rowBenchmark(benchmarks, useBenchmarks, "access")}>
           <p className="text-sm text-slate-600">How easily can you get from the home to a useful bus stop or MRT station?</p>
-          {access && <><p className="font-medium">Best network-entry option</p><p className="text-sm">{naturalAccessLabel(selectedPath)}</p><div className="overflow-x-auto"><table className="min-w-full text-sm"><tbody>{accessStages(selectedPath).map(([label, minutes, status]) => <tr key={label} className="border-b border-slate-100"><td className="py-2 pr-4">{label}</td><td className="py-2 text-right">{minutesText(minutes, status)}</td></tr>)}</tbody></table></div><p className="text-sm text-slate-700"><span className="font-medium">Why it is {ratingForScore(access.score)?.toLowerCase() ?? "unavailable"}:</span> {accessExplanation(access, selectedPath)}</p></>}
+          {access && <><p className="font-medium">Best network-entry option</p><p className="text-sm">{naturalAccessLabel(selectedPath)}</p><div className="overflow-x-auto"><table className="min-w-full text-sm"><tbody>{accessStages(selectedPath).map(([label, minutes, status]) => <tr key={label} className="border-b border-slate-100"><td className="py-2 pr-4">{label}</td><td className="py-2 text-right">{minutesText(minutes, status)}</td></tr>)}</tbody></table></div><p className="text-sm text-slate-700"><span className="font-medium">{useBenchmarks ? "Why:" : `Why it is ${ratingForScore(access.score)?.toLowerCase() ?? "unavailable"}:`}</span> {accessExplanation(access, selectedPath)}</p></>}
           {accessEvidence.length > 1 && <details><summary className="cursor-pointer text-sm text-teal-700">View alternative access options</summary><ul className="mt-2 space-y-1 text-sm">{accessEvidence.slice(0, 8).map((entry, index) => <li key={`${String(entry.bus_stop_code ?? entry.station_name ?? index)}-${index}`}>{naturalAccessLabel(entry)}{numberValue(entry.total_expected_minutes) != null ? ` — about ${Math.round(numberValue(entry.total_expected_minutes) as number)} min` : ""}</li>)}</ul></details>}
         </ExpandableScoreRow>
         <ExpandableScoreRow title="Bus coverage" component={bus} benchmark={rowBenchmark(benchmarks, useBenchmarks, "bus_coverage")}>
           <p className="text-sm text-slate-600">How many genuinely different areas can be reached using nearby bus services?</p>
           <ul className="space-y-1 text-sm"><li><span className="font-medium">What you get:</span> {busCount == null ? "Not available" : `${busCount} distinct direct bus corridor${busCount === 1 ? "" : "s"}`}</li><li>{transferCoverageLabel(transferCount) ?? "Additional coverage not available"}</li><li>Multiple directions of travel where scheduled services support them</li></ul>
-          <p className="text-sm text-slate-700"><span className="font-medium">Why it scores {ratingForScore(bus?.score)?.toLowerCase() ?? "unavailable"}:</span> {bus?.strengths?.[0] ?? bus?.explanation ?? "Bus coverage evidence is unavailable."}</p>
+          <p className="text-sm text-slate-700"><span className="font-medium">{useBenchmarks ? "Why:" : `Why it scores ${ratingForScore(bus?.score)?.toLowerCase() ?? "unavailable"}:`}</span> {bus?.strengths?.[0] ?? bus?.explanation ?? "Bus coverage evidence is unavailable."}</p>
           <p className="text-sm text-slate-600"><span className="font-medium">Limitation:</span> One-transfer coverage is estimated from scheduled bus-route structure; transfers are not guaranteed to be equally fast throughout the day.</p>
           {bus?.evidence?.length ? <details><summary className="cursor-pointer text-sm text-teal-700">View direct bus corridors</summary><ul className="mt-2 space-y-1 text-sm">{bus.evidence.map((corridor, index) => <li key={String(corridor.corridor_id ?? index)}>{Array.isArray(corridor.member_services) ? corridor.member_services.map((service) => recordValue(service).service).filter(Boolean).join(", ") : "Bus corridor"}{corridor.destination ? ` — ${String(corridor.destination)}` : ""}</li>)}</ul></details> : null}
         </ExpandableScoreRow>
@@ -768,7 +776,7 @@ function PublicTransportDetails({ rollup, benchmarks, useBenchmarks = false }: {
           <p className="text-sm">{String(mrtEvidence.primary_station_name ?? mrtEvidence.primary_physical_station_id ?? "Not available")}</p>
           <p className="text-sm text-slate-600">{Array.isArray(mrtEvidence.primary_station_lines) && mrtEvidence.primary_station_lines.length ? mrtEvidence.primary_station_lines.map((line) => lineName(String(line))).join(" · ") : "Rail lines not available"}</p>
           <div className="overflow-x-auto"><table className="min-w-full text-sm"><tbody>{stationRows.map(([label, count]) => <tr key={String(label)} className="border-b border-slate-100"><td className="py-2 pr-4">{label}</td><td className="py-2 text-right">{count == null ? "Not available" : count}</td></tr>)}</tbody></table></div>
-          <p className="text-sm text-slate-700"><span className="font-medium">Why it scores {ratingForScore(mrt?.score)?.toLowerCase() ?? "unavailable"}:</span> {mrt?.explanation ?? "Rail reach evidence is unavailable."}</p>
+          <p className="text-sm text-slate-700"><span className="font-medium">{useBenchmarks ? "Why:" : `Why it scores ${ratingForScore(mrt?.score)?.toLowerCase() ?? "unavailable"}:`}</span> {mrt?.explanation ?? "Rail reach evidence is unavailable."}</p>
           <p className="text-sm text-slate-600"><span className="font-medium">Limitation:</span> These estimates use rail-network structure and approximate travel times. Walking, waiting, feeder travel and station-entry time are measured separately under Access.</p>
           {Object.keys(stationBuckets).length > 0 && <details><summary className="cursor-pointer text-sm text-teal-700">View reachable MRT stations</summary><div className="mt-2 grid gap-2 md:grid-cols-2">{Object.entries(stationBuckets).map(([bucket, entries]) => <div key={bucket}><p className="font-medium capitalize">{bucket.replace(/_/g, " ")}</p><p className="text-sm text-slate-600">{Array.isArray(entries) ? entries.slice(0, 12).map((entry) => recordValue(entry).station_name).join(", ") : "Not available"}</p></div>)}</div></details>}
         </ExpandableScoreRow>
@@ -777,7 +785,7 @@ function PublicTransportDetails({ rollup, benchmarks, useBenchmarks = false }: {
           <p className="font-medium">Available alternatives</p>
           <p className="text-sm">{fallbackExamples.length ? `${fallbackExamples.length} independent fallback option${fallbackExamples.length === 1 ? "" : "s"} found` : "No independent fallback options confirmed"}</p>
           {fallbackExamples.length > 0 && <ul className="space-y-1 text-sm">{fallbackExamples.slice(0, 6).map((example, index) => <li key={index}>{String(recordValue(example).label ?? "Alternative route")}{recordValue(example).detail ? ` — ${String(recordValue(example).detail)}` : ""}</li>)}</ul>}
-          <p className="text-sm text-slate-700"><span className="font-medium">Why it scores {ratingForScore(resilience?.score)?.toLowerCase() ?? "unavailable"}:</span> {resilience?.explanation ?? "Resilience evidence is unavailable."}</p>
+          <p className="text-sm text-slate-700"><span className="font-medium">{useBenchmarks ? "Why:" : `Why it scores ${ratingForScore(resilience?.score)?.toLowerCase() ?? "unavailable"}:`}</span> {resilience?.explanation ?? "Resilience evidence is unavailable."}</p>
           <p className="text-sm text-slate-600"><span className="font-medium">Limitation:</span> This measures structural alternatives. It does not predict live train disruptions, road congestion or temporary service problems.</p>
         </ExpandableScoreRow>
       </div>
@@ -1066,7 +1074,7 @@ export function ComparisonView({ data, session }: Props) {
     if (!rollup || score.roundedScore === null) return <span className="text-amber-800">{enrichmentFallback(listingId, "PUBLIC_TRANSPORT")}</span>;
     return (
       <div className="space-y-0.5">
-        <p className="font-medium text-slate-800">{useBenchmarks ? score.rating ?? "Not assessed" : `${formatDisplayScore(score)} · ${score.rating ?? "Not assessed"}`}</p>
+        <p className="font-medium text-slate-800">{useBenchmarks ? benchmarkSummary(locationBenchmarks[listingId], "public_transport", score.rating) : `${formatDisplayScore(score)} · ${score.rating ?? "Not assessed"}`}</p>
         {!rollup.is_complete && <p className="text-xs text-amber-800">Partial result</p>}
       </div>
     );
@@ -1078,7 +1086,7 @@ export function ComparisonView({ data, session }: Props) {
     if (!rollup || score.roundedScore === null) return <span className="text-amber-800">{enrichmentFallback(listingId, "DRIVING_ACCESS")}</span>;
     return (
       <div className="space-y-0.5">
-        <p className="font-medium text-slate-800">{useBenchmarks ? score.rating ?? "Not assessed" : `${formatDrivingScore(score)} · ${score.rating ?? "Not assessed"}`}</p>
+        <p className="font-medium text-slate-800">{useBenchmarks ? benchmarkSummary(locationBenchmarks[listingId], "driving_baseline", score.rating) : `${formatDrivingScore(score)} · ${score.rating ?? "Not assessed"}`}</p>
         {!rollup.is_complete && <p className="text-xs text-amber-800">Partial result</p>}
       </div>
     );

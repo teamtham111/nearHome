@@ -70,11 +70,25 @@ class ComponentResult:
         }
 
 
-def not_assessed(name: str, weight: float, reason: str, limitations: list[str] | None = None) -> ComponentResult:
-    """Shorthand for the standard "data unavailable" component result."""
+def not_assessed(
+    name: str,
+    weight: float,
+    reason: str,
+    limitations: list[str] | None = None,
+    *,
+    genuine_none: dict | None = None,
+) -> ComponentResult:
+    """Shorthand for the standard "data unavailable" component result.
+
+    ``genuine_none`` marks the one case that is not a failure: the data loaded
+    and routing succeeded, and there is genuinely nothing there (no walkable
+    stop, no usable corridor, no qualifying rail entry). The component stays
+    not assessed for the 0-100 composite; the benchmark measurements read the
+    marker and rank the block last instead of dropping it.
+    """
     return ComponentResult(
         name=name,
-        value=None,
+        value={"genuine_none": True, **genuine_none} if genuine_none is not None else None,
         score=None,
         weight=weight,
         status=ComponentStatus.NOT_ASSESSED,
@@ -128,6 +142,10 @@ class ModelRollup:
     assessed_component_names: list[str]
     excluded_component_names: list[str]
     warnings: list[str] = field(default_factory=list)
+    # True when a live (non-strict) result rests on routing requests that still
+    # failed after a retry. Such a result is shown and scored but never stored
+    # as a reusable block measurement.
+    incomplete_routing: bool = False
 
 
 def build_rollup(

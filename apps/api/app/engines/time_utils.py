@@ -37,3 +37,11 @@ def next_weekday_occurrence_at_hour(hour: int, minute: int = 0) -> datetime:
     while candidate.weekday() >= 5:
         candidate += timedelta(days=1)
     return candidate
+
+
+def next_weekday_named_at_hour(weekday: int, hour: int, minute: int = 0) -> datetime:
+    """Next future occurrence (Singapore time) of ``weekday`` (Monday=0) at the given hour."""
+    candidate = next_occurrence_at_hour(hour, minute)
+    while candidate.weekday() != weekday:
+        candidate += timedelta(days=1)
+    return candidate

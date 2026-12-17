@@ -5,7 +5,7 @@ calculate, how to read it from the stored component result, and which
 direction is better. No new metric is introduced: every value below is a
 field the Public Transport or baseline Driving engines already produce.
 
-Only the six approved measurements are ranked. Each is a separate
+Only the eight approved measurements are ranked. Each is a separate
 comparison; no overall transport or driving ranking is created and the two
 bus measurements are never combined.
 
@@ -20,11 +20,11 @@ from dataclasses import dataclass
 from typing import Any, Literal
 
 Direction = Literal["lower", "higher"]
-FeatureSet = Literal["public_transport", "driving_baseline"]
+FeatureSet = Literal["public_transport", "driving_baseline", "driving_route_flexibility", "driving_peak_delay"]
 
 # Bump when an extraction below changes meaning. Stored measurements carry the
 # feature-set calculation version; this version covers the extraction layer.
-MEASUREMENT_VERSION = "measurements-v2"
+MEASUREMENT_VERSION = "measurements-v5"
 
 BASELINE_MEASUREMENT = "baseline_estimated_driving_time"
 # Mock routing is only ever used in demo mode, which is never published.
@@ -45,6 +45,9 @@ class MeasuredValue:
     value: float | None
     status: Literal["measured", "worst", "unavailable"]
     reason: str | None = None
+    # Real expected minutes (walk + wait, ...) shown to people when ``value`` is
+    # a weighted cost used only for ranking.
+    display_value: float | None = None
 
 
 @dataclass(frozen=True)
@@ -100,8 +103,20 @@ def _number(value: Any) -> float | None:
     return float(value)
 
 
+def _genuine_none(rollup: dict[str, Any], name: str) -> dict[str, Any] | None:
+    """The marker for "data loaded, routing fine, nothing there"; failures never carry it."""
+    component = _component(rollup, name)
+    value = (component or {}).get("value")
+    if isinstance(value, dict) and value.get("genuine_none"):
+        return value
+    return None
+
+
 def _field(component: str, field: str) -> Callable[[dict[str, Any]], MeasuredValue]:
     def extract(rollup: dict[str, Any]) -> MeasuredValue:
+        none_marker = _genuine_none(rollup, component)
+        if none_marker is not None and _number(none_marker.get(field)) is not None:
+            return MeasuredValue(float(none_marker[field]), "measured", "genuinely none: nothing practical nearby")
         value, reason = _assessed_value(rollup, component)
         if value is None:
             return MeasuredValue(None, "unavailable", reason)
@@ -125,10 +140,73 @@ def _access_cost(rollup: dict[str, Any]) -> MeasuredValue:
     number = _number(selected.get("generalised_access_cost"))
     if number is None:
         return MeasuredValue(None, "unavailable", "generalised access cost missing")
-    return MeasuredValue(number, "measured")
+    return MeasuredValue(number, "measured", display_value=_number(selected.get("total_expected_minutes")))
+
+
+def _boarding_key(path: dict[str, Any]) -> str | None:
+    """The stop or station a path is boarded at."""
+    if path.get("access_mode") == "direct_walk":
+        station = path.get("physical_station_id")
+        return f"station:{station}" if station else None
+    stop = path.get("bus_stop_code")
+    return f"stop:{stop}" if stop else None
+
+
+def _line_keys(path: dict[str, Any]) -> set[str]:
+    """Everything a path depends on: its bus corridor and/or the rail lines it reaches.
+
+    A feeder bus path depends on its bus corridor AND the rail lines of the
+    station it ends at, so a bus to another station on the same line is not
+    independent of walking into a station on that line.
+    """
+    keys = {f"line:{line}" for line in path.get("direct_lines") or []}
+    corridor = path.get("corridor_id")
+    if corridor and path.get("access_mode") != "direct_walk":
+        keys.add(f"corridor:{corridor}")
+    return keys
+
+
+def _backup_entry_cost(rollup: dict[str, Any]) -> MeasuredValue:
+    """Cost of the best Access path independent of the selected one.
+
+    Independent means a different boarding stop or station AND a different bus
+    corridor or rail line. It uses only the paths Access already found. Access
+    failed -> unavailable; Access succeeded but nothing independent -> worst.
+    """
+    component = _component(rollup, "access")
+    value, reason = _assessed_value(rollup, "access")
+    if value is None or component is None:
+        return MeasuredValue(None, "unavailable", reason)
+    selected = value.get("selected_access_path")
+    if not selected:
+        return MeasuredValue(None, "worst", "no practical entry path, so no backup")
+    chosen_boarding = _boarding_key(selected)
+    chosen_lines = _line_keys(selected)
+    paths = [
+        p
+        for p in component.get("evidence") or []
+        if isinstance(p, dict) and _number(p.get("generalised_access_cost")) is not None
+    ]
+    best: dict[str, Any] | None = None
+    for path in paths:
+        if path == selected:
+            continue
+        boarding = _boarding_key(path)
+        lines = _line_keys(path)
+        if boarding is None or not lines or boarding == chosen_boarding or lines & chosen_lines:
+            continue
+        if best is None or float(path["generalised_access_cost"]) < float(best["generalised_access_cost"]):
+            best = path
+    if best is None:
+        return MeasuredValue(None, "worst", "no independent backup entry path")
+    return MeasuredValue(
+        float(best["generalised_access_cost"]), "measured", display_value=_number(best.get("total_expected_minutes"))
+    )
 
 
 def _mrt_stations_within_30(rollup: dict[str, Any]) -> MeasuredValue:
+    if _genuine_none(rollup, "mrt_reach") is not None:
+        return MeasuredValue(0.0, "measured", "genuinely none: no qualifying rail entry")
     value, reason = _assessed_value(rollup, "mrt_reach")
     if value is None:
         return MeasuredValue(None, "unavailable", reason)
@@ -156,13 +234,42 @@ def _baseline_major_road(rollup: dict[str, Any]) -> MeasuredValue:
     return MeasuredValue(number, "measured")
 
 
+def _route_flexibility_extra_minutes(rollup: dict[str, Any]) -> MeasuredValue:
+    """Extra minutes of the best independent practical alternative (OSRM), averaged over destinations.
+
+    No independent practical alternative to any destination is a genuine worst
+    result; an OSRM failure leaves the block unavailable.
+    """
+    value, reason = _assessed_value(rollup, "route_flexibility_osm")
+    if value is None:
+        return MeasuredValue(None, "unavailable", reason)
+    if value.get("provider") != "OSRM_ROUTING":
+        return MeasuredValue(None, "unavailable", f"provider {value.get('provider')} is not comparable")
+    if value.get("no_independent_alternative"):
+        return MeasuredValue(None, "worst", "no practical independent alternative route to any destination")
+    number = _number(value.get("extra_minutes_best_independent_alternative"))
+    if number is None:
+        return MeasuredValue(None, "unavailable", "extra minutes missing")
+    return MeasuredValue(number, "measured")
+
+
+def _peak_delay_minutes(rollup: dict[str, Any]) -> MeasuredValue:
+    value, reason = _assessed_value(rollup, "peak_delay_mapbox")
+    if value is None:
+        return MeasuredValue(None, "unavailable", reason)
+    number = _number(value.get("peak_delay_minutes"))
+    if number is None:
+        return MeasuredValue(None, "unavailable", "peak delay missing")
+    return MeasuredValue(number, "measured")
+
+
 MEASUREMENTS: tuple[MeasurementDefinition, ...] = (
     MeasurementDefinition(
         "pt_access_cost_minutes",
         "public_transport",
         "access",
         "Time to enter the public-transport network",
-        "generalised minutes",
+        "access score",
         "lower",
         _access_cost,
     ),
@@ -194,13 +301,13 @@ MEASUREMENTS: tuple[MeasurementDefinition, ...] = (
         _mrt_stations_within_30,
     ),
     MeasurementDefinition(
-        "pt_independent_fallbacks",
+        "pt_backup_entry_cost_minutes",
         "public_transport",
-        "route_resilience",
-        "Independent public-transport fallbacks",
-        "fallbacks",
-        "higher",
-        _field("route_resilience", "independent_units"),
+        "access",
+        "Backup entry time (best independent route)",
+        "access score",
+        "lower",
+        _backup_entry_cost,
     ),
     MeasurementDefinition(
         "drive_major_road_baseline_minutes",
@@ -211,11 +318,36 @@ MEASUREMENTS: tuple[MeasurementDefinition, ...] = (
         "lower",
         _baseline_major_road,
     ),
+    MeasurementDefinition(
+        "drive_route_flexibility_extra_minutes",
+        "driving_route_flexibility",
+        "route_flexibility_osm",
+        "Extra minutes of the best independent alternative route",
+        "minutes",
+        "lower",
+        _route_flexibility_extra_minutes,
+    ),
+    MeasurementDefinition(
+        "drive_peak_delay_minutes",
+        "driving_peak_delay",
+        "peak_delay_mapbox",
+        "Typical weekday peak-hour delay",
+        "minutes",
+        "lower",
+        _peak_delay_minutes,
+    ),
 )
 
 MEASUREMENTS_BY_KEY = {definition.key: definition for definition in MEASUREMENTS}
 
 UNRANKED_FEATURES: tuple[dict[str, str], ...] = (
+    {
+        "feature": "public_transport.independent_fallback_count",
+        "reason": (
+            "The old 0-5 count of independent fallbacks barely separated blocks; it is kept as evidence only. "
+            "The ranked measure is the backup entry time."
+        ),
+    },
     {
         "feature": "public_transport.overall",
         "reason": "Weighted composite of heuristic component scores, not a measurement; shown via its components.",
@@ -227,13 +359,16 @@ UNRANKED_FEATURES: tuple[dict[str, str], ...] = (
     {
         "feature": "driving.route_flexibility",
         "reason": (
-            "Google alternatives are fetched only for shortlisted homes and are not exhaustive; alternatives, "
-            "overlap and extra travel time are shown as evidence only."
+            "The Google version is fetched only for shortlisted homes and is not exhaustive, so it is evidence only. "
+            "The ranked block comparison is the OSRM measurement drive_route_flexibility_extra_minutes."
         ),
     },
     {
         "feature": "driving.peak_hour_access_penalty",
-        "reason": "Estimated peak-hour delay from Google for shortlisted homes only; shown as evidence.",
+        "reason": (
+            "The Google estimate exists for shortlisted homes only and is evidence only. The ranked block "
+            "comparison is the Mapbox measurement drive_peak_delay_minutes."
+        ),
     },
     {
         "feature": "driving.parking",
@@ -257,5 +392,10 @@ def extract_measurements(feature_set: str, payload: dict[str, Any]) -> dict[str,
         if definition.feature_set != feature_set:
             continue
         result = definition.extract(payload)
-        measured[definition.key] = {"value": result.value, "status": result.status, "reason": result.reason}
+        measured[definition.key] = {
+            "value": result.value,
+            "status": result.status,
+            "reason": result.reason,
+            "display_value": result.display_value,
+        }
     return measured

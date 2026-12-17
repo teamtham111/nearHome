@@ -30,7 +30,7 @@ name there (0 disagreements).
 
 | Feature set (`block_location_features`) | Provider | Components | Ranked? |
 | --- | --- | --- | --- |
-| `public_transport` | OneMap (free) walking + scheduled transit, LTA bus data, curated rail graph | Access, Bus coverage, MRT reach, Route resilience | Yes — five measurements |
+| `public_transport` | OneMap (free) walking + scheduled transit, LTA bus data, curated rail graph | Access, Bus coverage, MRT reach, Route resilience | Yes — five measurements (route resilience's count is evidence only) |
 | `driving_baseline` | OneMap (free) driving + walking, SLA/OSM major-road catalogue, HDB carpark data | Major-road access (baseline), Parking convenience | Major-road baseline only |
 | `driving_google_evidence` | Google (paid), shortlisted homes only | Route flexibility, Estimated peak-hour delay | Never |
 
@@ -93,6 +93,48 @@ read, plus demo/live mode) match, and it is younger than
 `BLOCK_FEATURE_MAX_AGE_DAYS_PUBLIC_TRANSPORT` (30) /
 `BLOCK_FEATURE_MAX_AGE_DAYS_DRIVING_BASELINE` (90) days.
 
+**Incomplete block results** (Public Transport and baseline driving): a result
+that rests on routing requests that failed after the single retry (the retry waits
+`ROUTE_RETRY_PAUSE_SECONDS_BENCHMARK`, 5 s in the job and
+`ROUTE_RETRY_PAUSE_SECONDS_LIVE`, 0.5 s for a listing) is stored with status
+`incomplete`, as evidence, and is never treated as a current result.
+`measure` re-measures such a block on later runs, at most
+`BLOCK_FEATURE_MAX_INCOMPLETE_ATTEMPTS` (3) attempts in total, and only when a
+failed request could succeed later (a definitive "no route" answer or a
+flagged walking detour is deterministic and not retried). A result that is
+complete but genuinely finds no access is final. The live listing path never
+reuses a stored incomplete result: it calculates for the listing, and never
+stores an incomplete one. `status` reports `incomplete_blocks`,
+`incomplete_will_retry`, `incomplete_retries_exhausted`, `incomplete_final` and
+the reasons.
+
+*Driving retry.* The same rule applies to the baseline major-road result: if
+the routes that came back did not validate and some requests failed
+transiently (or all of them did), the result is stored as incomplete evidence,
+re-selected by later `measure` runs up to the attempt cap, never reused live
+and never ranked. A validated entry, routes that returned but none validated,
+and a definitive "no route" answer are final.
+
+**Walking detours** (implausibly long routed walks; ratio 3.0 and a 600 m
+floor) are counted separately from failed requests. The flagged stop or
+station is always dropped; no walk is invented. `walking_detour_policy`
+decides whether the block is also incomplete and unranked: `hybrid` (default)
+does so only when the nearest candidate bus stop by straight line is flagged
+or half or more of the candidate bus stops are flagged; `drop_stop` never
+does; `unrank_block` does for any flagged walk. Flagged rail stations are only
+dropped.
+
+**Nearest-plus-road-diverse first batch** (major-road drive time,
+`drive-baseline-6`). The free baseline routes entries in batches of 10,
+widening only when nothing validates. The first batch is the deduplicated
+union of the plain nearest-first top 10 and the road-diverse top 10 (roads
+ordered by their nearest entry, entries interleaved across roads), kept in
+nearest-first order, so a block's nearest entries are never dropped for road
+diversity and a dense road cannot crowd out other roads. It holds at most 20
+entries (about 50% more requests than before on blocks with dense roads).
+Later batches (`drive-baseline-8`) take the remaining entries in plain nearest-first order, 10 at a time. If a batch ends with exactly one validated entry and more batches remain, one more batch is routed before stopping (`drive-baseline-7`), because a lone passing entry may not be the best; two or more passing entries stop at once.
+The paid Google path keeps plain nearest-first and is unchanged.
+
 ## 3. Approved measurements
 
 | Measurement | Source field | Better |
@@ -101,7 +143,7 @@ read, plus demo/live mode) match, and it is younger than
 | Distinct direct bus corridors | Bus coverage `direct_corridors` | Higher |
 | Extra bus corridors with one same-stop transfer | Bus coverage `one_transfer_new_corridors` | Higher |
 | MRT/LRT stations within 30 rail minutes | MRT reach zero + one + multi-transfer buckets | Higher |
-| Independent public-transport fallbacks | Route resilience `independent_units` | Higher |
+| Backup entry time (best Access path with a different stop/station and a different corridor/line) | Access paths `generalised_access_cost`, shown as `total_expected_minutes` | Lower; none independent = worst, Access failed = unavailable |
 | Baseline estimated drive to a major road | Major-road access `baseline_duration_minutes` (OneMap baseline only) | Lower |
 
 Each is a separate comparison; there is no overall Public Transport or
@@ -118,10 +160,24 @@ parking (walk time/distance, selected and alternative carparks, type,
 shelter, restrictions, capacity, live and historical availability), schools
 and personal journeys.
 
-Existing-definition consequences (unchanged): Bus coverage is
-`not_assessed` when no stop is within 400 m routed walking distance, and MRT
-reach is `not_assessed` when Access confirms no practical rail entry; those
-blocks are unavailable for those two measurements.
+**Genuine nothing versus failure** (`measurements-v3`, backup rule `measurements-v4`). When data loaded and
+routing succeeded but nothing practical exists, the block ranks last instead of
+dropping out: no walkable stop within 400 m, or no direct corridor running at
+15 minutes or better, gives 0 corridors for both bus measures; Access
+confirming no qualifying rail entry gives 0 MRT stations; Access with no entry
+path, or with no independent backup path, is `worst`. Provider, routing,
+reference-data and incomplete-Access failures stay `unavailable`. The drive to
+a major road keeps "no validated entry" as `unavailable`, because a failed
+validation can be our own road-matching fault. The published summary lists,
+per measurement and per town, how many blocks are measured, worst and
+unavailable (`town_coverage`).
+
+**Backup independence** (`measurements-v4`). A path's dependencies are its bus corridor and the rail lines of the station it reaches (a feeder bus ends at a station; a direct walk is the station). A backup must board at a different stop or station and share no corridor or line with the selected path, so a feeder to another East-West station does not back up a walk into an East-West station.
+
+**Showing minutes.** Access cost and backup entry time are weighted costs used
+only for ranking (walk x1.25, wait x1.5, ...). People are shown the selected
+path's real `total_expected_minutes` (walk plus wait, plus in-vehicle time for
+feeder paths); where that is missing the value is labelled an access score.
 
 ## 4. Comparison rules
 
@@ -194,3 +250,25 @@ for Public Transport and about 15 for the driving baseline.
 
 Enable `on` only after a published version covers enough blocks: until then
 comparisons are withheld and the UI says so.
+
+## Route flexibility (OSRM) and peak-hour delay (Mapbox)
+
+Two further ranked driving measurements, both derived from each block's stored baseline major-road entry:
+
+- `drive_route_flexibility_extra_minutes` (feature set `driving_route_flexibility`, lower is better): a self-hosted
+  OSRM (`scripts/osrm-setup.sh`, free and unlimited) returns the fastest route plus up to three alternatives to four
+  destinations: the block's selected entry, CBD (Raffles Place), Jurong East and Tampines. An alternative is practical
+  within 1.3x the fastest time and independent if it shares under 50% of its length with the fastest route. The value
+  is the mean over the four destinations of each one's best independent extra minutes; a destination with none
+  counts as 0.3 x its fastest minutes (the practical-limit gap, a disclosed stand-in), and a block with none to any
+  destination ranks last. Alternative counts, overlaps and roads used are evidence only. Times are OSM free-flow, not traffic-aware.
+- `drive_peak_delay_minutes` (feature set `driving_peak_delay`, lower is better): Mapbox `driving-traffic` typical
+  traffic for the next Tuesday at 08:00 versus 11:00 (Asia/Singapore) to two destinations (the block's selected entry and CBD
+  Raffles Place); the value is the mean of the per-destination delay floored at zero. 4 requests a block. Every request is reserved on a hard monthly
+  counter (`MAPBOX_MONTHLY_REQUEST_CAP`, default 1,000, never above the 100,000 free tier; file
+  `MAPBOX_REQUEST_COUNTER_PATH`) before it is sent. `MAPBOX_ACCESS_TOKEN` is read from `apps/api/.env`.
+
+Neither runs by default: `measure --features driving_route_flexibility` and `measure --features driving_peak_delay
+[--max-requests N]` (both need the block's `driving_baseline` first; blocks without it are skipped, nothing is
+requested). Nationwide, about 10,800 blocks: OSRM 4 free local requests each; Mapbox 4 each (about 43,000 requests,
+which needs the cap raised deliberately and uses under half of the month's free tier).

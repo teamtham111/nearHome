@@ -35,7 +35,7 @@ from app.engines.location_benchmarks.measurements import (
 from app.models.orm import BlockLocationFeatureORM
 from app.repositories.block_repository import BlockRepository
 from app.services.block_features import (
-    FREE_FEATURE_SETS,
+    BENCHMARK_FEATURE_SETS,
     calculation_version,
     decompress_payload,
     source_fingerprint,
@@ -53,6 +53,9 @@ SUPPRESSION_RULE = {
         "or when fewer than the minimum share of the group's HDB residential blocks have a valid measurement."
     ),
 }
+
+
+COST_DISPLAY_KEYS = {"pt_access_cost_minutes", "pt_backup_entry_cost_minutes"}
 
 
 class BenchmarkPublishError(RuntimeError):
@@ -81,7 +84,7 @@ def _measurements_for_row(db: Session, feature_set: str, row: Any) -> dict[str, 
 def build_and_publish(
     db: Session,
     *,
-    feature_sets: tuple[str, ...] = FREE_FEATURE_SETS,
+    feature_sets: tuple[str, ...] = BENCHMARK_FEATURE_SETS,
     allow_demo: bool = False,
     publish: bool = True,
 ) -> dict[str, Any]:
@@ -101,9 +104,9 @@ def build_and_publish(
     sources: dict[str, Any] = {}
     # measurement_key -> block_key -> (value, status, measured_at)
     values: dict[str, dict[str, tuple[float | None, str, datetime | None]]] = defaultdict(dict)
-    unknown = set(feature_sets) - set(FREE_FEATURE_SETS)
+    unknown = set(feature_sets) - set(BENCHMARK_FEATURE_SETS)
     if unknown:
-        raise BenchmarkPublishError(f"Only free block measurements can be ranked, not {sorted(unknown)}.")
+        raise BenchmarkPublishError(f"Only block measurements can be ranked, not {sorted(unknown)}.")
     for feature_set in feature_sets:
         version = calculation_version(feature_set)
         fingerprint = source_fingerprint(feature_set)
@@ -208,8 +211,17 @@ def build_and_publish(
                     "measured_at": measured_at,
                 }
             )
+        town_coverage: dict[str, dict[str, int]] = {
+            code: {"reference_blocks": count, "measured": 0, "worst": 0, "unavailable": 0}
+            for code, count in town_reference.items()
+        }
+        for key, b in bad.items():
+            code = town_of.get(key)
+            if code in town_coverage:
+                town_coverage[code]["unavailable" if b is None else "worst" if b == float("inf") else "measured"] += 1
         summary["measurements"][definition.key] = {
             **definition.describe(),
+            "town_coverage": town_coverage,
             "valid_blocks": national.valid_count,
             "worst_result_blocks": sum(1 for b in bad.values() if b == float("inf")),
             "unavailable_blocks": sum(1 for b in bad.values() if b is None),
@@ -240,7 +252,7 @@ def incompatibility(version: Any) -> str | None:
     if version.ranking_version != RANKING_VERSION:
         return f"ranking version {version.ranking_version} != {RANKING_VERSION}"
     stored = version.calculation_versions or {}
-    if not stored or set(stored) - set(FREE_FEATURE_SETS):
+    if not stored or set(stored) - set(BENCHMARK_FEATURE_SETS):
         return "version contains unsupported feature sets"
     for feature_set in stored:
         if (stored.get(feature_set) or {}).get("calculation_version") != calculation_version(feature_set):
@@ -294,7 +306,16 @@ def benchmarks_for_block(
         if measure_summary is None:
             continue  # feature set not part of this version
         row = rows.get(definition.key)
-        if row is not None:
+        live_entry = None
+        if row is None or row.value_status not in ("measured", "worst"):
+            # A saved "unavailable" (or no row) must not hide a valid current
+            # result: compare the live feature against the published groups.
+            live_entry = _compare_unpublished_block(db, repo, version, definition, block_key, town_code, town_name)
+            if live_entry is not None and live_entry["value_status"] not in ("measured", "worst"):
+                live_entry = None
+        if live_entry is not None:
+            entry = live_entry
+        elif row is not None:
             entry = {
                 "value": row.value,
                 "value_status": row.value_status,
@@ -302,6 +323,7 @@ def benchmarks_for_block(
                 "town": _with_town_name(row.town_json, town_name),
                 "measured_at": row.measured_at.isoformat() if row.measured_at else None,
                 "source": "published_block_result",
+                "display_value": _display_value(db, repo, definition, block_key),
             }
         else:
             entry = _compare_unpublished_block(db, repo, version, definition, block_key, town_code, town_name)
@@ -316,6 +338,18 @@ def benchmarks_for_block(
             }
         )
     return {**base, "status": "available" if measurements else "block_not_measured", "measurements": measurements}
+
+
+def _display_value(db: Session, repo: BlockRepository, definition: Any, block_key: str) -> float | None:
+    """Real expected minutes for measurements whose ranked value is a weighted cost."""
+    if definition.key not in COST_DISPLAY_KEYS:
+        return None
+    feature = repo.get_feature(block_key, definition.feature_set, calculation_version(definition.feature_set))
+    if feature is None:
+        return None
+    measured = _measurements_for_row(db, definition.feature_set, feature).get(definition.key) or {}
+    value = measured.get("display_value")
+    return float(value) if isinstance(value, (int, float)) else None
 
 
 def _compare_unpublished_block(
@@ -335,6 +369,8 @@ def _compare_unpublished_block(
     """
     version_id = version.id
     feature = repo.get_feature(block_key, definition.feature_set, calculation_version(definition.feature_set))
+    if feature is not None and getattr(feature, "status", "available") != "available":
+        return None  # incomplete evidence is never compared
     expected = ((version.calculation_versions or {}).get(definition.feature_set) or {}).get("source_fingerprint")
     if feature is None or feature.source_fingerprint != expected:
         # Measured against different reference data than the published
@@ -367,6 +403,7 @@ def _compare_unpublished_block(
     return {
         "value": measured.get("value"),
         "value_status": measured.get("status", "unavailable"),
+        "display_value": measured.get("display_value"),
         "national": national,
         "town": _with_town_name(town, town_name),
         "measured_at": computed_at.isoformat() if isinstance(computed_at, datetime) else None,

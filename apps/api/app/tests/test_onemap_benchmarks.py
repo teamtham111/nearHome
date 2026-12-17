@@ -320,14 +320,16 @@ def test_missing_or_static_google_results_leave_peak_delay_unavailable(google: G
 # Approved rankings only ----------------------------------------------------------------
 
 
-def test_only_the_six_approved_measurements_are_ranked() -> None:
+def test_only_the_eight_approved_measurements_are_ranked() -> None:
     assert set(MEASUREMENTS_BY_KEY) == {
         "pt_access_cost_minutes",
         "pt_direct_bus_corridors",
         "pt_one_transfer_bus_corridors",
         "pt_mrt_stations_within_30_min",
-        "pt_independent_fallbacks",
+        "pt_backup_entry_cost_minutes",
         "drive_major_road_baseline_minutes",
+        "drive_route_flexibility_extra_minutes",
+        "drive_peak_delay_minutes",
     }
     unranked = {item["feature"] for item in UNRANKED_FEATURES}
     assert {"driving.parking", "driving.route_flexibility", "driving.peak_hour_access_penalty"} <= unranked

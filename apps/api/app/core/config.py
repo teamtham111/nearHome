@@ -10,11 +10,15 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 # Repo root .env — works whether API is started from repo root or apps/api
 _REPO_ROOT = Path(__file__).resolve().parents[4]
 _ENV_FILE = _REPO_ROOT / ".env"
+# apps/api/.env (gitignored) may hold provider tokens such as MAPBOX_ACCESS_TOKEN;
+# it is read after the repo-root file, so its values win.
+_API_ENV_FILE = Path(__file__).resolve().parents[2] / ".env"
+_ENV_FILES = tuple(str(p) for p in (_ENV_FILE, _API_ENV_FILE) if p.exists())
 
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
-        env_file=str(_ENV_FILE) if _ENV_FILE.exists() else ".env",
+        env_file=_ENV_FILES or ".env",
         env_file_encoding="utf-8",
         extra="ignore",
     )
@@ -39,6 +43,11 @@ class Settings(BaseSettings):
     redis_url: str = ""
     route_cache_namespace: str = "nearhome:routes:v1"
     route_request_concurrency: int = 4
+    # Pause before the single retry of a failed routing request. The benchmark
+    # job can afford to wait for a rate-limited provider to recover; a user
+    # waiting on a live listing cannot.
+    route_retry_pause_seconds_benchmark: float = 5.0
+    route_retry_pause_seconds_live: float = 0.5
     job_execution_mode: str = "inline"
     max_concurrent_enrichments: int = 1
     gcp_project_id: str = ""
@@ -65,6 +74,16 @@ class Settings(BaseSettings):
     onemap_password: str = ""
     # OneMap documents 250 requests/minute; keep a conservative spacing.
     onemap_min_request_interval_seconds: float = 0.3
+    # Self-hosted OSRM (car profile) for free route-flexibility measurements.
+    osrm_base_url: str = "http://localhost:5000"
+    # Mapbox Directions (driving-traffic) for peak-hour delay. The hard cap is
+    # per calendar month and per process-independent counter file; the free
+    # tier is 100,000 requests a month, so the default pilot cap is far below it.
+    mapbox_access_token: str = ""
+    mapbox_monthly_request_cap: int = 1000
+    mapbox_request_counter_path: str = "cache/mapbox_request_counter.json"
+    # Minimum spacing between Mapbox requests in one process (Directions allows 300/minute per token).
+    mapbox_min_request_interval_seconds: float = 0.25
     # Offline major-road artifacts. The build pipeline obtains the official
     # SLA geometry and OSM graph; enrichment must never download either.
     sla_major_roads_path: str = ""
@@ -116,6 +135,10 @@ class Settings(BaseSettings):
     block_feature_max_age_days_public_transport: int = 30
     block_feature_max_age_days_driving: int = 7
     block_feature_max_age_days_driving_baseline: int = 90
+    # A stored block result that is incomplete because routing requests failed
+    # is re-measured by later ``measure`` runs, at most this many attempts in
+    # total (the first calculation counts), then left as incomplete evidence.
+    block_feature_max_incomplete_attempts: int = 3
     # Google route-flexibility and peak-delay evidence for shortlisted homes.
     # false = those two components stay unavailable and no Google call is made.
     google_driving_evidence_enabled: bool = True

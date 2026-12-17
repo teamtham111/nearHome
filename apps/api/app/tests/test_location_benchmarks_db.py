@@ -391,6 +391,7 @@ def test_free_backfill_job_makes_zero_google_calls(db, monkeypatch) -> None:
         limit=1,
         max_requests=0,
         force=False,
+        max_incomplete_attempts=0,
         no_publish=True,
     )
     report = job.cmd_measure(args)
@@ -413,3 +414,27 @@ def test_free_backfill_refuses_a_paid_provider(monkeypatch) -> None:
     monkeypatch.setattr(factory, "get_free_routing_provider", lambda: Paid())
     with pytest.raises(job.PaidProviderRefused):
         job.free_routing_provider()
+
+
+def test_old_saved_unavailable_does_not_hide_a_newer_valid_result(db) -> None:
+    from app.services import location_benchmarks as svc
+
+    keys = [f"{i}|LIVE WINS STREET" for i in range(1, 4)]
+    _registry(db, [(k, "LWS", None) for k in keys])
+    _store(db, keys[0], 2)
+    _store(db, keys[1], None)  # published as unavailable
+    svc.build_and_publish(db, feature_sets=("public_transport",), allow_demo=True)
+
+    def direct(block: str) -> dict:
+        result = svc.benchmarks_for_block(db, block)
+        return next(m for m in result["measurements"] if m["key"] == "pt_direct_bus_corridors")
+
+    assert direct(keys[1])["value_status"] == "unavailable"
+    _store(db, keys[1], 4)  # a current complete measurement arrives after publication
+    live = direct(keys[1])
+    assert live["value_status"] == "measured" and live["value"] == 4.0
+    assert live["source"] == "compared_against_published_groups"
+    # The comparison line and the value come from the same result.
+    assert live["national"]["status"] in ("available", "suppressed")
+    # A still-valid published row is not replaced by the live path.
+    assert direct(keys[0])["source"] == "published_block_result"
