@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { BenchmarkMeasurement } from "@/lib/api";
-import { COMPONENT_MEASUREMENT, comparisonSentence, coverageNote, formatMeasurementValue, tieNote, titleCaseTown } from "@/lib/location-benchmarks";
+import { COMPONENT_MEASUREMENT, benchmarkRating, percentileRating, comparisonSentence, coverageNote, formatMeasurementValue, tieNote, titleCaseTown } from "@/lib/location-benchmarks";
 
 function measurement(overrides: Partial<BenchmarkMeasurement> = {}): BenchmarkMeasurement {
   return {
@@ -70,5 +70,36 @@ describe("location benchmark copy", () => {
       "Based on 63% of Singapore's HDB residential blocks measured so far.",
     );
     expect(titleCaseTown("CHOA CHU KANG")).toBe("Choa Chu Kang");
+  });
+});
+
+describe("entry time display and percentile ratings", () => {
+  it("shows real expected minutes for a weighted access cost", () => {
+    const m = measurement({ key: "pt_access_cost_minutes", unit: "access score", value: 9.4, display_value: 6.2 });
+    expect(formatMeasurementValue(m)).toBe("about 6 min");
+  });
+
+  it("labels the cost as a score, not minutes, when real minutes are missing", () => {
+    const m = measurement({ key: "pt_access_cost_minutes", unit: "access score", value: 9.4, display_value: null });
+    expect(formatMeasurementValue(m)).toBe("9.4 (access score, lower is better)");
+    expect(formatMeasurementValue(m)).not.toMatch(/\bmin\b/);
+  });
+
+  it("maps the backup entry measure to the route resilience row", () => {
+    expect(COMPONENT_MEASUREMENT.route_resilience).toBe("pt_backup_entry_cost_minutes");
+  });
+
+  it("rates a block from its separate comparisons, not a composite", () => {
+    const benchmarks = {
+      status: "available" as const,
+      block_key: "1|X",
+      measurements: [
+        measurement({ national: { status: "available", better_than_pct: 90, strictly_worse: 9, tied: 0, group_size: 10 } }),
+        measurement({ key: "pt_mrt_stations_within_30_min", national: { status: "available", better_than_pct: 70, strictly_worse: 7, tied: 0, group_size: 10 } }),
+      ],
+    };
+    expect(benchmarkRating(benchmarks, "public_transport")).toMatchObject({ rating: "Excellent", averagePct: 80, measurements: 2 });
+    expect(benchmarkRating(benchmarks, "driving_baseline")).toBeNull();
+    expect(percentileRating(10)).toBe("Very limited");
   });
 });

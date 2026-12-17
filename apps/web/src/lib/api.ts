@@ -362,6 +362,9 @@ export interface BenchmarkMeasurement {
   comparison_phrase: string;
   value: number | null;
   value_status: "measured" | "worst" | "unavailable";
+  /** Real expected minutes for ranked weighted costs (entry time); null when unknown. */
+  display_value?: number | null;
+  source?: string;
   national: BenchmarkComparison;
   town: BenchmarkComparison;
   national_coverage?: number | null;
