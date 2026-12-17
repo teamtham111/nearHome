@@ -20,7 +20,11 @@ from app.adapters.transport_data.major_road_network import (
     SlaOsmMajorRoadMappingStore,
 )
 from app.domain.enums import ComponentStatus
-from app.engines.driving.major_road_access import compute_major_road_access, diversify_by_road
+from app.engines.driving.major_road_access import (
+    baseline_route_batches,
+    compute_major_road_access,
+    diversify_by_road,
+)
 from app.engines.driving.major_road_geometry import validate_sustained_major_road_entry
 from app.engines.transport_config import DrivingConfig
 from app.tests.routing_helpers import _encode_polyline
@@ -303,6 +307,29 @@ class TestRoadDiverseBatches:
         assert diversify_by_road(only) == only
         assert diversify_by_road([]) == []
 
+    def test_first_batch_is_the_deduplicated_union_in_nearest_first_order(self) -> None:
+        a = [road_entry("a", "A", 103.80 + 0.001 * i, 1.30) for i in range(5)]
+        b = [road_entry("b", "B", 103.85 + 0.001 * i, 1.30) for i in range(3)]
+        nearest_first = [*a, *b]
+        batches = baseline_route_batches(nearest_first, 3, 3)
+        # nearest 3 = a0..a2; diverse top 3 = a0, b0, a1 -> union a0, a1, a2, b0
+        assert [p.candidate_id for p in batches[0]] == [p.candidate_id for p in [a[0], a[1], a[2], b[0]]]
+        assert len(batches[0]) == len({p.candidate_id for p in batches[0]})  # deduplicated
+        flat = [p.candidate_id for batch in batches for p in batch]
+        assert sorted(flat) == sorted(p.candidate_id for p in nearest_first)  # nothing lost or repeated
+        assert len(batches[0]) <= 2 * 3
+
+    def test_first_batch_is_plain_when_one_road(self) -> None:
+        only = [entry(lon) for lon in LONGITUDES]
+        batches = baseline_route_batches(only, BATCH, 3)
+        assert batches[0] == only[:BATCH]
+        assert batches[1] == only[BATCH : 2 * BATCH]
+
+    def test_batch_count_is_capped(self) -> None:
+        only = [entry(lon) for lon in LONGITUDES]
+        assert len(baseline_route_batches(only, BATCH, 2)) == 2
+        assert baseline_route_batches([], BATCH, 2) == []
+
     def test_baseline_first_batch_routes_to_a_second_road_without_extra_requests(self) -> None:
         other = SlaMajorRoad("sla-s", "Other Road", (((103.8000, 1.3030), (103.8400, 1.3030)),))
         road_s = [road_entry("sla-s", "Other Road", lon, 1.3030) for lon in (103.8021, 103.8051)]
@@ -324,7 +351,7 @@ class TestRoadDiverseBatches:
         compute_major_road_access(
             *ORIGIN, provider, one_batch, roads=(ROAD, other), mapping=mapping, baseline=True
         )
-        assert len(provider.baseline_destinations) == BATCH  # same batch size as before
+        assert BATCH <= len(provider.baseline_destinations) <= 2 * BATCH  # union of nearest and diverse top N
         routed_lons = {round(d[1], 5) for d in provider.baseline_destinations}
         assert routed_lons & {103.8021, 103.8051}, "a second road must be routed in the first batch"
         assert LONGITUDES[0] in routed_lons  # the nearest entry overall is still routed first

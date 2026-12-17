@@ -95,6 +95,28 @@ def diversify_by_road(sorted_candidates: list[MajorRoadEntryPoint]) -> list[Majo
     return ordered
 
 
+def baseline_route_batches(
+    nearest_first: list[MajorRoadEntryPoint], batch_size: int, max_batches: int
+) -> list[list[MajorRoadEntryPoint]]:
+    """Split nearest-first candidates into the baseline's routing batches.
+
+    The first batch is the union of the plain nearest-first top ``batch_size``
+    and the road-diverse top ``batch_size`` (deduplicated, kept in nearest-first
+    order), so a block's nearest entries are never dropped in favour of road
+    diversity, nor road diversity in favour of the nearest entries. It is at
+    most twice ``batch_size``. Later batches take the remaining entries in
+    road-diverse order, ``batch_size`` at a time.
+    """
+    batch_size = max(1, batch_size)
+    diverse = diversify_by_road(nearest_first)
+    first_ids = {id(point) for point in nearest_first[:batch_size]} | {id(point) for point in diverse[:batch_size]}
+    first = [point for point in nearest_first if id(point) in first_ids]
+    rest = [point for point in diverse if id(point) not in first_ids]
+    batches = [first] if first else []
+    batches.extend(rest[i : i + batch_size] for i in range(0, len(rest), batch_size))
+    return batches[: max(1, max_batches)]
+
+
 def _score_for_minutes(minutes: float) -> float:
     if minutes <= 4:
         return 95.0
@@ -197,11 +219,12 @@ def compute_major_road_access(
     )
     # The free baseline path may widen beyond the first batch (see
     # ``_baseline_major_road_access``); the paid path never does. The baseline
-    # path spreads its batches across the candidate roads (same batch size, no
-    # extra requests) so one dense road cannot fill the first batch. The paid
+    # path's first batch is the union of the nearest-first and road-diverse top
+    # N (see ``baseline_route_batches``), so one dense road cannot fill it and
+    # the nearest entries are never dropped. The paid
     # path keeps plain nearest-first: its Google calls are billed and its
     # shortlisted-home results cannot be re-measured here.
-    all_sorted_candidates = diversify_by_road(candidates)
+    all_sorted_candidates = candidates  # nearest-first; the baseline path batches it itself
     candidates = candidates[: config.max_major_road_route_candidates]
     logger.info(
         "major_road_catalogue_candidates_selected",
@@ -402,14 +425,17 @@ def _baseline_major_road_access(
 ) -> MajorRoadAccessOutcome:
     """Same candidate and validation rules, using static routes with geometry.
 
-    Candidates arrive nearest-first. They are routed in batches of
-    ``max_major_road_route_candidates``; a further batch is only requested when
+    Candidates arrive nearest-first. They are routed in batches (see
+    ``baseline_route_batches``: a nearest-plus-road-diverse first batch, then
+    ``max_major_road_route_candidates`` at a time); a further batch is only requested when
     no candidate in the batches so far passed validation, up to
     ``major_road_max_route_candidate_batches``. A block whose nearest entries
     are all unreachable on OneMap's network therefore still finds a road, and
     a block that validates in the first batch costs exactly what it did before.
     """
-    batch_size = max(1, config.max_major_road_route_candidates)
+    batches = baseline_route_batches(
+        candidates, config.max_major_road_route_candidates, config.major_road_max_route_candidate_batches
+    )
     routed: list[tuple[MajorRoadEntryPoint, RouteResult]] = []
     outcomes: list = []
     routed_points: list[MajorRoadEntryPoint] = []
@@ -417,10 +443,7 @@ def _baseline_major_road_access(
     validated: list = []
     rejected: list[dict[str, object]] = []
     batches_used = 0
-    for batch_index in range(max(1, config.major_road_max_route_candidate_batches)):
-        batch = candidates[batch_index * batch_size : (batch_index + 1) * batch_size]
-        if not batch:
-            break
+    for batch in batches:
         batches_used += 1
         calls = [
             RouteCall(

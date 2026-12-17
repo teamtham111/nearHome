@@ -124,12 +124,16 @@ or half or more of the candidate bus stops are flagged; `drop_stop` never
 does; `unrank_block` does for any flagged walk. Flagged rail stations are only
 dropped.
 
-**Road-diverse first batch** (major-road drive time). The free baseline routes
-entries in batches of 10, widening only when nothing validates. Candidates are
-interleaved across roads (roads ordered by their nearest entry, nearest-first
-within a road) so the first batch reaches every nearby road rather than ten
-entries of one dense road. Batch size and request count are unchanged. The
-paid Google path keeps plain nearest-first.
+**Nearest-plus-road-diverse first batch** (major-road drive time,
+`drive-baseline-6`). The free baseline routes entries in batches of 10,
+widening only when nothing validates. The first batch is the deduplicated
+union of the plain nearest-first top 10 and the road-diverse top 10 (roads
+ordered by their nearest entry, entries interleaved across roads), kept in
+nearest-first order, so a block's nearest entries are never dropped for road
+diversity and a dense road cannot crowd out other roads. It holds at most 20
+entries (about 50% more requests than before on blocks with dense roads).
+Later batches take the remaining entries in road-diverse order, 10 at a time.
+The paid Google path keeps plain nearest-first and is unchanged.
 
 ## 3. Approved measurements
 
