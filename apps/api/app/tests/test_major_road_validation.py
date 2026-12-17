@@ -20,7 +20,7 @@ from app.adapters.transport_data.major_road_network import (
     SlaOsmMajorRoadMappingStore,
 )
 from app.domain.enums import ComponentStatus
-from app.engines.driving.major_road_access import compute_major_road_access
+from app.engines.driving.major_road_access import compute_major_road_access, diversify_by_road
 from app.engines.driving.major_road_geometry import validate_sustained_major_road_entry
 from app.engines.transport_config import DrivingConfig
 from app.tests.routing_helpers import _encode_polyline
@@ -262,3 +262,72 @@ class TestStoredRejectionDiagnostics:
 
         outcome = run(NoRoute(good=set()))
         assert outcome.result.status == ComponentStatus.NOT_ASSESSED
+
+
+def road_entry(road_id: str, name: str, lon: float, lat: float) -> MajorRoadEntryPoint:
+    return MajorRoadEntryPoint(
+        name=name,
+        major_road_id=road_id,
+        node_id=f"{road_id}-{lon:.5f}",
+        latitude=lat,
+        longitude=lon,
+        matched_edge_ids=(),
+        candidate_id=f"{road_id}-{lon:.5f}-{lat:.5f}",
+        target_latitude=lat,
+        target_longitude=lon,
+    )
+
+
+class TestRoadDiverseBatches:
+    def test_first_batch_covers_every_road_before_repeating_one(self) -> None:
+        a = [road_entry("a", "A", 103.80 + 0.001 * i, 1.30) for i in range(5)]
+        b = [road_entry("b", "B", 103.85 + 0.001 * i, 1.30) for i in range(2)]
+        c = [road_entry("c", "C", 103.90, 1.30)]
+        nearest_first = [*a, *b, *c]  # every A entry is nearer than any B or C entry
+        ordered = diversify_by_road(nearest_first)
+        assert [p.major_road_id for p in ordered[:3]] == ["a", "b", "c"]
+        assert [p.major_road_id for p in ordered[:6]] == ["a", "b", "c", "a", "b", "a"]
+        assert len(ordered) == len(nearest_first)
+        assert {p.candidate_id for p in ordered} == {p.candidate_id for p in nearest_first}
+
+    def test_nearest_first_within_a_road_and_roads_ordered_by_nearest_entry(self) -> None:
+        a = [road_entry("a", "A", 103.80 + 0.001 * i, 1.30) for i in range(3)]
+        b = [road_entry("b", "B", 103.85 + 0.001 * i, 1.30) for i in range(3)]
+        ordered = diversify_by_road([*a, *b])
+        assert [p for p in ordered if p.major_road_id == "a"] == a
+        assert [p for p in ordered if p.major_road_id == "b"] == b
+        assert ordered[0].major_road_id == "a"  # road A holds the nearest entry overall
+
+    def test_single_road_order_is_unchanged(self) -> None:
+        only = [entry(lon) for lon in LONGITUDES]
+        assert diversify_by_road(only) == only
+        assert diversify_by_road([]) == []
+
+    def test_baseline_first_batch_routes_to_a_second_road_without_extra_requests(self) -> None:
+        other = SlaMajorRoad("sla-s", "Other Road", (((103.8000, 1.3030), (103.8400, 1.3030)),))
+        road_s = [road_entry("sla-s", "Other Road", lon, 1.3030) for lon in (103.8021, 103.8051)]
+        provider = _BatchProvider(good=set())
+        mapping = MajorRoadMapping(
+            "g",
+            "s",
+            "t",
+            "test",
+            100.0,
+            {
+                "sla-r": PrecomputedMajorRoad("sla-r", "Test Expressway", (), tuple(entry(lon) for lon in LONGITUDES), 1),
+                "sla-s": PrecomputedMajorRoad("sla-s", "Other Road", (), tuple(road_s), 1),
+            },
+        )
+        one_batch = DrivingConfig(max_major_road_route_candidates=BATCH, major_road_max_route_candidate_batches=1)
+        compute_major_road_access(
+            *ORIGIN, provider, one_batch, roads=(ROAD, other), mapping=mapping, baseline=True
+        )
+        assert len(provider.baseline_destinations) == BATCH  # same batch size as before
+        routed_lons = {round(d[1], 5) for d in provider.baseline_destinations}
+        assert routed_lons & {103.8021, 103.8051}, "a second road must be routed in the first batch"
+        assert LONGITUDES[0] in routed_lons  # the nearest entry overall is still routed first
+
+    def test_paid_path_keeps_plain_nearest_first(self) -> None:
+        provider = _BatchProvider(good=set())
+        run(provider, baseline=False)
+        assert {round(d[1], 5) for d in provider.driving_destinations} == set(LONGITUDES[:BATCH])

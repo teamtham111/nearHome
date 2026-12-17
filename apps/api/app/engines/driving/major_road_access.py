@@ -73,6 +73,28 @@ class MajorRoadAccessOutcome:
     actual_access_coordinate: tuple[float, float] | None = None
 
 
+def diversify_by_road(sorted_candidates: list[MajorRoadEntryPoint]) -> list[MajorRoadEntryPoint]:
+    """Interleave nearest-first candidates across their roads.
+
+    With a dense catalogue the nearest ten entries can all lie on one road, so
+    a better road would never be routed. Roads are ordered by their nearest
+    entry; the result takes one entry from each road in turn (nearest-first
+    within a road), so the first batch of any size covers as many distinct
+    roads as there are. The length is unchanged, so this costs no extra
+    requests, and with one road the order is exactly the input order.
+    """
+    by_road: dict[str, list[MajorRoadEntryPoint]] = {}
+    for point in sorted_candidates:  # dicts keep first-seen order = each road's nearest entry first
+        by_road.setdefault(point.major_road_id, []).append(point)
+    if len(by_road) <= 1:
+        return list(sorted_candidates)
+    queues = list(by_road.values())
+    ordered: list[MajorRoadEntryPoint] = []
+    for rank in range(max(len(queue) for queue in queues)):
+        ordered.extend(queue[rank] for queue in queues if rank < len(queue))
+    return ordered
+
+
 def _score_for_minutes(minutes: float) -> float:
     if minutes <= 4:
         return 95.0
@@ -174,8 +196,12 @@ def compute_major_road_access(
         ),
     )
     # The free baseline path may widen beyond the first batch (see
-    # ``_baseline_major_road_access``); the paid path never does.
-    all_sorted_candidates = candidates
+    # ``_baseline_major_road_access``); the paid path never does. The baseline
+    # path spreads its batches across the candidate roads (same batch size, no
+    # extra requests) so one dense road cannot fill the first batch. The paid
+    # path keeps plain nearest-first: its Google calls are billed and its
+    # shortlisted-home results cannot be re-measured here.
+    all_sorted_candidates = diversify_by_road(candidates)
     candidates = candidates[: config.max_major_road_route_candidates]
     logger.info(
         "major_road_catalogue_candidates_selected",
