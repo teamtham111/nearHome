@@ -331,3 +331,58 @@ class TestRoadDiverseBatches:
         provider = _BatchProvider(good=set())
         run(provider, baseline=False)
         assert {round(d[1], 5) for d in provider.driving_destinations} == set(LONGITUDES[:BATCH])
+
+
+class _FailingProvider(_BatchProvider):
+    """Baseline routes whose requests fail (transiently or definitively) for chosen longitudes."""
+
+    def __init__(self, good: set[float], transient: set[float] = frozenset(), no_route: set[float] = frozenset()) -> None:  # type: ignore[assignment]
+        super().__init__(good)
+        self.transient = transient
+        self.no_route = no_route
+
+    def get_baseline_driving_route(self, origin, destination):  # type: ignore[no-untyped-def]
+        from app.adapters.routing.base import RoutingProviderError
+
+        lon = round(destination[1], 5)
+        if lon in self.transient:
+            raise RoutingProviderError("boom", self.provider_name)
+        if lon in self.no_route:
+            raise RoutingUnavailableError("no route", self.provider_name)
+        return super().get_baseline_driving_route(origin, destination)
+
+
+ALL_LONGS = set(LONGITUDES)
+ONE_BATCH = DrivingConfig(max_major_road_route_candidates=BATCH, major_road_max_route_candidate_batches=1)
+
+
+class TestBaselineRoutingFailureCounts:
+    """What the stored component says about failed requests, for the incomplete/retry rule."""
+
+    def test_all_requests_failing_transiently_is_a_retryable_provider_error(self) -> None:
+        outcome = run(_FailingProvider(good=set(), transient=ALL_LONGS))
+        assert outcome.result.status == ComponentStatus.PROVIDER_ERROR
+        assert outcome.result.value["retryable_failed_requests"] == 3 * BATCH
+        assert outcome.result.value["routing_failed_requests"] == 3 * BATCH
+
+    def test_all_requests_definitively_unroutable_is_final(self) -> None:
+        outcome = run(_FailingProvider(good=set(), no_route=ALL_LONGS))
+        assert outcome.result.status == ComponentStatus.NOT_ASSESSED
+        assert outcome.result.value["retryable_failed_requests"] == 0
+        assert outcome.result.value["routing_failed_requests"] == 3 * BATCH
+
+    def test_routes_returned_but_none_validated_is_final(self) -> None:
+        outcome = run(_FailingProvider(good=set()), config=ONE_BATCH)
+        assert outcome.result.status == ComponentStatus.NOT_ASSESSED
+        assert outcome.result.value["retryable_failed_requests"] == 0
+
+    def test_nothing_validated_with_a_transient_failure_among_the_requests_is_retryable(self) -> None:
+        outcome = run(_FailingProvider(good=set(), transient={LONGITUDES[0]}), config=ONE_BATCH)
+        assert outcome.result.status == ComponentStatus.NOT_ASSESSED
+        assert outcome.result.value["retryable_failed_requests"] == 1
+        assert outcome.result.value["rejection_summary"]["routed"] == BATCH - 1
+
+    def test_a_validated_entry_is_final_even_if_some_requests_failed(self) -> None:
+        outcome = run(_FailingProvider(good={LONGITUDES[1]}, transient={LONGITUDES[0]}), config=ONE_BATCH)
+        assert outcome.result.status == ComponentStatus.CALCULATED
+        assert outcome.result.value["rejection_summary"]["retryable_failed_requests"] == 1

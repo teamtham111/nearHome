@@ -228,8 +228,31 @@ def resolve_block(
     )
 
 
+def _driving_incomplete_state(payload: dict[str, Any]) -> dict[str, Any] | None:
+    """Incomplete driving baseline: major-road routing failed transiently.
+
+    Only a major-road result that did not find a validated entry can be
+    incomplete, and only when some of its routing requests failed in a way a
+    later attempt could fix. A validated entry, routes that came back but none
+    validated, and a definitive "no route" answer are all final.
+    """
+    major = next((c for c in payload.get("components") or [] if c.get("name") == "major_road_access"), None)
+    if major is None or major.get("status") not in ("provider_error", "not_assessed"):
+        return None
+    value = major.get("value") or {}
+    retryable = int(value.get("retryable_failed_requests") or 0)
+    if not retryable:
+        return None
+    return {
+        "routing_failed_requests": int(value.get("routing_failed_requests") or retryable),
+        "retryable_failed_requests": retryable,
+        "walking_detours": 0,
+        "retryable": True,
+    }
+
+
 def incomplete_routing_state(feature_set: str, payload: dict[str, Any]) -> dict[str, Any] | None:
-    """Why a Public Transport payload is incomplete, or ``None`` if it is complete.
+    """Why a Public Transport or driving-baseline payload is incomplete, or ``None`` if it is complete.
 
     Incomplete means Access rests on routing requests that failed after the
     retry, or on walking detours the policy treats as making the block
@@ -237,6 +260,8 @@ def incomplete_routing_state(feature_set: str, payload: dict[str, Any]) -> dict[
     on a later attempt (a definitive "no route" answer or a deterministic
     detour will not change). A genuine "no access found" result is complete.
     """
+    if feature_set == "driving_baseline":
+        return _driving_incomplete_state(payload)
     if feature_set != "public_transport":
         return None
     access = next((c for c in payload.get("components") or [] if c.get("name") == "access"), None)

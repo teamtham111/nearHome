@@ -477,8 +477,21 @@ def _baseline_major_road_access(
         if validated:
             break
     candidates = routed_points
+    # Requests that returned nothing: ``retryable`` ones could succeed on a later
+    # attempt (transient provider failure); a definitive "no route" answer
+    # (RoutingUnavailableError) will not change, so it is final.
+    failed_requests = sum(1 for outcome in outcomes if outcome.result is None)
+    retryable_failed_requests = sum(
+        1
+        for outcome in outcomes
+        if outcome.result is None and not isinstance(outcome.error, RoutingUnavailableError)
+    )
+    routing_counts = {
+        "routing_failed_requests": failed_requests,
+        "retryable_failed_requests": retryable_failed_requests,
+    }
     if not routed:
-        unsupported = all(isinstance(outcome.error, RoutingUnavailableError) for outcome in outcomes)
+        unsupported = retryable_failed_requests == 0
         result = (
             not_assessed(
                 "major_road_access",
@@ -495,6 +508,7 @@ def _baseline_major_road_access(
                 "Baseline driving routes to Major Road entries could not be retrieved.",
             )
         )
+        result.value = dict(routing_counts)
         return MajorRoadAccessOutcome(result, None, None, [])
     rejection_summary = {
         "candidates_considered": len(candidates),
@@ -504,6 +518,7 @@ def _baseline_major_road_access(
         "rejected": len(rejected),
         "catalogue_entries_dropped_target_far_from_road": dropped_far_targets,
         "rejection_reasons": dict(sorted(Counter(str(item["reason"]) for item in rejected).items())),
+        **routing_counts,
     }
     if not validated:
         result = not_assessed(
@@ -517,7 +532,10 @@ def _baseline_major_road_access(
             ],
         )
         result.evidence = rejected
-        result.value = {"rejection_summary": rejection_summary}
+        # Routes came back but none validated: final, unless some candidate
+        # requests failed transiently (a failed one might have validated), in
+        # which case the counts below mark the block as retryable incomplete.
+        result.value = {"rejection_summary": rejection_summary, **routing_counts}
         return MajorRoadAccessOutcome(result, None, None, [])
     validated.sort(
         key=lambda item: (
