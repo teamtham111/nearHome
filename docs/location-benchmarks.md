@@ -250,3 +250,25 @@ for Public Transport and about 15 for the driving baseline.
 
 Enable `on` only after a published version covers enough blocks: until then
 comparisons are withheld and the UI says so.
+
+## Route flexibility (OSRM) and peak-hour delay (Mapbox)
+
+Two further ranked driving measurements, both derived from each block's stored baseline major-road entry:
+
+- `drive_route_flexibility_extra_minutes` (feature set `driving_route_flexibility`, lower is better): a self-hosted
+  OSRM (`scripts/osrm-setup.sh`, free and unlimited) returns the fastest route plus up to three alternatives to four
+  destinations: the block's selected entry, CBD (Raffles Place), Jurong East and Tampines. An alternative is practical
+  within 1.3x the fastest time and independent if it shares under 50% of its length with the fastest route. The value
+  is the mean over the four destinations of each one's best independent extra minutes; a destination with none
+  counts as 0.3 x its fastest minutes (the practical-limit gap, a disclosed stand-in), and a block with none to any
+  destination ranks last. Alternative counts, overlaps and roads used are evidence only. Times are OSM free-flow, not traffic-aware.
+- `drive_peak_delay_minutes` (feature set `driving_peak_delay`, lower is better): Mapbox `driving-traffic` typical
+  traffic for the next Tuesday at 08:00 versus 11:00 (Asia/Singapore) to two destinations (the block's selected entry and CBD
+  Raffles Place); the value is the mean of the per-destination delay floored at zero. 4 requests a block. Every request is reserved on a hard monthly
+  counter (`MAPBOX_MONTHLY_REQUEST_CAP`, default 1,000, never above the 100,000 free tier; file
+  `MAPBOX_REQUEST_COUNTER_PATH`) before it is sent. `MAPBOX_ACCESS_TOKEN` is read from `apps/api/.env`.
+
+Neither runs by default: `measure --features driving_route_flexibility` and `measure --features driving_peak_delay
+[--max-requests N]` (both need the block's `driving_baseline` first; blocks without it are skipped, nothing is
+requested). Nationwide, about 10,800 blocks: OSRM 4 free local requests each; Mapbox 4 each (about 43,000 requests,
+which needs the cap raised deliberately and uses under half of the month's free tier).

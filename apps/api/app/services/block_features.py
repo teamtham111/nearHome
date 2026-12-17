@@ -37,7 +37,15 @@ logger = get_logger(__name__)
 # evidence for shortlisted homes (never benchmarked, never backfilled).
 FREE_FEATURE_SETS = ("public_transport", "driving_baseline")
 PAID_FEATURE_SETS = ("driving_google_evidence",)
-FEATURE_SETS = FREE_FEATURE_SETS + PAID_FEATURE_SETS
+# Derived from a block's stored baseline entry: route flexibility from a
+# self-hosted OSRM (free, unlimited) and peak-hour delay from Mapbox (metered
+# and hard-capped, so never part of the default ``measure`` run).
+OSRM_FEATURE_SETS = ("driving_route_flexibility",)
+MAPBOX_FEATURE_SETS = ("driving_peak_delay",)
+DERIVED_FEATURE_SETS = OSRM_FEATURE_SETS + MAPBOX_FEATURE_SETS
+# Every feature set whose measurements are ranked in the published benchmark.
+BENCHMARK_FEATURE_SETS = FREE_FEATURE_SETS + DERIVED_FEATURE_SETS
+FEATURE_SETS = BENCHMARK_FEATURE_SETS + PAID_FEATURE_SETS
 
 # Provider and time assumptions are part of every calculation version, so a
 # result computed with a different provider or departure assumption is never
@@ -53,6 +61,16 @@ _FEATURE_DEFINITIONS: dict[str, dict[str, Any]] = {
         "code": "drive-baseline-8",
         "provider": "onemap",
         "time_assumption": "baseline static driving and walking time; not traffic-aware",
+    },
+    "driving_route_flexibility": {
+        "code": "flex-osm-2",
+        "provider": "osrm",
+        "time_assumption": "free-flow OpenStreetMap driving times; not traffic-aware",
+    },
+    "driving_peak_delay": {
+        "code": "peak-mapbox-2",
+        "provider": "mapbox",
+        "time_assumption": "typical traffic for the next Tuesday at 08:00 and 11:00 Asia/Singapore",
     },
     "driving_google_evidence": {
         "code": "drive-google-1",
@@ -71,6 +89,8 @@ _SOURCE_FILES: dict[str, tuple[str, ...]] = {
         "rail/rail_lines_structure.csv",
     ),
     "driving_baseline": ("sla_major_roads.geojson", "sla_osm_major_road_mapping.json", "hdb_carparks.json"),
+    "driving_route_flexibility": ("sla_major_roads.geojson", "sla_osm_major_road_mapping.json"),
+    "driving_peak_delay": ("sla_major_roads.geojson", "sla_osm_major_road_mapping.json"),
     "driving_google_evidence": ("sla_major_roads.geojson", "sla_osm_major_road_mapping.json"),
 }
 
@@ -88,6 +108,14 @@ def calculation_version(feature_set: str) -> str:
         config: object = asdict(PT_CONFIG)
     elif feature_set == "driving_baseline":
         config = {"driving": asdict(DRIVING_CONFIG), "parking": PARKING_SCORE_VERSION}
+    elif feature_set == "driving_route_flexibility":
+        from app.engines.driving.route_flexibility_osm import config_signature
+
+        config = config_signature()
+    elif feature_set == "driving_peak_delay":
+        from app.engines.driving.peak_delay_mapbox import config_signature as peak_signature
+
+        config = peak_signature()
     else:
         config = asdict(DRIVING_CONFIG)
     return f"{definition['code']}-{definition['provider']}-{_short_hash({'config': config, **definition})}"
@@ -355,9 +383,7 @@ class BlockFeatureService:
             incomplete=payload.get("benchmark_incomplete") if row.status == INCOMPLETE_STATUS else None,
         )
 
-    def needs_measurement(
-        self, block_key: str, feature_set: str, *, max_attempts: int | None = None
-    ) -> bool:
+    def needs_measurement(self, block_key: str, feature_set: str, *, max_attempts: int | None = None) -> bool:
         """Should the backfill job (re)measure this block?
 
         Yes when there is no current result, or the stored one is incomplete

@@ -35,7 +35,7 @@ from app.engines.location_benchmarks.measurements import (
 from app.models.orm import BlockLocationFeatureORM
 from app.repositories.block_repository import BlockRepository
 from app.services.block_features import (
-    FREE_FEATURE_SETS,
+    BENCHMARK_FEATURE_SETS,
     calculation_version,
     decompress_payload,
     source_fingerprint,
@@ -84,7 +84,7 @@ def _measurements_for_row(db: Session, feature_set: str, row: Any) -> dict[str, 
 def build_and_publish(
     db: Session,
     *,
-    feature_sets: tuple[str, ...] = FREE_FEATURE_SETS,
+    feature_sets: tuple[str, ...] = BENCHMARK_FEATURE_SETS,
     allow_demo: bool = False,
     publish: bool = True,
 ) -> dict[str, Any]:
@@ -104,9 +104,9 @@ def build_and_publish(
     sources: dict[str, Any] = {}
     # measurement_key -> block_key -> (value, status, measured_at)
     values: dict[str, dict[str, tuple[float | None, str, datetime | None]]] = defaultdict(dict)
-    unknown = set(feature_sets) - set(FREE_FEATURE_SETS)
+    unknown = set(feature_sets) - set(BENCHMARK_FEATURE_SETS)
     if unknown:
-        raise BenchmarkPublishError(f"Only free block measurements can be ranked, not {sorted(unknown)}.")
+        raise BenchmarkPublishError(f"Only block measurements can be ranked, not {sorted(unknown)}.")
     for feature_set in feature_sets:
         version = calculation_version(feature_set)
         fingerprint = source_fingerprint(feature_set)
@@ -252,7 +252,7 @@ def incompatibility(version: Any) -> str | None:
     if version.ranking_version != RANKING_VERSION:
         return f"ranking version {version.ranking_version} != {RANKING_VERSION}"
     stored = version.calculation_versions or {}
-    if not stored or set(stored) - set(FREE_FEATURE_SETS):
+    if not stored or set(stored) - set(BENCHMARK_FEATURE_SETS):
         return "version contains unsupported feature sets"
     for feature_set in stored:
         if (stored.get(feature_set) or {}).get("calculation_version") != calculation_version(feature_set):
