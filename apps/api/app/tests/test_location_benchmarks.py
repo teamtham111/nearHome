@@ -190,8 +190,8 @@ def test_town_legend_parses_hdb_metadata() -> None:
 
 @pytest.mark.parametrize("value", [None, "x", True])
 def test_non_numeric_values_are_unavailable(value: object) -> None:
-    payload = {"components": [_component("route_resilience", value={"independent_units": value})]}
-    assert extract_measurements("public_transport", payload)["pt_independent_fallbacks"]["status"] == "unavailable"
+    payload = {"components": [_component("access", value={"selected_access_path": {"generalised_access_cost": value}})]}
+    assert extract_measurements("public_transport", payload)["pt_access_cost_minutes"]["status"] == "unavailable"
 
 
 def test_saint_street_names_are_not_read_as_street() -> None:
@@ -242,3 +242,61 @@ class TestGenuineNothingRanksLast:
         if result.value is not None:  # reference data loaded in this environment
             assert result.value["genuine_none"] is True
             assert result.status.value == "not_assessed"
+
+
+def _bus(stop: str, corridor: str, cost: float, minutes: float) -> dict:
+    return {
+        "path_type": "walk_to_bus",
+        "bus_stop_code": stop,
+        "corridor_id": corridor,
+        "generalised_access_cost": cost,
+        "total_expected_minutes": minutes,
+    }
+
+
+def _rail(station: str, lines: list[str], cost: float, minutes: float) -> dict:
+    return {
+        "access_mode": "direct_walk",
+        "physical_station_id": station,
+        "direct_lines": lines,
+        "generalised_access_cost": cost,
+        "total_expected_minutes": minutes,
+    }
+
+
+def _access(selected: dict | None, evidence: list[dict], status: str = "calculated") -> dict:
+    comp = _component("access", status=status, value={"selected_access_path": selected})
+    comp["evidence"] = evidence
+    return {"components": [comp]}
+
+
+class TestBackupEntryTime:
+    def test_picks_cheapest_path_with_different_stop_and_corridor(self) -> None:
+        chosen = _bus("A", "c1", 5.0, 4.0)
+        paths = [
+            chosen,
+            _bus("A", "c2", 6.0, 5.0),  # same stop
+            _bus("B", "c1", 7.0, 6.0),  # same corridor
+            _bus("B", "c2", 9.0, 8.0),
+            _rail("Bishan", ["NSL"], 12.0, 10.0),
+        ]
+        result = extract_measurements("public_transport", _access(chosen, paths))["pt_backup_entry_cost_minutes"]
+        assert (result["status"], result["value"], result["display_value"]) == ("measured", 9.0, 8.0)
+
+    def test_rail_line_independence(self) -> None:
+        chosen = _rail("Bishan", ["NSL", "CCL"], 6.0, 5.0)
+        paths = [chosen, _rail("Marymount", ["CCL"], 7.0, 6.0), _rail("Toa Payoh", ["NSL"], 8.0, 7.0)]
+        result = extract_measurements("public_transport", _access(chosen, paths))["pt_backup_entry_cost_minutes"]
+        assert result["status"] == "worst"
+
+    def test_no_independent_path_is_worst_and_failure_is_unavailable(self) -> None:
+        chosen = _bus("A", "c1", 5.0, 4.0)
+        only = extract_measurements("public_transport", _access(chosen, [chosen]))["pt_backup_entry_cost_minutes"]
+        assert only["status"] == "worst"
+        failed = extract_measurements("public_transport", _access(chosen, [chosen], status="provider_error"))
+        assert failed["pt_backup_entry_cost_minutes"]["status"] == "unavailable"
+
+    def test_access_cost_carries_real_minutes_for_display(self) -> None:
+        chosen = _bus("A", "c1", 5.0, 4.0)
+        result = extract_measurements("public_transport", _access(chosen, [chosen]))["pt_access_cost_minutes"]
+        assert (result["value"], result["display_value"]) == (5.0, 4.0)

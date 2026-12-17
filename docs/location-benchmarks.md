@@ -30,7 +30,7 @@ name there (0 disagreements).
 
 | Feature set (`block_location_features`) | Provider | Components | Ranked? |
 | --- | --- | --- | --- |
-| `public_transport` | OneMap (free) walking + scheduled transit, LTA bus data, curated rail graph | Access, Bus coverage, MRT reach, Route resilience | Yes — five measurements |
+| `public_transport` | OneMap (free) walking + scheduled transit, LTA bus data, curated rail graph | Access, Bus coverage, MRT reach, Route resilience | Yes — five measurements (route resilience's count is evidence only) |
 | `driving_baseline` | OneMap (free) driving + walking, SLA/OSM major-road catalogue, HDB carpark data | Major-road access (baseline), Parking convenience | Major-road baseline only |
 | `driving_google_evidence` | Google (paid), shortlisted homes only | Route flexibility, Estimated peak-hour delay | Never |
 
@@ -143,7 +143,7 @@ The paid Google path keeps plain nearest-first and is unchanged.
 | Distinct direct bus corridors | Bus coverage `direct_corridors` | Higher |
 | Extra bus corridors with one same-stop transfer | Bus coverage `one_transfer_new_corridors` | Higher |
 | MRT/LRT stations within 30 rail minutes | MRT reach zero + one + multi-transfer buckets | Higher |
-| Independent public-transport fallbacks | Route resilience `independent_units` | Higher |
+| Backup entry time (best Access path with a different stop/station and a different corridor/line) | Access paths `generalised_access_cost`, shown as `total_expected_minutes` | Lower; none independent = worst, Access failed = unavailable |
 | Baseline estimated drive to a major road | Major-road access `baseline_duration_minutes` (OneMap baseline only) | Lower |
 
 Each is a separate comparison; there is no overall Public Transport or
@@ -160,10 +160,22 @@ parking (walk time/distance, selected and alternative carparks, type,
 shelter, restrictions, capacity, live and historical availability), schools
 and personal journeys.
 
-Existing-definition consequences (unchanged): Bus coverage is
-`not_assessed` when no stop is within 400 m routed walking distance, and MRT
-reach is `not_assessed` when Access confirms no practical rail entry; those
-blocks are unavailable for those two measurements.
+**Genuine nothing versus failure** (`measurements-v3`). When data loaded and
+routing succeeded but nothing practical exists, the block ranks last instead of
+dropping out: no walkable stop within 400 m, or no direct corridor running at
+15 minutes or better, gives 0 corridors for both bus measures; Access
+confirming no qualifying rail entry gives 0 MRT stations; Access with no entry
+path, or with no independent backup path, is `worst`. Provider, routing,
+reference-data and incomplete-Access failures stay `unavailable`. The drive to
+a major road keeps "no validated entry" as `unavailable`, because a failed
+validation can be our own road-matching fault. The published summary lists,
+per measurement and per town, how many blocks are measured, worst and
+unavailable (`town_coverage`).
+
+**Showing minutes.** Access cost and backup entry time are weighted costs used
+only for ranking (walk x1.25, wait x1.5, ...). People are shown the selected
+path's real `total_expected_minutes` (walk plus wait, plus in-vehicle time for
+feeder paths); where that is missing the value is labelled an access score.
 
 ## 4. Comparison rules
 

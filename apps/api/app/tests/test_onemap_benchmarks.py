@@ -326,7 +326,7 @@ def test_only_the_six_approved_measurements_are_ranked() -> None:
         "pt_direct_bus_corridors",
         "pt_one_transfer_bus_corridors",
         "pt_mrt_stations_within_30_min",
-        "pt_independent_fallbacks",
+        "pt_backup_entry_cost_minutes",
         "drive_major_road_baseline_minutes",
     }
     unranked = {item["feature"] for item in UNRANKED_FEATURES}

@@ -45,6 +45,9 @@ class MeasuredValue:
     value: float | None
     status: Literal["measured", "worst", "unavailable"]
     reason: str | None = None
+    # Real expected minutes (walk + wait, ...) shown to people when ``value`` is
+    # a weighted cost used only for ranking.
+    display_value: float | None = None
 
 
 @dataclass(frozen=True)
@@ -137,7 +140,62 @@ def _access_cost(rollup: dict[str, Any]) -> MeasuredValue:
     number = _number(selected.get("generalised_access_cost"))
     if number is None:
         return MeasuredValue(None, "unavailable", "generalised access cost missing")
-    return MeasuredValue(number, "measured")
+    return MeasuredValue(number, "measured", display_value=_number(selected.get("total_expected_minutes")))
+
+
+def _boarding_key(path: dict[str, Any]) -> str | None:
+    """The stop or station a path is boarded at."""
+    if path.get("access_mode") == "direct_walk":
+        station = path.get("physical_station_id")
+        return f"station:{station}" if station else None
+    stop = path.get("bus_stop_code")
+    return f"stop:{stop}" if stop else None
+
+
+def _line_keys(path: dict[str, Any]) -> set[str]:
+    """The bus corridor or rail line(s) a path depends on."""
+    if path.get("access_mode") == "direct_walk":
+        return {f"line:{line}" for line in path.get("direct_lines") or []}
+    corridor = path.get("corridor_id")
+    return {f"corridor:{corridor}"} if corridor else set()
+
+
+def _backup_entry_cost(rollup: dict[str, Any]) -> MeasuredValue:
+    """Cost of the best Access path independent of the selected one.
+
+    Independent means a different boarding stop or station AND a different bus
+    corridor or rail line. It uses only the paths Access already found. Access
+    failed -> unavailable; Access succeeded but nothing independent -> worst.
+    """
+    component = _component(rollup, "access")
+    value, reason = _assessed_value(rollup, "access")
+    if value is None or component is None:
+        return MeasuredValue(None, "unavailable", reason)
+    selected = value.get("selected_access_path")
+    if not selected:
+        return MeasuredValue(None, "worst", "no practical entry path, so no backup")
+    chosen_boarding = _boarding_key(selected)
+    chosen_lines = _line_keys(selected)
+    paths = [
+        p
+        for p in component.get("evidence") or []
+        if isinstance(p, dict) and _number(p.get("generalised_access_cost")) is not None
+    ]
+    best: dict[str, Any] | None = None
+    for path in paths:
+        if path == selected:
+            continue
+        boarding = _boarding_key(path)
+        lines = _line_keys(path)
+        if boarding is None or not lines or boarding == chosen_boarding or lines & chosen_lines:
+            continue
+        if best is None or float(path["generalised_access_cost"]) < float(best["generalised_access_cost"]):
+            best = path
+    if best is None:
+        return MeasuredValue(None, "worst", "no independent backup entry path")
+    return MeasuredValue(
+        float(best["generalised_access_cost"]), "measured", display_value=_number(best.get("total_expected_minutes"))
+    )
 
 
 def _mrt_stations_within_30(rollup: dict[str, Any]) -> MeasuredValue:
@@ -176,7 +234,7 @@ MEASUREMENTS: tuple[MeasurementDefinition, ...] = (
         "public_transport",
         "access",
         "Time to enter the public-transport network",
-        "generalised minutes",
+        "access score",
         "lower",
         _access_cost,
     ),
@@ -208,13 +266,13 @@ MEASUREMENTS: tuple[MeasurementDefinition, ...] = (
         _mrt_stations_within_30,
     ),
     MeasurementDefinition(
-        "pt_independent_fallbacks",
+        "pt_backup_entry_cost_minutes",
         "public_transport",
-        "route_resilience",
-        "Independent public-transport fallbacks",
-        "fallbacks",
-        "higher",
-        _field("route_resilience", "independent_units"),
+        "access",
+        "Backup entry time (best independent route)",
+        "access score",
+        "lower",
+        _backup_entry_cost,
     ),
     MeasurementDefinition(
         "drive_major_road_baseline_minutes",
@@ -230,6 +288,13 @@ MEASUREMENTS: tuple[MeasurementDefinition, ...] = (
 MEASUREMENTS_BY_KEY = {definition.key: definition for definition in MEASUREMENTS}
 
 UNRANKED_FEATURES: tuple[dict[str, str], ...] = (
+    {
+        "feature": "public_transport.independent_fallback_count",
+        "reason": (
+            "The old 0-5 count of independent fallbacks barely separated blocks; it is kept as evidence only. "
+            "The ranked measure is the backup entry time."
+        ),
+    },
     {
         "feature": "public_transport.overall",
         "reason": "Weighted composite of heuristic component scores, not a measurement; shown via its components.",
@@ -271,5 +336,10 @@ def extract_measurements(feature_set: str, payload: dict[str, Any]) -> dict[str,
         if definition.feature_set != feature_set:
             continue
         result = definition.extract(payload)
-        measured[definition.key] = {"value": result.value, "status": result.status, "reason": result.reason}
+        measured[definition.key] = {
+            "value": result.value,
+            "status": result.status,
+            "reason": result.reason,
+            "display_value": result.display_value,
+        }
     return measured

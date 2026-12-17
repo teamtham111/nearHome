@@ -184,6 +184,7 @@ def _feeder_entry(
         "station_codes": list(station.codes),
         "access_mode": "feeder_bus",
         "bus_stop_code": stop.stop_code,
+        "corridor_id": corridor["corridor_id"],
         "total_expected_minutes": round(total, 1),
         "generalised_access_cost": round(cost, 1),
         "walk_minutes": round(walk_route.duration_minutes + walk_from_stop, 1),
