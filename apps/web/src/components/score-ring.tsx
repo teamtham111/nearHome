@@ -16,12 +16,12 @@ const sizes = {
 } as const;
 
 function colourFor(score: number | null, partial: boolean) {
-  if (score == null) return { ring: "#94a3b8", text: "text-slate-600" };
-  if (partial) return { ring: "#d97706", text: "text-amber-700" };
-  if (score >= 80) return { ring: "#15803d", text: "text-green-700" };
-  if (score >= 60) return { ring: "#0f766e", text: "text-teal-700" };
-  if (score >= 40) return { ring: "#d97706", text: "text-amber-700" };
-  return { ring: "#dc2626", text: "text-red-700" };
+  if (score == null) return { ring: "#8f948c", text: "text-slate-600" };
+  if (partial) return { ring: "#a86a12", text: "text-amber-700" };
+  if (score >= 80) return { ring: "#1e6b34", text: "text-green-700" };
+  if (score >= 60) return { ring: "#3f7a6c", text: "text-teal-700" };
+  if (score >= 40) return { ring: "#a86a12", text: "text-amber-700" };
+  return { ring: "#b3261e", text: "text-red-700" };
 }
 
 export function ScoreRing({
@@ -42,7 +42,7 @@ export function ScoreRing({
       <div
         className={`relative shrink-0 rounded-full ${dimensions.ring}`}
         role="img"
-        style={{ background: `conic-gradient(${palette.ring} ${value}%, #e2e8f0 ${value}% 100%)` } as CSSProperties}
+        style={{ background: `conic-gradient(${palette.ring} ${value}%, #e3e1da ${value}% 100%)` } as CSSProperties}
       >
         <div className="absolute inset-[4px] flex flex-col items-center justify-center rounded-full bg-white">
           <span className={`font-semibold leading-none ${dimensions.score} ${palette.text}`}>
