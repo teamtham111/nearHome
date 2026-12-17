@@ -64,18 +64,26 @@ class PreferenceScoringEngine:
             )
             feature_set = _BENCHMARK_FEATURE_SET.get(priority.priority_type)
             if feature_set:
-                for lid in list(values):
-                    percentiles = cls._benchmark_percentiles(
+                # One scale per priority: percentiles only if every listing that has
+                # a value here also has percentiles; otherwise the composite for all.
+                scored = [lid for lid, value in values.items() if value is not None]
+                found = {
+                    lid: cls._benchmark_percentiles(
                         (benchmarks_by_listing or {}).get(lid) or (benchmarks_by_listing or {}).get(str(lid)),
                         feature_set,
                     )
-                    if percentiles:
-                        # Each measurement is its own comparison, weighted equally inside this priority
-                        # (so the buyer's weight is split across them; none are merged into one stat).
-                        values[lid] = sum(percentiles.values()) / len(percentiles)
-                        basis_by_listing[lid][pid] = "benchmark_percentiles"
-                        percentiles_by_listing[lid][pid] = percentiles
-                    elif values[lid] is not None:
+                    for lid in values
+                }
+                use_percentiles = any(found.values()) and all(found[lid] for lid in scored)
+                if use_percentiles:
+                    for lid, percentiles in found.items():
+                        if percentiles:
+                            # Each measurement is its own comparison, weighted equally inside this priority.
+                            values[lid] = sum(percentiles.values()) / len(percentiles)
+                            basis_by_listing[lid][pid] = "benchmark_percentiles"
+                            percentiles_by_listing[lid][pid] = percentiles
+                else:
+                    for lid in scored:
                         basis_by_listing[lid][pid] = "composite_fallback"
             for lid, val in values.items():
                 raw_by_listing[lid][pid] = val

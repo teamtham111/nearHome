@@ -127,3 +127,48 @@ def test_driving_uses_its_own_percentile_and_ignores_transport_measurements() ->
         benchmarks_by_listing={str(a.listing_id): bench},
     )
     assert score.overall_fit_score == 40
+
+
+def test_mixed_availability_uses_the_composite_for_every_listing_in_that_priority() -> None:
+    a, b = _listing(), _listing()
+    profile = _profile(PriorityType.PUBLIC_TRANSPORT)
+    fields = {
+        a.listing_id: {"public_transport": {"overall_score": 60}},
+        b.listing_id: {"public_transport": {"overall_score": 80}},
+    }
+    benchmarks = {str(a.listing_id): _bench("public_transport", PT)}  # only A has percentiles
+    scores = {
+        s.listing_id: s
+        for s in PreferenceScoringEngine.score(
+            [a, b],
+            [a.listing_id, b.listing_id],
+            profile,
+            [],
+            enriched_fields_by_listing=fields,
+            benchmarks_by_listing=benchmarks,
+        )
+    }
+    pid = profile.priorities[0].identifier
+    assert scores[a.listing_id].overall_fit_score == 60 and scores[b.listing_id].overall_fit_score == 80
+    assert scores[a.listing_id].score_basis == {pid: "composite_fallback"}
+    assert scores[b.listing_id].score_basis == {pid: "composite_fallback"}
+    assert scores[a.listing_id].benchmark_percentiles == {}
+
+
+def test_a_listing_without_a_value_does_not_block_percentiles_for_the_others() -> None:
+    a, b = _listing(), _listing()
+    profile = _profile(PriorityType.PUBLIC_TRANSPORT)
+    fields = {a.listing_id: {"public_transport": {"overall_score": 60}}}  # B has no composite at all
+    benchmarks = {str(a.listing_id): _bench("public_transport", PT)}
+    scores = {
+        s.listing_id: s
+        for s in PreferenceScoringEngine.score(
+            [a, b],
+            [a.listing_id, b.listing_id],
+            profile,
+            [],
+            enriched_fields_by_listing=fields,
+            benchmarks_by_listing=benchmarks,
+        )
+    }
+    assert scores[a.listing_id].score_basis == {profile.priorities[0].identifier: "benchmark_percentiles"}
