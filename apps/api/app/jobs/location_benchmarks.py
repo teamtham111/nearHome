@@ -42,14 +42,17 @@ from app.core.config import settings
 from app.db.session import SessionLocal
 from app.repositories.block_repository import BlockRepository
 from app.services.block_features import (
+    BENCHMARK_FEATURE_SETS,
+    DERIVED_FEATURE_SETS,
     FREE_FEATURE_SETS,
+    MAPBOX_FEATURE_SETS,
     BlockFeatureService,
     calculation_version,
     source_fingerprint,
 )
 from app.services.location_benchmarks import build_and_publish
 
-FREE_PROVIDERS = {"ONEMAP_ROUTING", "MOCK_ROUTING", "FREE_ROUTING_UNAVAILABLE"}
+FREE_PROVIDERS = {"ONEMAP_ROUTING", "MOCK_ROUTING", "FREE_ROUTING_UNAVAILABLE", "OSRM_ROUTING"}
 
 
 class PaidProviderRefused(RuntimeError):
@@ -108,7 +111,7 @@ def cmd_status(_args: argparse.Namespace) -> dict[str, Any]:
         blocks = repo.residential_blocks()
         keys = {b.block_key for b in blocks}
         features: dict[str, Any] = {}
-        for feature_set in FREE_FEATURE_SETS:
+        for feature_set in BENCHMARK_FEATURE_SETS:
             version = calculation_version(feature_set)
             fingerprint = source_fingerprint(feature_set)
             current = repo.feature_keys(feature_set, version, fingerprint) & keys
@@ -132,9 +135,9 @@ def cmd_status(_args: argparse.Namespace) -> dict[str, Any]:
 def cmd_measure(args: argparse.Namespace) -> dict[str, Any]:
     feature_sets = [f.strip() for f in args.features.split(",") if f.strip()]
     for feature_set in feature_sets:
-        if feature_set not in FREE_FEATURE_SETS:
+        if feature_set not in BENCHMARK_FEATURE_SETS:
             raise SystemExit(
-                f"{feature_set} cannot be backfilled: only {', '.join(FREE_FEATURE_SETS)} are free block measurements."
+                f"{feature_set} cannot be backfilled: only {', '.join(BENCHMARK_FEATURE_SETS)} are block measurements."
             )
     if settings.demo_mode:
         print("WARNING: DEMO_MODE=true; results are demo data and will never be published.", file=sys.stderr)
@@ -155,6 +158,9 @@ def cmd_measure(args: argparse.Namespace) -> dict[str, Any]:
                 blocks = [b for b in blocks if b.town_code == args.town]
             budget_hit = False
             for feature_set in feature_sets:
+                if feature_set in DERIVED_FEATURE_SETS:
+                    report[feature_set] = measure_derived(feature_set, blocks, service, args, db)
+                    continue
                 todo = [
                     b
                     for b in blocks
@@ -201,6 +207,101 @@ def cmd_measure(args: argparse.Namespace) -> dict[str, Any]:
         if callable(close):
             close()
     return report
+
+
+def selected_entry_from_baseline(service: BlockFeatureService, block_key: str) -> tuple[str, float, float] | None:
+    """(name, lat, lng) of the block's selected baseline major-road entry, or ``None`` if there is none."""
+    from app.engines.driving.major_road_access import entry_point_from_dict
+
+    stored = service.cached(block_key, "driving_baseline")
+    if stored is None:
+        return None
+    major = next((c for c in stored.payload.get("components") or [] if c.get("name") == "major_road_access"), None)
+    entry = ((major or {}).get("value") or {}).get("selected_entry")
+    if not entry:
+        return None
+    point = entry_point_from_dict(entry)
+    return point.name, point.routing_coordinate[0], point.routing_coordinate[1]
+
+
+def measure_derived(
+    feature_set: str, blocks: list[Any], service: BlockFeatureService, args: argparse.Namespace, db: Any
+) -> dict[str, Any]:
+    """Route flexibility (OSRM) or peak delay (Mapbox) for blocks that have a stored baseline entry."""
+    from app.adapters.routing.request_counter import RequestCapExceeded
+
+    if feature_set in MAPBOX_FEATURE_SETS:
+        from app.adapters.routing.mapbox import MapboxTrafficClient
+        from app.engines.driving.peak_delay_mapbox import REQUESTS_PER_BLOCK, compute_peak_delay_mapbox
+
+        client: Any = MapboxTrafficClient(run_cap=args.max_requests or 0)
+        per_block = REQUESTS_PER_BLOCK
+        compute_for = compute_peak_delay_mapbox
+    else:
+        from app.adapters.routing.osrm import OsrmRoutingProvider
+        from app.engines.driving.route_flexibility_osm import compute_route_flexibility_osm
+
+        client = OsrmRoutingProvider()
+        if not client.is_up():
+            raise SystemExit("OSRM is not reachable at OSRM_BASE_URL; start it before measuring route flexibility.")
+        per_block = 0
+        compute_for = compute_route_flexibility_osm
+    statuses: Counter[str] = Counter()
+    entries: dict[str, tuple[str, float, float]] = {}
+    todo = []
+    for block in blocks:
+        entry = selected_entry_from_baseline(service, block.block_key)
+        if entry is None:
+            continue  # no stored baseline entry yet; nothing to anchor on, nothing is requested
+        if args.force or service.needs_measurement(block.block_key, feature_set, max_attempts=1):
+            entries[block.block_key] = entry
+            todo.append(block)
+    if args.limit:
+        todo = todo[: args.limit]
+    statuses: Counter[str] = Counter()
+    stopped = None
+    try:
+        for block in todo:
+            entry = entries[block.block_key]
+            if per_block:  # a metered provider: never start a block it cannot finish
+                remaining = client.counter.cap - client.counter.used()
+                if args.max_requests:
+                    remaining = min(remaining, args.max_requests - client.request_count)
+                if remaining < per_block:
+                    stopped = f"request cap leaves {remaining} requests, fewer than the {per_block} one block needs"
+                    break
+            try:
+                outcome = service.get_or_compute(
+                    block.block_key,
+                    feature_set,
+                    (block.latitude, block.longitude),
+                    "hdb_registry_onemap",
+                    lambda la, lo, entry=entry: {
+                        "components": [compute_for(la, lo, client, entry).to_dict()],
+                        "routing_provider": client.provider_name,
+                    },
+                    computed_for="backfill",
+                    reuse=False,
+                )
+                db.commit()
+                statuses[_outcome_status(outcome.payload)] += 1
+            except RequestCapExceeded as exc:
+                db.rollback()
+                stopped = str(exc)
+                break
+            except Exception as exc:  # one block failing must not stop the run
+                db.rollback()
+                statuses[f"error:{type(exc).__name__}"] += 1
+    finally:
+        client.close()
+    result: dict[str, Any] = {"blocks_selected": len(todo), "outcomes": dict(statuses)}
+    result["requests"] = client.request_count
+    if feature_set in MAPBOX_FEATURE_SETS:
+        result["mapbox_month_totals"] = client.counter.totals()
+        result["mapbox_cap"] = client.counter.cap
+    if stopped:
+        result["stopped"] = stopped
+    return result
 
 
 def _incomplete_summary(rows: list[Any], keys: set[str]) -> dict[str, Any]:
@@ -281,7 +382,9 @@ def main(argv: list[str] | None = None) -> int:
         command.add_argument("--features", default=",".join(FREE_FEATURE_SETS))
         command.add_argument("--town", help="Limit to one HDB town code, e.g. AMK")
         command.add_argument("--limit", type=int, default=0, help="Maximum blocks per feature set this run")
-        command.add_argument("--max-requests", type=int, default=0, help="Stop after this many OneMap requests")
+        command.add_argument(
+            "--max-requests", type=int, default=0, help="Stop after this many OneMap (or, for Mapbox, Mapbox) requests"
+        )
         command.add_argument("--force", action="store_true", help="Recompute even current results")
         command.add_argument(
             "--max-incomplete-attempts",

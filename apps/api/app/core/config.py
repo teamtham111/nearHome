@@ -10,11 +10,15 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 # Repo root .env — works whether API is started from repo root or apps/api
 _REPO_ROOT = Path(__file__).resolve().parents[4]
 _ENV_FILE = _REPO_ROOT / ".env"
+# apps/api/.env (gitignored) may hold provider tokens such as MAPBOX_ACCESS_TOKEN;
+# it is read after the repo-root file, so its values win.
+_API_ENV_FILE = Path(__file__).resolve().parents[2] / ".env"
+_ENV_FILES = tuple(str(p) for p in (_ENV_FILE, _API_ENV_FILE) if p.exists())
 
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
-        env_file=str(_ENV_FILE) if _ENV_FILE.exists() else ".env",
+        env_file=_ENV_FILES or ".env",
         env_file_encoding="utf-8",
         extra="ignore",
     )
@@ -70,6 +74,14 @@ class Settings(BaseSettings):
     onemap_password: str = ""
     # OneMap documents 250 requests/minute; keep a conservative spacing.
     onemap_min_request_interval_seconds: float = 0.3
+    # Self-hosted OSRM (car profile) for free route-flexibility measurements.
+    osrm_base_url: str = "http://localhost:5000"
+    # Mapbox Directions (driving-traffic) for peak-hour delay. The hard cap is
+    # per calendar month and per process-independent counter file; the free
+    # tier is 100,000 requests a month, so the default pilot cap is far below it.
+    mapbox_access_token: str = ""
+    mapbox_monthly_request_cap: int = 1000
+    mapbox_request_counter_path: str = "cache/mapbox_request_counter.json"
     # Offline major-road artifacts. The build pipeline obtains the official
     # SLA geometry and OSM graph; enrichment must never download either.
     sla_major_roads_path: str = ""

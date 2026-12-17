@@ -5,7 +5,7 @@ calculate, how to read it from the stored component result, and which
 direction is better. No new metric is introduced: every value below is a
 field the Public Transport or baseline Driving engines already produce.
 
-Only the six approved measurements are ranked. Each is a separate
+Only the eight approved measurements are ranked. Each is a separate
 comparison; no overall transport or driving ranking is created and the two
 bus measurements are never combined.
 
@@ -20,11 +20,11 @@ from dataclasses import dataclass
 from typing import Any, Literal
 
 Direction = Literal["lower", "higher"]
-FeatureSet = Literal["public_transport", "driving_baseline"]
+FeatureSet = Literal["public_transport", "driving_baseline", "driving_route_flexibility", "driving_peak_delay"]
 
 # Bump when an extraction below changes meaning. Stored measurements carry the
 # feature-set calculation version; this version covers the extraction layer.
-MEASUREMENT_VERSION = "measurements-v4"
+MEASUREMENT_VERSION = "measurements-v5"
 
 BASELINE_MEASUREMENT = "baseline_estimated_driving_time"
 # Mock routing is only ever used in demo mode, which is never published.
@@ -234,6 +234,35 @@ def _baseline_major_road(rollup: dict[str, Any]) -> MeasuredValue:
     return MeasuredValue(number, "measured")
 
 
+def _route_flexibility_extra_minutes(rollup: dict[str, Any]) -> MeasuredValue:
+    """Extra minutes of the best independent practical alternative (OSRM), averaged over destinations.
+
+    No independent practical alternative to any destination is a genuine worst
+    result; an OSRM failure leaves the block unavailable.
+    """
+    value, reason = _assessed_value(rollup, "route_flexibility_osm")
+    if value is None:
+        return MeasuredValue(None, "unavailable", reason)
+    if value.get("provider") != "OSRM_ROUTING":
+        return MeasuredValue(None, "unavailable", f"provider {value.get('provider')} is not comparable")
+    if value.get("no_independent_alternative"):
+        return MeasuredValue(None, "worst", "no practical independent alternative route to any destination")
+    number = _number(value.get("extra_minutes_best_independent_alternative"))
+    if number is None:
+        return MeasuredValue(None, "unavailable", "extra minutes missing")
+    return MeasuredValue(number, "measured")
+
+
+def _peak_delay_minutes(rollup: dict[str, Any]) -> MeasuredValue:
+    value, reason = _assessed_value(rollup, "peak_delay_mapbox")
+    if value is None:
+        return MeasuredValue(None, "unavailable", reason)
+    number = _number(value.get("peak_delay_minutes"))
+    if number is None:
+        return MeasuredValue(None, "unavailable", "peak delay missing")
+    return MeasuredValue(number, "measured")
+
+
 MEASUREMENTS: tuple[MeasurementDefinition, ...] = (
     MeasurementDefinition(
         "pt_access_cost_minutes",
@@ -289,6 +318,24 @@ MEASUREMENTS: tuple[MeasurementDefinition, ...] = (
         "lower",
         _baseline_major_road,
     ),
+    MeasurementDefinition(
+        "drive_route_flexibility_extra_minutes",
+        "driving_route_flexibility",
+        "route_flexibility_osm",
+        "Extra minutes of the best independent alternative route",
+        "minutes",
+        "lower",
+        _route_flexibility_extra_minutes,
+    ),
+    MeasurementDefinition(
+        "drive_peak_delay_minutes",
+        "driving_peak_delay",
+        "peak_delay_mapbox",
+        "Typical weekday peak-hour delay",
+        "minutes",
+        "lower",
+        _peak_delay_minutes,
+    ),
 )
 
 MEASUREMENTS_BY_KEY = {definition.key: definition for definition in MEASUREMENTS}
@@ -312,13 +359,16 @@ UNRANKED_FEATURES: tuple[dict[str, str], ...] = (
     {
         "feature": "driving.route_flexibility",
         "reason": (
-            "Google alternatives are fetched only for shortlisted homes and are not exhaustive; alternatives, "
-            "overlap and extra travel time are shown as evidence only."
+            "The Google version is fetched only for shortlisted homes and is not exhaustive, so it is evidence only. "
+            "The ranked block comparison is the OSRM measurement drive_route_flexibility_extra_minutes."
         ),
     },
     {
         "feature": "driving.peak_hour_access_penalty",
-        "reason": "Estimated peak-hour delay from Google for shortlisted homes only; shown as evidence.",
+        "reason": (
+            "The Google estimate exists for shortlisted homes only and is evidence only. The ranked block "
+            "comparison is the Mapbox measurement drive_peak_delay_minutes."
+        ),
     },
     {
         "feature": "driving.parking",
