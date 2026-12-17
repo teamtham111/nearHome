@@ -6,16 +6,14 @@ import { usePathname } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 import { Analytics } from "@vercel/analytics/next";
 import { DEMO_STEPS } from "./script";
-import { resetDemoFixtures, restoreDemoFixtures, snapshotDemoFixtures } from "./fixtures";
+import { resetDemoFixtures, restoreDemoFixtures } from "./fixtures";
+import { DEMO_SCHOOL, DEMO_WORK_LOCATION, PRIORITY_STEPS, demoStateForStep } from "./step-state";
 
-// `speed` shrinks every animation delay while the walkthrough fast-forwards; polling never shrinks.
-let speed = 1;
-const delay = (ms: number) => new Promise((resolve) => window.setTimeout(resolve, Math.round(ms * speed)));
-const poll = (ms: number) => new Promise((resolve) => window.setTimeout(resolve, ms));
-const FAST_SPEED = 0.1;
+const delay = (ms: number) => new Promise((resolve) => window.setTimeout(resolve, ms));
+const poll = (ms: number) => delay(ms);
 const playbackDelay = (ms: number) => delay(Math.round(ms / 0.75));
 const formKey = "nearhome_interactive_demo_form";
-const snapshotKey = (index: number) => `nearhome_interactive_demo_snapshot_${index}`;
+const clipboardKey = "nearhome_demo_clipboard";
 const demoSections = ["Setup", "See matches", "Compare", "Your shortlist", "Explore area"];
 const CONTROLS_RESERVE = 132;
 const sectionOf = (step: (typeof DEMO_STEPS)[number]) => step.stage <= 2 ? 0
@@ -41,11 +39,6 @@ async function animateScroll(scroller: HTMLElement | null, top: number, instant:
   write(target);
 }
 const sectionStarts = demoSections.map((_, section) => DEMO_STEPS.findIndex((step) => sectionOf(step) === section));
-const PRIORITY_STEPS: Record<string, { option: string; selection: string[] }> = {
-  "priority-1": { option: "priority-option-affordability", selection: ["AFFORDABILITY"] },
-  "priority-2": { option: "priority-option-space", selection: ["AFFORDABILITY", "SPACE"] },
-  "priority-3": { option: "priority-option-transport", selection: ["AFFORDABILITY", "SPACE", "PUBLIC_TRANSPORT"] },
-};
 const PRIORITY_STAGES = ["start", "added", "picker"];
 
 function demoRoute(route: string, step: number, extra: Record<string, string> = {}) {
@@ -67,9 +60,19 @@ function updateDemoForm(patch: Record<string, unknown>) {
   localStorage.setItem(formKey, JSON.stringify({ ...readDemoForm(), ...patch }));
 }
 
-function saveStepSnapshot(index: number) {
-  localStorage.setItem(snapshotKey(index), snapshotDemoFixtures() ?? "__EMPTY__");
-  localStorage.setItem(`${snapshotKey(index)}_form`, localStorage.getItem(formKey) ?? "{}");
+// Put the sample data, form and copied text where the walkthrough leaves them at the start of a step.
+function applyStepState(index: number) {
+  const state = demoStateForStep(index);
+  restoreDemoFixtures(state.fixtures);
+  if (state.form) localStorage.setItem(formKey, JSON.stringify(state.form)); else localStorage.removeItem(formKey);
+  if (state.clipboard) sessionStorage.setItem(clipboardKey, state.clipboard); else sessionStorage.removeItem(clipboardKey);
+  sessionStorage.removeItem("nearhome:enrichment-job:demo-session");
+}
+
+function clearDemoState() {
+  resetDemoFixtures();
+  localStorage.removeItem(formKey);
+  sessionStorage.removeItem(clipboardKey);
 }
 
 async function waitForDemoFlatCount(expected: number) {
@@ -107,7 +110,6 @@ export function DemoShell({ children }: { children: React.ReactNode }) {
   const [stepError, setStepError] = useState<string | null>(null);
   const [switching, setSwitching] = useState<"listing" | "nearhome" | null>(null);
   const captionRef = useRef<HTMLElement | null>(null);
-  const fastTargetRef = useRef<number | null>(null);
   const busy = useRef(false);
   const playingRef = useRef(false);
   const pauseRef = useRef(true);
@@ -115,6 +117,8 @@ export function DemoShell({ children }: { children: React.ReactNode }) {
   const advanceRef = useRef<(() => void) | null>(null);
   const actionProgress = useRef<Record<string, string>>({});
   const pendingSkipRef = useRef<number | null>(null);
+  // Finishes laying out the page after a jump (e.g. rebuilding the listing review form).
+  const landingRef = useRef<Promise<void> | null>(null);
   const actionTimes = useRef<Record<string, number>>({});
   const [captionPosition, setCaptionPosition] = useState({ left: 0, top: 0 });
   const step = DEMO_STEPS[Math.min(stepIndex, DEMO_STEPS.length - 1)];
@@ -129,28 +133,18 @@ export function DemoShell({ children }: { children: React.ReactNode }) {
         setEmbeddedMode(true);
       }
       if (params.get("demo") === "1") {
-        if (!params.has("demoStep") || initialStep === 0) {
-          resetDemoFixtures();
-          localStorage.removeItem(formKey);
-          for (let i = 0; i < DEMO_STEPS.length; i += 1) { localStorage.removeItem(snapshotKey(i)); localStorage.removeItem(`${snapshotKey(i)}_form`); }
-          sessionStorage.removeItem("nearhome_demo_clipboard");
-        }
+        if (!params.has("demoStep") || initialStep === 0) clearDemoState();
         localStorage.setItem("nearhome_interactive_demo", "1");
         document.body.dataset.demoActive = "true";
         setActive(true);
         setStepIndex(initialStep);
         indexRef.current = initialStep;
-        saveStepSnapshot(initialStep);
       } else setAnalyticsAllowed(true);
       setReducedMotion(window.matchMedia("(prefers-reduced-motion: reduce)").matches);
     }, 0);
     const startDemo = () => {
-      resetDemoFixtures();
-      localStorage.removeItem(formKey);
-      for (let i = 0; i < DEMO_STEPS.length; i += 1) { localStorage.removeItem(snapshotKey(i)); localStorage.removeItem(`${snapshotKey(i)}_form`); }
-      sessionStorage.removeItem("nearhome_demo_clipboard");
+      clearDemoState();
       document.body.dataset.demoActive = "true";
-      saveStepSnapshot(0);
       setActive(true);
       setAnalyticsAllowed(false);
       setStepIndex(0);
@@ -167,10 +161,7 @@ export function DemoShell({ children }: { children: React.ReactNode }) {
     delete document.body.dataset.demoActive;
     delete document.body.dataset.demoEmbedded;
     setEmbeddedMode(false);
-    resetDemoFixtures();
-    localStorage.removeItem(formKey);
-    for (let i = 0; i < DEMO_STEPS.length; i += 1) { localStorage.removeItem(snapshotKey(i)); localStorage.removeItem(`${snapshotKey(i)}_form`); }
-    sessionStorage.removeItem("nearhome_demo_clipboard");
+    clearDemoState();
     if (localStorage.getItem("nearhome_session_id") === "demo-session") localStorage.removeItem("nearhome_session_id");
     setActive(false);
     setAnalyticsAllowed(true);
@@ -194,9 +185,8 @@ export function DemoShell({ children }: { children: React.ReactNode }) {
   }, []);
 
   const waitForActionInterval = useCallback(async (actionStartedAt: number, intervalMs: number) => {
-    const scaledInterval = Math.round(intervalMs * speed);
-    while (playingRef.current && Date.now() - actionStartedAt < scaledInterval) {
-      await poll(Math.min(100, Math.max(0, scaledInterval - (Date.now() - actionStartedAt))));
+    while (playingRef.current && Date.now() - actionStartedAt < intervalMs) {
+      await poll(Math.min(100, Math.max(0, intervalMs - (Date.now() - actionStartedAt))));
     }
     return playingRef.current;
   }, []);
@@ -239,9 +229,8 @@ export function DemoShell({ children }: { children: React.ReactNode }) {
     }, candidates[0]);
   }, []);
 
-  const moveTo = useCallback(async (target: HTMLElement, quick = false, forceScroll = false) => {
-    const cursor = document.querySelector<HTMLElement>(".nh-demo-cursor");
-    cursor?.classList.toggle("is-quick-move", quick);
+  // Scroll the target into the area between the top bars and the control bar.
+  const scrollIntoSafeView = useCallback(async (target: HTMLElement, forceScroll: boolean, instant: boolean) => {
     const targetRect = target.getBoundingClientRect();
     const scroller = target.closest<HTMLElement>(".nh-demo-embedded-route");
     const viewportTop = scroller ? scroller.getBoundingClientRect().top : 0;
@@ -253,8 +242,14 @@ export function DemoShell({ children }: { children: React.ReactNode }) {
       const safeHeight = Math.max(1, (scroller ? scroller.clientHeight : window.innerHeight) - topObstruction - bottomObstruction);
       const targetOffset = Math.max(16, (safeHeight - targetRect.height) / 2);
       const targetTop = scroller ? targetRect.top - viewportTop + scroller.scrollTop : targetRect.top + window.scrollY;
-      await animateScroll(scroller, targetTop - topObstruction - targetOffset, reducedMotion || speed < 1);
+      await animateScroll(scroller, targetTop - topObstruction - targetOffset, instant);
     }
+  }, []);
+
+  const moveTo = useCallback(async (target: HTMLElement, quick = false, forceScroll = false) => {
+    const cursor = document.querySelector<HTMLElement>(".nh-demo-cursor");
+    cursor?.classList.toggle("is-quick-move", quick);
+    await scrollIntoSafeView(target, forceScroll, reducedMotion);
     if (!playingRef.current) return;
     const rect = target.getBoundingClientRect();
     setPoint({ x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 });
@@ -262,7 +257,7 @@ export function DemoShell({ children }: { children: React.ReactNode }) {
     await delay(reducedMotion ? 0 : Math.round((quick ? 350 : 700) / 0.75));
     if (!quick && !reducedMotion) await delay(Math.round(250 / 0.75));
     cursor?.classList.remove("is-quick-move");
-  }, [placeCaption, reducedMotion]);
+  }, [placeCaption, reducedMotion, scrollIntoSafeView]);
 
   // Layout can shift after a click (menus opening, rows being added), so re-aim the cursor
   // and make sure the element is on screen immediately before every scripted click.
@@ -295,16 +290,37 @@ export function DemoShell({ children }: { children: React.ReactNode }) {
     } else router.push(demoRoute(route, step, extra));
   }, [reducedMotion, router]);
 
+  // The pasted-listing review form lives in page state, so a step that starts on it
+  // (after a jump or a reload) pastes the copied listing again to bring it back.
+  const rebuildListingReview = useCallback(async (stepId: string, stillWanted: () => boolean = () => true) => {
+    if (document.querySelector("[data-demo-id='confirm-listing']")) return;
+    const box = await findTarget("listing-text");
+    if (!(box instanceof HTMLTextAreaElement) || !stillWanted()) return;
+    setInputValue(box, window.sessionStorage.getItem(clipboardKey) || "HDB resale listing 1");
+    await delay(50);
+    if (!stillWanted()) return;
+    (await findTarget("add-flat"))?.click();
+    await findTarget("confirm-listing");
+    // Confirming comes after the flagged lease was typed in, so fill it in as well.
+    const lease = stepId === "confirm-flat-1" && stillWanted() ? await findTarget("flag-lease") : null;
+    const typedLease = DEMO_STEPS.find((demoStep) => demoStep.id === "review-flat-1")?.value;
+    if (lease instanceof HTMLInputElement && typedLease && !lease.value) setInputValue(lease, typedLease);
+  }, [findTarget]);
+
   const advance = useCallback(async () => {
     if (busy.current) return;
     busy.current = true;
-    if (fastTargetRef.current === null) speed = 1;
     setPlaying(true);
     setStepError(null);
     playingRef.current = true;
     document.querySelectorAll(".nh-demo-highlight").forEach((element) => element.classList.remove("nh-demo-highlight"));
+    try {
+      // A jump may still be laying out the page it landed on.
+      await landingRef.current;
+    } catch { /* Landing is best effort; the step below rebuilds what it needs. */ }
     const current = DEMO_STEPS[indexRef.current];
     if (!current) { busy.current = false; return; }
+    if (!playingRef.current) { busy.current = false; return; }
     try {
       const progress = actionProgress.current[current.id];
       // "run" already moved to the comparison; if it is re-entered (e.g. Next
@@ -322,20 +338,11 @@ export function DemoShell({ children }: { children: React.ReactNode }) {
       const flatCountBefore = (JSON.parse(localStorage.getItem("nearhome_interactive_demo_state") ?? "{}") as { listings?: unknown[] }).listings?.length ?? 0;
       if (priorityStep && progress === "added") targetId = "priority-picker";
       if (priorityStep && progress === "picker") targetId = priorityStep.option;
-      if (["review-flat-1", "confirm-flat-1"].includes(current.id) && !document.querySelector("[data-demo-id='confirm-listing']")) {
-        // Arrived here by jumping: the pasted-listing review form lives in page state, so rebuild it.
-        const box = await findTarget("listing-text");
-        if (box instanceof HTMLTextAreaElement) {
-          setInputValue(box, window.sessionStorage.getItem("nearhome_demo_clipboard") || "HDB resale listing 1");
-          await delay(50);
-          (await findTarget("add-flat"))?.click();
-          await findTarget("confirm-listing");
-        }
-      }
+      if (["review-flat-1", "confirm-flat-1"].includes(current.id)) await rebuildListingReview(current.id);
       const target = progress === "extracted" || progress === "confirmed" || runNavigated ? null : await findTarget(targetId);
       const completedTargetAction = current.action === "paste" && ["extracted", "confirmed"].includes(progress ?? "");
       const loadingFinished = current.target === "enrichment-progress-bar" && !target && resultsShown();
-      if (current.target && !target && !completedTargetAction && !runNavigated && !loadingFinished && !(current.action === "wait" && speed < 1)) throw new Error(`Could not find the demo target: ${current.target}`);
+      if (current.target && !target && !completedTargetAction && !runNavigated && !loadingFinished) throw new Error(`Could not find the demo target: ${current.target}`);
       if (target) {
         await moveTo(target);
         if (!playingRef.current) { busy.current = false; return; }
@@ -365,7 +372,7 @@ export function DemoShell({ children }: { children: React.ReactNode }) {
             if (!playingRef.current) { busy.current = false; return; }
             suggestion.click();
             suggestion.classList.remove("nh-demo-highlight");
-            updateDemoForm({ named_schools: ["Ang Mo Kio Primary School"] });
+            updateDemoForm({ named_schools: [DEMO_SCHOOL] });
             await delay(reducedMotion ? 20 : Math.round(300 / 0.75));
           }
         }
@@ -461,7 +468,7 @@ export function DemoShell({ children }: { children: React.ReactNode }) {
               done.click();
               done.classList.remove("nh-demo-highlight");
             }
-            updateDemoForm({ important_location: { label: "Work", place_id: "demo-place", description: "Raffles Place, Singapore", main_text: "Raffles Place", formatted_address: "Raffles Place, Singapore", latitude: 1.284, longitude: 103.852, usual_day_type: "WEEKDAY", departure_time_local: "08:00:00", transport_mode: "PUBLIC_TRANSPORT" } });
+            updateDemoForm({ important_location: DEMO_WORK_LOCATION });
           }
         }
         if (current.id === "confirm-flat-1") await waitForDemoFlatCount(flatCountBefore + 1).catch(() => undefined);
@@ -477,7 +484,7 @@ export function DemoShell({ children }: { children: React.ReactNode }) {
         setKeys(["Ctrl + A"]);
         await delay(reducedMotion ? 50 : Math.round(450 / 0.75));
         if (playingRef.current) {
-          window.sessionStorage.setItem("nearhome_demo_clipboard", listingPage.innerText);
+          window.sessionStorage.setItem(clipboardKey, listingPage.innerText);
           setKeys(["Ctrl + C"]);
           await delay(reducedMotion ? 50 : Math.round(450 / 0.75));
         }
@@ -511,7 +518,7 @@ export function DemoShell({ children }: { children: React.ReactNode }) {
           }
         } else if (textarea) {
           const listingNumber = current.value ?? "1";
-          const copied = window.sessionStorage.getItem("nearhome_demo_clipboard") || `HDB resale listing ${listingNumber}\n${listingNumber === "1" ? "Blk 812 Tampines Avenue 4" : "Blk 166 Stirling Road"}\n4 ROOM · S$${listingNumber === "1" ? "638,000" : "715,000"} · 93 sqm · 82 years lease`;
+          const copied = window.sessionStorage.getItem(clipboardKey) || `HDB resale listing ${listingNumber}\n${listingNumber === "1" ? "Blk 812 Tampines Avenue 4" : "Blk 166 Stirling Road"}\n4 ROOM · S$${listingNumber === "1" ? "638,000" : "715,000"} · 93 sqm · 82 years lease`;
           setKeys(["Ctrl + V"]);
           textarea.focus();
           setInputValue(textarea, copied);
@@ -558,7 +565,7 @@ export function DemoShell({ children }: { children: React.ReactNode }) {
           }
         }
       } else if (current.action === "wait") {
-        const endAt = Date.now() + Math.round(((current.holdMs ?? 1000) / 0.75) * speed);
+        const endAt = Date.now() + Math.round(((current.holdMs ?? 1000) / 0.75));
         while (playingRef.current && Date.now() < endAt) await poll(50);
       }
       if (!playingRef.current) {
@@ -568,15 +575,11 @@ export function DemoShell({ children }: { children: React.ReactNode }) {
       }
       if (indexRef.current !== DEMO_STEPS.length - 1) target?.classList.remove("nh-demo-highlight", "nh-demo-selected");
       const nextIndex = Math.min(indexRef.current + 1, DEMO_STEPS.length - 1);
-      saveStepSnapshot(nextIndex);
       delete actionProgress.current[current.id];
       Object.keys(actionTimes.current).filter((key) => key.startsWith(`${current.id}:`)).forEach((key) => delete actionTimes.current[key]);
       indexRef.current = nextIndex;
       setStepIndex(nextIndex);
-      const fastTarget = fastTargetRef.current;
-      const fastDone = fastTarget !== null && nextIndex >= fastTarget;
-      if (fastDone) { fastTargetRef.current = null; speed = 1; }
-      const shouldPause = fastDone || (fastTarget === null && current.pauseAfter && pauseRef.current);
+      const shouldPause = Boolean(current.pauseAfter && pauseRef.current);
       const nextStep = DEMO_STEPS[nextIndex];
       if (current.id === "results-loading" && nextStep) {
         router.replace(demoRoute(nextStep.route, nextIndex), { scroll: false });
@@ -607,54 +610,60 @@ export function DemoShell({ children }: { children: React.ReactNode }) {
       }
     } catch (error) {
       busy.current = false;
-      fastTargetRef.current = null;
-      speed = 1;
       setSwitching(null);
       setPlaying(false);
       playingRef.current = false;
       setStepError(error instanceof Error ? error.message : "The walkthrough could not complete this step.");
     }
-  }, [aimAt, findTarget, moveTo, navigateWithSwitch, reducedMotion, router, waitForActionInterval]);
+  }, [aimAt, findTarget, moveTo, navigateWithSwitch, rebuildListingReview, reducedMotion, router, waitForActionInterval]);
 
   useEffect(() => { advanceRef.current = advance; }, [advance]);
 
-  const endFast = () => { fastTargetRef.current = null; speed = 1; };
+  // After a jump, finish laying out the step and point at what it is about,
+  // so the person lands on it exactly as if every earlier step had played.
+  const landOn = async (index: number) => {
+    const step = DEMO_STEPS[index];
+    const onStep = () => indexRef.current === index;
+    const pausedHere = () => onStep() && !playingRef.current;
+    // Let the old page unmount before looking for the new page's elements.
+    await poll(100);
+    for (let attempt = 0; attempt < 50 && onStep() && window.location.pathname !== step.route; attempt += 1) await poll(100);
+    if (!onStep()) return;
+    if (["review-flat-1", "confirm-flat-1"].includes(step.id)) await rebuildListingReview(step.id, onStep);
+    const target = pausedHere() ? await findTarget(step.target) : null;
+    if (!target || !pausedHere()) return;
+    await scrollIntoSafeView(target, false, true);
+    if (!pausedHere()) return;
+    const rect = target.getBoundingClientRect();
+    setPoint({ x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 });
+    setCaptionPosition(placeCaption(rect));
+  };
+  // Go straight to a step, forwards or back: its sample data, form, copied
+  // listing and page are set up directly rather than replaying earlier steps.
   const jumpTo = (requestedIndex: number) => {
-    endFast();
     setSwitching(null);
-    document.querySelectorAll(".nh-demo-highlight").forEach((element) => element.classList.remove("nh-demo-highlight", "nh-demo-selected"));
+    setStepError(null);
+    document.querySelectorAll(".nh-demo-highlight, .nh-demo-selected").forEach((element) => element.classList.remove("nh-demo-highlight", "nh-demo-selected"));
     const nextIndex = Math.max(0, Math.min(DEMO_STEPS.length - 1, requestedIndex));
-    const fixtureSnapshot = localStorage.getItem(snapshotKey(nextIndex));
-    restoreDemoFixtures(fixtureSnapshot === "__EMPTY__" || fixtureSnapshot === null ? null : fixtureSnapshot);
+    const nextStep = DEMO_STEPS[nextIndex];
+    applyStepState(nextIndex);
     actionProgress.current = {};
     actionTimes.current = {};
-    const formSnapshot = localStorage.getItem(`${snapshotKey(nextIndex)}_form`);
-    if (formSnapshot === null) localStorage.removeItem(formKey); else localStorage.setItem(formKey, formSnapshot);
     indexRef.current = nextIndex;
     setStepIndex(nextIndex);
     setBackRevision((revision) => revision + 1);
     setPlaying(false);
     playingRef.current = false;
     queryClient.clear();
-    router.push(demoRoute(DEMO_STEPS[nextIndex].route, nextIndex));
+    // The loading step needs the comparison to be started, as the Run step does.
+    router.push(demoRoute(nextStep.route, nextIndex, nextStep.id === "results-loading" ? { run: "1" } : {}));
+    landingRef.current = landOn(nextIndex);
   };
-  // Skipping forward quietly performs every step in between at high speed, so the
-  // sample data, form and route all match the step the person lands on.
   const skipTo = async (requestedIndex: number) => {
     const targetIndex = Math.max(0, Math.min(DEMO_STEPS.length - 1, requestedIndex));
-    if (targetIndex < indexRef.current) { pendingSkipRef.current = null; jumpTo(targetIndex); return; }
-    if (targetIndex === indexRef.current) return;
-    // Rapid clicks must not start overlapping skips (each racing its own
-    // navigations). Extend a fast skip already under way, or the one click
-    // already waiting for the current step to stop, instead.
-    if (fastTargetRef.current !== null && playingRef.current) {
-      fastTargetRef.current = Math.max(fastTargetRef.current, targetIndex);
-      return;
-    }
-    if (pendingSkipRef.current !== null) {
-      pendingSkipRef.current = Math.max(pendingSkipRef.current, targetIndex);
-      return;
-    }
+    // Clicks that arrive while the current step is stopping just change where it lands.
+    if (pendingSkipRef.current !== null) { pendingSkipRef.current = targetIndex; return; }
+    if (targetIndex === indexRef.current && !playingRef.current && !busy.current) return;
     pendingSkipRef.current = targetIndex;
     if (playingRef.current || busy.current) {
       playingRef.current = false;
@@ -663,18 +672,11 @@ export function DemoShell({ children }: { children: React.ReactNode }) {
     }
     const finalTarget = pendingSkipRef.current;
     pendingSkipRef.current = null;
-    if (finalTarget === null || finalTarget <= indexRef.current) return;
-    setStepError(null);
-    fastTargetRef.current = finalTarget;
-    speed = FAST_SPEED;
-    void advance();
+    jumpTo(finalTarget);
   };
-  // Each click moves one step past wherever the walkthrough is already heading.
-  const next = () => {
-    const heading = Math.max(indexRef.current, fastTargetRef.current ?? -1, pendingSkipRef.current ?? -1);
-    void skipTo(heading + 1);
-  };
-  const back = () => jumpTo(indexRef.current - 1);
+  // Each click moves one step from wherever the walkthrough is already heading.
+  const next = () => { void skipTo((pendingSkipRef.current ?? indexRef.current) + 1); };
+  const back = () => { void skipTo((pendingSkipRef.current ?? indexRef.current) - 1); };
   const togglePlay = () => {
     if (playingRef.current) {
       const cursor = document.querySelector<HTMLElement>(".nh-demo-cursor");
@@ -684,7 +686,6 @@ export function DemoShell({ children }: { children: React.ReactNode }) {
       }
       playingRef.current = false;
       setPlaying(false);
-      endFast();
     } else void advance();
   };
 
