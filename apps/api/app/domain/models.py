@@ -329,6 +329,12 @@ class PreferenceScore:
     scoring_version: str
     overall_fit_score: float | None = None
     rank: int | None = None
+    # How each priority's sub-score was produced: "benchmark_percentiles" (the
+    # block's separate benchmark comparisons) or "composite_fallback" (the old
+    # 0-100 composite, used only when no benchmark exists for the block).
+    score_basis: dict[str, str] = field(default_factory=dict)
+    # priority id -> {measurement key: "better than" percentage used}
+    benchmark_percentiles: dict[str, dict[str, float]] = field(default_factory=dict)
 
 
 @dataclass

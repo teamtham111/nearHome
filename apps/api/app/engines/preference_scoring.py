@@ -17,6 +17,11 @@ from app.domain.models import (
     Priority,
 )
 
+_BENCHMARK_FEATURE_SET = {
+    PriorityType.PUBLIC_TRANSPORT: "public_transport",
+    PriorityType.DRIVING: "driving_baseline",
+}
+
 TIE_THRESHOLD = 3.0  # absolute overall-fit points
 
 
@@ -32,6 +37,7 @@ class PreferenceScoringEngine:
         immediate_metrics: list[MetricResult],
         journey_estimates: list[JourneyEstimate] | None = None,
         enriched_fields_by_listing: dict[UUID, dict[str, Any]] | None = None,
+        benchmarks_by_listing: dict[Any, dict[str, Any]] | None = None,
     ) -> list[PreferenceScore]:
         if not buyer_profile.priorities:
             return []
@@ -44,6 +50,8 @@ class PreferenceScoringEngine:
         enriched_fields_by_listing = enriched_fields_by_listing or {}
         raw_by_listing: dict[UUID, dict[str, float | None]] = {l.listing_id: {} for l in eligible}
         absolute_by_listing: dict[UUID, dict[str, float]] = {l.listing_id: {} for l in eligible}
+        basis_by_listing: dict[UUID, dict[str, str]] = {l.listing_id: {} for l in eligible}
+        percentiles_by_listing: dict[UUID, dict[str, dict[str, float]]] = {l.listing_id: {} for l in eligible}
 
         for priority in buyer_profile.priorities:
             pid = priority.identifier
@@ -54,6 +62,21 @@ class PreferenceScoringEngine:
                 journey_estimates,
                 enriched_fields_by_listing,
             )
+            feature_set = _BENCHMARK_FEATURE_SET.get(priority.priority_type)
+            if feature_set:
+                for lid in list(values):
+                    percentiles = cls._benchmark_percentiles(
+                        (benchmarks_by_listing or {}).get(lid) or (benchmarks_by_listing or {}).get(str(lid)),
+                        feature_set,
+                    )
+                    if percentiles:
+                        # Each measurement is its own comparison, weighted equally inside this priority
+                        # (so the buyer's weight is split across them; none are merged into one stat).
+                        values[lid] = sum(percentiles.values()) / len(percentiles)
+                        basis_by_listing[lid][pid] = "benchmark_percentiles"
+                        percentiles_by_listing[lid][pid] = percentiles
+                    elif values[lid] is not None:
+                        basis_by_listing[lid][pid] = "composite_fallback"
             for lid, val in values.items():
                 raw_by_listing[lid][pid] = val
 
@@ -89,6 +112,10 @@ class PreferenceScoringEngine:
                     trade_off_flags=[],
                     scoring_version=cls.SCORING_VERSION,
                     overall_fit_score=round(total, 2) if sub_scores else None,
+                    score_basis={k: v for k, v in basis_by_listing[lid].items() if k in sub_scores},
+                    benchmark_percentiles={
+                        k: v for k, v in percentiles_by_listing[lid].items() if k in sub_scores
+                    },
                 )
             )
 
@@ -114,6 +141,25 @@ class PreferenceScoringEngine:
             previous_score = score
 
         return scores
+
+    @staticmethod
+    def _benchmark_percentiles(benchmarks: dict[str, Any] | None, feature_set: str) -> dict[str, float]:
+        """Singapore "better than" percentages for the measurements of one feature set.
+
+        Only measurements with an available comparison count; unavailable or
+        withheld ones are left out rather than treated as zero.
+        """
+        found: dict[str, float] = {}
+        for measurement in (benchmarks or {}).get("measurements") or []:
+            if measurement.get("feature_set") != feature_set:
+                continue
+            if measurement.get("value_status") not in ("measured", "worst"):
+                continue
+            national = measurement.get("national") or {}
+            pct = national.get("better_than_pct")
+            if national.get("status") == "available" and isinstance(pct, (int, float)) and math.isfinite(pct):
+                found[str(measurement["key"])] = float(pct)
+        return found
 
     @classmethod
     def _collect_raw_values(

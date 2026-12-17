@@ -180,10 +180,22 @@ class ComparisonService:
             }
             for lid in listing_ids
         }
+        block_identity_early = {
+            str(lid): fields["block_identity"]
+            for lid, fields in enriched_by_listing.items()
+            if isinstance(fields.get("block_identity"), dict)
+        }
+        location_benchmarks_by_listing = self._location_benchmarks(block_identity_early)
         preference_scores = []
         if profile:
             preference_scores = PreferenceScoringEngine.score(
-                listings, listing_ids, profile, immediate, journeys, enriched_by_listing
+                listings,
+                listing_ids,
+                profile,
+                immediate,
+                journeys,
+                enriched_by_listing,
+                benchmarks_by_listing=location_benchmarks_by_listing,
             )
 
         rec, trace = RecommendationEngine.recommend(
@@ -287,8 +299,6 @@ class ComparisonService:
                     "confidence": "estimated" if journey.duration_seconds is not None else "unavailable",
                 }
             )
-
-        location_benchmarks_by_listing = self._location_benchmarks(block_identity_by_listing)
 
         enrichment_summary = self.enrichment.get_status(session_id)
         observations = ObservationService(self.db).list_for_session(session_id)
