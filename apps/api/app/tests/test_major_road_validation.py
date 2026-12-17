@@ -188,9 +188,12 @@ def run(provider: _BatchProvider, *, baseline: bool = True, config: DrivingConfi
     return compute_major_road_access(*ORIGIN, provider, config, mapping=mapping, baseline=baseline)
 
 
+ONE_BATCH_CFG = DrivingConfig(max_major_road_route_candidates=BATCH, major_road_max_route_candidate_batches=1)
+
+
 class TestBatchWidening:
-    def test_no_extra_batch_when_the_first_batch_validates(self) -> None:
-        provider = _BatchProvider(good={LONGITUDES[1]})
+    def test_no_extra_batch_when_the_first_batch_has_two_valid_entries(self) -> None:
+        provider = _BatchProvider(good={LONGITUDES[1], LONGITUDES[2]})
         outcome = run(provider)
         assert outcome.result.status == ComponentStatus.CALCULATED
         assert len(provider.baseline_destinations) == BATCH
@@ -200,12 +203,30 @@ class TestBatchWidening:
         provider = _BatchProvider(good={LONGITUDES[4]})
         outcome = run(provider)
         assert outcome.result.status == ComponentStatus.CALCULATED
-        assert len(provider.baseline_destinations) == 2 * BATCH
-        assert outcome.result.value["rejection_summary"]["route_batches_used"] == 2
+        # One passing entry in batch 2 triggers exactly one more batch.
+        assert len(provider.baseline_destinations) == 3 * BATCH
+        assert outcome.result.value["rejection_summary"]["route_batches_used"] == 3
         assert (
             outcome.selected_point is not None
             and round(outcome.selected_point.routing_coordinate[1], 5) == LONGITUDES[4]
         )
+
+    def test_a_lone_passing_entry_routes_one_more_batch_and_can_be_beaten(self) -> None:
+        provider = _BatchProvider(good={LONGITUDES[1], LONGITUDES[4]})
+        outcome = run(provider)
+        assert len(provider.baseline_destinations) == 2 * BATCH
+        assert len(outcome.candidate_points) == 2  # the entry found by the extra batch was validated too
+        assert outcome.result.value["rejection_summary"]["route_batches_used"] == 2
+
+    def test_lone_entry_does_not_widen_past_the_configured_batches(self) -> None:
+        provider = _BatchProvider(good={LONGITUDES[1]})
+        run(provider, config=ONE_BATCH_CFG)
+        assert len(provider.baseline_destinations) == BATCH
+
+    def test_the_extra_batch_is_used_at_most_once(self) -> None:
+        provider = _BatchProvider(good={LONGITUDES[1]})
+        run(provider)
+        assert len(provider.baseline_destinations) == 2 * BATCH  # batch 1 + one extra, not all three
 
     def test_stops_at_the_configured_number_of_batches(self) -> None:
         provider = _BatchProvider(good=set())

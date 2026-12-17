@@ -132,7 +132,7 @@ ordered by their nearest entry, entries interleaved across roads), kept in
 nearest-first order, so a block's nearest entries are never dropped for road
 diversity and a dense road cannot crowd out other roads. It holds at most 20
 entries (about 50% more requests than before on blocks with dense roads).
-Later batches take the remaining entries in road-diverse order, 10 at a time.
+Later batches take the remaining entries in road-diverse order, 10 at a time. If a batch ends with exactly one validated entry and more batches remain, one more batch is routed before stopping (`drive-baseline-7`), because a lone passing entry may not be the best; two or more passing entries stop at once.
 The paid Google path keeps plain nearest-first and is unchanged.
 
 ## 3. Approved measurements

@@ -427,7 +427,8 @@ def _baseline_major_road_access(
 
     Candidates arrive nearest-first. They are routed in batches (see
     ``baseline_route_batches``: a nearest-plus-road-diverse first batch, then
-    ``max_major_road_route_candidates`` at a time); a further batch is only requested when
+    ``max_major_road_route_candidates`` at a time); a lone passing entry
+    triggers exactly one more batch; a further batch is only requested when
     no candidate in the batches so far passed validation, up to
     ``major_road_max_route_candidate_batches``. A block whose nearest entries
     are all unreachable on OneMap's network therefore still finds a road, and
@@ -443,7 +444,8 @@ def _baseline_major_road_access(
     validated: list = []
     rejected: list[dict[str, object]] = []
     batches_used = 0
-    for batch in batches:
+    extra_batch_used = False
+    for batch_index, batch in enumerate(batches):
         batches_used += 1
         calls = [
             RouteCall(
@@ -498,6 +500,11 @@ def _baseline_major_road_access(
                 }
             )
         if validated:
+            # A single passing entry may not be the best one: route one more batch
+            # (if any remain) before stopping; two or more passing entries stop here.
+            if len(validated) == 1 and not extra_batch_used and batch_index + 1 < len(batches):
+                extra_batch_used = True
+                continue
             break
     candidates = routed_points
     # Requests that returned nothing: ``retryable`` ones could succeed on a later
