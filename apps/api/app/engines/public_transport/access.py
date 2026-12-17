@@ -200,6 +200,46 @@ def _feeder_entry(
     }
 
 
+DETOUR_POLICIES = ("hybrid", "drop_stop", "unrank_block")
+
+
+def detour_unrank_reason(
+    policy: str,
+    bus_candidates: list[Any],
+    walking_detours: list[dict[str, Any]],
+    unrank_share: float,
+) -> str | None:
+    """Why flagged walking detours make the whole block incomplete, or ``None``.
+
+    The flagged stop or station is always dropped (it is unavailable; no walk
+    is invented). The policy decides whether that also unranks the block:
+
+    * ``drop_stop``: never.
+    * ``unrank_block``: any flagged walk.
+    * ``hybrid`` (default): only when the nearest candidate bus stop by
+      straight line is flagged, or when at least ``unrank_share`` of the
+      candidate bus stops are flagged. A flagged stop that is neither the
+      nearest nor part of such a share is a far, replaceable option, so the
+      remaining stops still describe the block; losing the nearest stop or
+      most of them means the best entry may be missing. Flagged rail stations
+      are dropped only.
+    """
+    if policy not in DETOUR_POLICIES:
+        raise ValueError(f"Unknown walking_detour_policy {policy!r}; expected one of {DETOUR_POLICIES}")
+    if not walking_detours or policy == "drop_stop":
+        return None
+    if policy == "unrank_block":
+        return "any_walk_flagged"
+    flagged_bus = {item["code"] for item in walking_detours if item.get("kind") == "bus_stop"}
+    if not bus_candidates or not flagged_bus:
+        return None
+    if bus_candidates[0].stop_code in flagged_bus:
+        return "nearest_bus_stop_flagged"
+    if len(flagged_bus) >= unrank_share * len(bus_candidates):
+        return "half_or_more_bus_stops_flagged"
+    return None
+
+
 def _failed_component(weight: float, attempts: int, failures: int) -> ComponentResult | None:
     if attempts and failures == attempts:
         return provider_error(
@@ -426,9 +466,12 @@ def compute_access(
         }
         return failure_result
 
-    # A flagged detour makes the result incomplete only under the
-    # "unrank_block" policy; a failed request always does.
-    detours_make_incomplete = bool(walking_detours) and config.walking_detour_policy == "unrank_block"
+    # Whether a flagged detour makes the result incomplete depends on the
+    # walking-detour policy; a failed request always does.
+    detour_reason = detour_unrank_reason(
+        config.walking_detour_policy, bus_candidates, walking_detours, config.walking_detour_unrank_bus_share
+    )
+    detours_make_incomplete = detour_reason is not None
     incomplete_requests = failures + (len(walking_detours) if detours_make_incomplete else 0)
     incomplete_note = (
         f"Based on incomplete routing data: {failures} routing request(s) still failed after one retry."
@@ -438,7 +481,10 @@ def compute_access(
         "and were not used; those stops/stations are treated as unavailable, not given an invented walk time."
     )
     if detours_make_incomplete:
-        detour_note += " The result is incomplete because of this and is not ranked."
+        detour_note += (
+            " The result is incomplete because of this and is not ranked "
+            f"({detour_reason.replace('_', ' ')})."
+        )
     if incomplete_requests and (strict_incomplete or not all_paths):
         result_status = ComponentStatus.PARTIALLY_ASSESSED
     else:
@@ -459,6 +505,7 @@ def compute_access(
                 "retryable_failed_requests": retryable_failures,
                 "routing_incomplete_requests": incomplete_requests,
                 "walking_detours": walking_detours,
+                "detour_unrank_reason": detour_reason,
             },
             score=config.access_score_floor,
             weight=weight,
@@ -515,6 +562,7 @@ def compute_access(
         "retryable_failed_requests": retryable_failures,
         "routing_incomplete_requests": incomplete_requests,
         "walking_detours": walking_detours,
+        "detour_unrank_reason": detour_reason,
     }
     score = round(_score_access_cost(selected["generalised_access_cost"], config), 1)
     limitations: list[str] = []
