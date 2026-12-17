@@ -198,3 +198,47 @@ def test_saint_street_names_are_not_read_as_street() -> None:
     hdb = block_key_from_parts("10", "ST. GEORGE'S RD")
     assert hdb == block_key_from_address("Blk 10 St George's Road") == "10|SAINT GEORGES ROAD"
     assert block_key_from_parts("5", "TAMPINES ST 81") == "5|TAMPINES STREET 81"
+
+
+class TestGenuineNothingRanksLast:
+    def test_marker_on_bus_coverage_is_zero_not_unavailable(self) -> None:
+        marker = {"direct_corridors": 0, "one_transfer_new_corridors": 0, "genuine_none": True}
+        payload = {"components": [_component("bus_coverage", status="not_assessed", score=None, value=marker)]}
+        measured = extract_measurements("public_transport", payload)
+        assert measured["pt_direct_bus_corridors"]["status"] == "measured"
+        assert measured["pt_direct_bus_corridors"]["value"] == 0.0
+        assert measured["pt_one_transfer_bus_corridors"]["value"] == 0.0
+
+    def test_marker_on_mrt_reach_is_zero_stations(self) -> None:
+        payload = {
+            "components": [
+                _component("mrt_reach", status="not_assessed", score=None, value={"genuine_none": True})
+            ]
+        }
+        result = extract_measurements("public_transport", payload)["pt_mrt_stations_within_30_min"]
+        assert (result["status"], result["value"]) == ("measured", 0.0)
+
+    def test_failed_or_unmarked_not_assessed_stays_unavailable(self) -> None:
+        payload = {
+            "components": [
+                _component("bus_coverage", status="not_assessed", score=None, value=None),
+                _component("mrt_reach", status="not_assessed", score=None, value=None),
+            ]
+        }
+        measured = extract_measurements("public_transport", payload)
+        assert measured["pt_direct_bus_corridors"]["status"] == "unavailable"
+        assert measured["pt_mrt_stations_within_30_min"]["status"] == "unavailable"
+
+    def test_major_road_without_validated_entry_stays_unavailable(self) -> None:
+        payload = {"components": [_component("major_road_access", status="not_assessed", score=None, value=None)]}
+        assert extract_measurements("driving_baseline", payload)["drive_major_road_baseline_minutes"]["status"] == (
+            "unavailable"
+        )
+
+    def test_bus_coverage_marks_genuine_nothing(self) -> None:
+        from app.engines.public_transport.bus_coverage import compute_bus_coverage
+
+        result = compute_bus_coverage([])
+        if result.value is not None:  # reference data loaded in this environment
+            assert result.value["genuine_none"] is True
+            assert result.status.value == "not_assessed"

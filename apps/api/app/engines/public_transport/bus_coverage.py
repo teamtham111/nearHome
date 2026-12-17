@@ -16,6 +16,9 @@ from app.domain.transport_models import ComponentResult, not_assessed
 from app.engines.transport_config import PT_CONFIG, PublicTransportConfig
 from app.networks.bus_network import BoardingCorridorContext, BusNetwork, get_bus_network
 
+# A genuine "nothing there" result: zero corridors, ranked last by the benchmarks.
+_NO_COVERAGE = {"direct_corridors": 0, "one_transfer_new_corridors": 0}
+
 DIRECT_WEIGHT = 0.70
 ONE_TRANSFER_WEIGHT = 0.30
 
@@ -107,6 +110,7 @@ def compute_bus_coverage(
             "bus_coverage",
             weight,
             "No bus stop within the routed walking-distance catchment was found, so bus coverage cannot be assessed.",
+            genuine_none=_NO_COVERAGE,
         )
 
     network = bus_network or get_bus_network(config.corridor_overlap_threshold)
@@ -127,6 +131,7 @@ def compute_bus_coverage(
             "bus_coverage",
             weight,
             "No scheduled bus corridors are recorded at the practically walkable stop(s).",
+            genuine_none=_NO_COVERAGE,
         )
 
     direct_score = _bucket_direct(len(direct_corridors), config.direct_corridor_saturation_count)

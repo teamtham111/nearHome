@@ -79,6 +79,7 @@ def compute_mrt_reach(
             "mrt_reach",
             weight,
             "Access did not confirm a qualifying MRT entry station.",
+            genuine_none={"stations_within_30": 0},
         )
 
     primary_access_entry: dict[str, Any] | None = None

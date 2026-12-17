@@ -56,6 +56,12 @@ def compute_public_transport_model(
     else:
         bus_coverage_result = compute_bus_coverage(walkable_bus_stops, config)
         mrt_reach_result = compute_mrt_reach(practical_rail_entries, config)
+        if not access_result.is_assessed or incomplete_requests:
+            # Empty stop/entry lists after a failed or partial Access prove
+            # nothing; only a clean Access can turn "nothing" into a ranked-last result.
+            for result in (bus_coverage_result, mrt_reach_result):
+                if isinstance(result.value, dict) and result.value.get("genuine_none"):
+                    result.value = None
     route_resilience_result = compute_route_resilience(
         bus_coverage_result,
         mrt_reach_result,

@@ -24,7 +24,7 @@ FeatureSet = Literal["public_transport", "driving_baseline"]
 
 # Bump when an extraction below changes meaning. Stored measurements carry the
 # feature-set calculation version; this version covers the extraction layer.
-MEASUREMENT_VERSION = "measurements-v2"
+MEASUREMENT_VERSION = "measurements-v3"
 
 BASELINE_MEASUREMENT = "baseline_estimated_driving_time"
 # Mock routing is only ever used in demo mode, which is never published.
@@ -100,8 +100,20 @@ def _number(value: Any) -> float | None:
     return float(value)
 
 
+def _genuine_none(rollup: dict[str, Any], name: str) -> dict[str, Any] | None:
+    """The marker for "data loaded, routing fine, nothing there"; failures never carry it."""
+    component = _component(rollup, name)
+    value = (component or {}).get("value")
+    if isinstance(value, dict) and value.get("genuine_none"):
+        return value
+    return None
+
+
 def _field(component: str, field: str) -> Callable[[dict[str, Any]], MeasuredValue]:
     def extract(rollup: dict[str, Any]) -> MeasuredValue:
+        none_marker = _genuine_none(rollup, component)
+        if none_marker is not None and _number(none_marker.get(field)) is not None:
+            return MeasuredValue(float(none_marker[field]), "measured", "genuinely none: nothing practical nearby")
         value, reason = _assessed_value(rollup, component)
         if value is None:
             return MeasuredValue(None, "unavailable", reason)
@@ -129,6 +141,8 @@ def _access_cost(rollup: dict[str, Any]) -> MeasuredValue:
 
 
 def _mrt_stations_within_30(rollup: dict[str, Any]) -> MeasuredValue:
+    if _genuine_none(rollup, "mrt_reach") is not None:
+        return MeasuredValue(0.0, "measured", "genuinely none: no qualifying rail entry")
     value, reason = _assessed_value(rollup, "mrt_reach")
     if value is None:
         return MeasuredValue(None, "unavailable", reason)

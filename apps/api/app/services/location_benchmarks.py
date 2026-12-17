@@ -208,8 +208,17 @@ def build_and_publish(
                     "measured_at": measured_at,
                 }
             )
+        town_coverage: dict[str, dict[str, int]] = {
+            code: {"reference_blocks": count, "measured": 0, "worst": 0, "unavailable": 0}
+            for code, count in town_reference.items()
+        }
+        for key, b in bad.items():
+            code = town_of.get(key)
+            if code in town_coverage:
+                town_coverage[code]["unavailable" if b is None else "worst" if b == float("inf") else "measured"] += 1
         summary["measurements"][definition.key] = {
             **definition.describe(),
+            "town_coverage": town_coverage,
             "valid_blocks": national.valid_count,
             "worst_result_blocks": sum(1 for b in bad.values() if b == float("inf")),
             "unavailable_blocks": sum(1 for b in bad.values() if b is None),
