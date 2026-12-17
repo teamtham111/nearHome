@@ -24,7 +24,7 @@ from app.engines.time_utils import SINGAPORE_TZ
 PROVIDER_NAME = "MAPBOX_DRIVING_TRAFFIC"
 BASE_URL = "https://api.mapbox.com/directions/v5/mapbox/driving-traffic"
 FREE_TIER_MONTHLY_REQUESTS = 100_000
-MIN_INTERVAL_SECONDS = 0.25  # well under Mapbox's 300 requests/minute Directions limit
+MIN_INTERVAL_SECONDS = 0.25  # default; settings.mapbox_min_request_interval_seconds overrides it
 
 
 class MapboxTrafficClient:
@@ -70,7 +70,8 @@ class MapboxTrafficClient:
             raise RequestCapExceeded(f"Run request cap of {self._run_cap} reached")
         self._counter.reserve()  # raises RequestCapExceeded before anything is sent
         self.request_count += 1
-        wait = MIN_INTERVAL_SECONDS - (time.monotonic() - self._last_request)
+        interval = max(MIN_INTERVAL_SECONDS, settings.mapbox_min_request_interval_seconds)
+        wait = interval - (time.monotonic() - self._last_request)
         if wait > 0:
             time.sleep(wait)
         self._last_request = time.monotonic()

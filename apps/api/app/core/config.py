@@ -82,6 +82,8 @@ class Settings(BaseSettings):
     mapbox_access_token: str = ""
     mapbox_monthly_request_cap: int = 1000
     mapbox_request_counter_path: str = "cache/mapbox_request_counter.json"
+    # Minimum spacing between Mapbox requests in one process (Directions allows 300/minute per token).
+    mapbox_min_request_interval_seconds: float = 0.25
     # Offline major-road artifacts. The build pipeline obtains the official
     # SLA geometry and OSM graph; enrichment must never download either.
     sla_major_roads_path: str = ""
