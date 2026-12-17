@@ -9,10 +9,12 @@ Each alternative is judged against the fastest route to the same destination:
 - independent: practical and shares less than ``independent_max_overlap`` of
   its length with the fastest route (symmetric 25 m polyline buffer overlap).
 
-Ranked measurement (``drive_route_flexibility_extra_minutes``): the extra
-minutes of the best independent practical alternative over all four
-destinations (the single smallest extra time). A block with no independent
-practical alternative to any destination is "worst". Everything else
+Ranked measurement (``drive_route_flexibility_extra_minutes``): the mean over
+the four destinations of each destination's best independent extra minutes. A
+destination with no independent practical alternative counts as
+``practical_time_ratio - 1`` (0.3) times its fastest minutes, the gap to the
+practical limit; this is a disclosed stand-in, not a measurement. A block with
+no independent practical alternative to any destination is "worst". Everything else
 (alternative counts per destination, overlap, roads used) is evidence only.
 OSM times are free-flow, never traffic-aware.
 """
@@ -21,6 +23,7 @@ from __future__ import annotations
 
 from collections import defaultdict
 from dataclasses import asdict, dataclass
+from statistics import fmean
 from typing import Any
 
 from app.adapters.routing.base import RouteResult, RoutingProvider, RoutingUnavailableError
@@ -127,12 +130,15 @@ def compute_route_flexibility_osm(
     if not per_destination:
         return not_assessed(COMPONENT_NAME, config.weight, "OSRM found no driving route to any destination.")
 
-    extras = [
-        item["best_independent_extra_minutes"]
-        for item in per_destination
-        if item["best_independent_extra_minutes"] is not None
-    ]
-    missing = [item["destination"] for item in per_destination if item["best_independent_extra_minutes"] is None]
+    slack = config.practical_time_ratio - 1.0
+    contributions: list[float] = []
+    missing: list[str] = []
+    for item in per_destination:
+        extra = item["best_independent_extra_minutes"]
+        if extra is None:
+            missing.append(item["destination"])
+            extra = round(item["fastest_minutes"] * slack, 2)
+        contributions.append(extra)
     independent_destinations = len(per_destination) - len(missing)
     evidence = [
         *per_destination,
@@ -168,8 +174,13 @@ def compute_route_flexibility_osm(
             provenance=Provenance.ROUTED_LIVE,
             confidence="medium",
         )
-    best_extra = round(min(extras), 2)
+    best_extra = round(fmean(contributions), 2)
     value["extra_minutes_best_independent_alternative"] = best_extra
+    if missing:
+        limitations.append(
+            f"{len(missing)} destination(s) had no independent practical alternative; each counts as "
+            f"{slack:g} x its fastest time in the average."
+        )
     value["destinations_without_independent_alternative"] = missing
     return ComponentResult(
         name=COMPONENT_NAME,
@@ -179,7 +190,7 @@ def compute_route_flexibility_osm(
         status=ComponentStatus.CALCULATED,
         explanation=(
             f"Independent practical alternatives exist to {independent_destinations} of {len(per_destination)} "
-            f"destinations; the best one adds {best_extra:.1f} min."
+            f"destinations; on average the best adds {best_extra:.1f} min."
         ),
         limitations=limitations,
         evidence=evidence,

@@ -63,12 +63,12 @@ _FEATURE_DEFINITIONS: dict[str, dict[str, Any]] = {
         "time_assumption": "baseline static driving and walking time; not traffic-aware",
     },
     "driving_route_flexibility": {
-        "code": "flex-osm-1",
+        "code": "flex-osm-2",
         "provider": "osrm",
         "time_assumption": "free-flow OpenStreetMap driving times; not traffic-aware",
     },
     "driving_peak_delay": {
-        "code": "peak-mapbox-1",
+        "code": "peak-mapbox-2",
         "provider": "mapbox",
         "time_assumption": "typical traffic for the next Tuesday at 08:00 and 11:00 Asia/Singapore",
     },
@@ -383,9 +383,7 @@ class BlockFeatureService:
             incomplete=payload.get("benchmark_incomplete") if row.status == INCOMPLETE_STATUS else None,
         )
 
-    def needs_measurement(
-        self, block_key: str, feature_set: str, *, max_attempts: int | None = None
-    ) -> bool:
+    def needs_measurement(self, block_key: str, feature_set: str, *, max_attempts: int | None = None) -> bool:
         """Should the backfill job (re)measure this block?
 
         Yes when there is no current result, or the stored one is incomplete

@@ -1,15 +1,15 @@
 """Peak-hour delay from Mapbox ``driving-traffic`` typical traffic.
 
-For a block, the drive time to four destinations (its selected baseline
-major-road entry plus three fixed regional destinations, shared with the OSRM
-route-flexibility measurement) is requested for a fixed future Tuesday at the
+For a block, the drive time to two destinations (its selected baseline
+major-road entry and CBD (Raffles Place), the first regional destination of the
+OSRM route-flexibility measurement) is requested for a fixed future Tuesday at the
 peak hour and at a mid-morning off-peak hour. Future departures return typical
 historic traffic, so the answer does not depend on when the job runs.
 
 Peak delay per destination is peak minutes minus off-peak minutes. The ranked
 value is the mean over destinations of that delay floored at zero (typical
 estimates can differ by noise; a "negative delay" is not a benefit). Raw
-per-destination figures stay in the evidence. 8 requests per block.
+per-destination figures stay in the evidence. 4 requests per block.
 """
 
 from __future__ import annotations
@@ -25,7 +25,8 @@ from app.engines.driving.route_flexibility_osm import FLEX_CONFIG
 from app.engines.time_utils import next_weekday_named_at_hour
 
 COMPONENT_NAME = "peak_delay_mapbox"
-REQUESTS_PER_BLOCK = 2 * (1 + len(FLEX_CONFIG.destinations))
+PEAK_DESTINATIONS = FLEX_CONFIG.destinations[:1]  # CBD (Raffles Place)
+REQUESTS_PER_BLOCK = 2 * (1 + len(PEAK_DESTINATIONS))
 
 
 @dataclass(frozen=True)
@@ -40,7 +41,7 @@ PEAK_CONFIG = PeakDelayConfig()
 
 
 def config_signature() -> dict[str, Any]:
-    return {**asdict(PEAK_CONFIG), "destinations": [list(d) for d in FLEX_CONFIG.destinations]}
+    return {**asdict(PEAK_CONFIG), "destinations": [list(d) for d in PEAK_DESTINATIONS]}
 
 
 class DrivingMinutesClient(Protocol):
@@ -73,7 +74,7 @@ def compute_peak_delay_mapbox(
     """Peak delay for one block. Request failures raise (nothing stored, a rerun retries)."""
     peak_at = next_weekday_named_at_hour(config.weekday, config.peak_hour)
     off_at = next_weekday_named_at_hour(config.weekday, config.off_peak_hour)
-    targets = [(f"Selected entry: {entry[0]}", entry[1], entry[2]), *FLEX_CONFIG.destinations]
+    targets = [(f"Selected entry: {entry[0]}", entry[1], entry[2]), *PEAK_DESTINATIONS]
     evidence: list[dict[str, Any]] = []
     delays: list[float] = []
     for label, lat, lng in targets:

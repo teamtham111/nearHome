@@ -123,7 +123,8 @@ def test_flexibility_ranks_the_best_independent_practical_alternative():
         ]
     )
     result = compute_route_flexibility_osm(1.3, 103.8, osrm, ENTRY)
-    assert result.value["extra_minutes_best_independent_alternative"] == 1.5
+    # entry: no alternative -> 0.3 x 10 = 3.0; CBD 1.5; Jurong East 1.5; Tampines: only too slow -> 3.0
+    assert result.value["extra_minutes_best_independent_alternative"] == 2.25
     assert result.value["destinations_with_independent_alternative"] == 2
     cbd = result.evidence[1]
     assert cbd["practical_alternatives"] == 2 and cbd["independent_alternatives"] == 1
@@ -131,7 +132,7 @@ def test_flexibility_ranks_the_best_independent_practical_alternative():
         extract_measurements("driving_route_flexibility", {"components": [result.to_dict()]})[
             "drive_route_flexibility_extra_minutes"
         ]["value"]
-        == 1.5
+        == 2.25
     )
 
 
@@ -236,7 +237,7 @@ def test_peak_delay_is_peak_minus_off_peak_over_the_same_four_destinations():
     client = FakeTraffic(15.0, 12.0)
     result = compute_peak_delay_mapbox(1.3, 103.8, client, ENTRY)
     assert result.value["peak_delay_minutes"] == 3.0
-    assert len(client.calls) == REQUESTS_PER_BLOCK == 8
+    assert len(client.calls) == REQUESTS_PER_BLOCK == 4
     assert {c.weekday() for c in client.calls} == {1}
     measured = extract_measurements("driving_peak_delay", {"components": [result.to_dict()]})
     assert measured["drive_peak_delay_minutes"] == {
