@@ -7,7 +7,6 @@ import { useState } from "react";
 
 // One set of links on every page.
 const links = [
-  { href: "/#how-it-works-demo", label: "How it works" },
   { href: "/how-flats-are-evaluated", label: "Methodology" },
 ];
 

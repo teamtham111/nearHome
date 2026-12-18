@@ -171,6 +171,8 @@ export interface FairPriceData {
   confidence_reasons?: string[];
   comparables?: FairPriceComparable[];
   displayed_comparables?: FairPriceComparable[];
+  /** The most recent eligible sales in the flat's own block, newest first (up to 10). */
+  block_recent_sales?: FairPriceComparable[];
   eligible_transaction_count?: number;
   warnings?: string[];
   filter_messages?: string[];
@@ -267,6 +269,8 @@ export interface ComparisonResponse {
     rank?: number | null;
     coverage?: number | null;
     sub_scores?: Record<string, number>;
+    /** 0-100 score for every re-rankable priority, chosen or not. */
+    all_priority_scores?: Record<string, number>;
   }>;
   recommendation: {
     recommended_listing_id: string | null;
@@ -293,7 +297,7 @@ export interface ComparisonResponse {
     nearest_school_distance_km?: number | null;
     named_school_distances_km?: Record<string, number | null>;
     matched_named_schools?: Record<string, string | null>;
-    nearby_schools?: Array<{ school_name: string; level: string; distance_km: number; address: string }>;
+    nearby_schools?: Array<{ school_name: string; level: string; distance_km: number; address: string; /** Compass bearing from the flat, 0 = north. */ bearing_deg?: number | null }>;
     named_school_distance_km?: number | null;
     explanation?: string;
   }>;

@@ -6,7 +6,8 @@ import { startTransition, useEffect, useState } from "react";
 import { ClipboardPaste, Globe, Layers, ListChecks, Repeat, SlidersHorizontal } from "lucide-react";
 import { useMutation } from "@tanstack/react-query";
 import { createSession } from "@/lib/api";
-import { InlineDemo } from "@/components/inline-demo";
+import { InlineDemo, openDemoStage } from "@/components/inline-demo";
+import { BlockIcons, topBottomLabel } from "@/components/result-cards";
 
 type Better = "a" | "b" | null;
 type Row = { label: string; a: string; b: string; better: Better; aNote?: string; bNote?: string };
@@ -20,7 +21,7 @@ const SAMPLE_FLATS = {
   b: { name: "Blk 11 Holland Dr", detail: "3-room · $598,888" },
 };
 
-const beats = (pct: number) => `Beats ${pct}%`;
+const beats = (pct: number) => `${topBottomLabel(pct)} of HDB blocks`;
 
 const SAMPLE_GROUPS: Group[] = [
   {
@@ -28,15 +29,15 @@ const SAMPLE_GROUPS: Group[] = [
     rows: [
       { label: "Asking price", a: "$838,000", b: "$598,888", better: "b", aNote: "$88,000 over a $750,000 budget", bNote: "$151,112 under a $750,000 budget" },
       { label: "Price per sqm", a: "$7,482", b: "$9,214", better: "a" },
-      { label: "Asking vs 5 nearby sales", a: "+0.6%", b: "+26.0%", better: "a", aNote: "Average $832,600", bNote: "Average $475,178" },
+      { label: "Asking vs fair price estimate", a: "+0.6%", b: "+26.0%", better: "a", aNote: "Estimate $832,600", bNote: "Estimate $475,178" },
       { label: "Floor area", a: "112 sqm", b: "65 sqm", better: "a" },
       { label: "Remaining lease", a: "63 years", b: "47 years", better: "a" },
     ],
   },
   {
     title: "Bus and train",
-    aRating: "Good · avg 68%",
-    bRating: "Fair · avg 56%",
+    aRating: "Top 32%",
+    bRating: "Top 45%",
     rows: [
       { label: "Time to your first train or bus", a: "11 min", b: "8 min", better: "b", aNote: beats(62), bNote: beats(81) },
       { label: "Areas you can reach by direct bus", a: "8", b: "5", better: "a", aNote: beats(74), bNote: beats(41) },
@@ -47,13 +48,13 @@ const SAMPLE_GROUPS: Group[] = [
   },
   {
     title: "Driving",
-    aRating: "Fair · avg 52%",
-    bRating: "Good · avg 68%",
+    aRating: "Top 49%",
+    bRating: "Top 32%",
     rows: [
-      { label: "Drive to the expressway at peak", a: "8 min", b: "6 min", better: "b", aNote: beats(55), bNote: beats(72) },
+      { label: "Drive to the nearest major road", a: "5 min", b: "4 min", better: "b", aNote: beats(55), bNote: beats(72) },
       { label: "Extra time at peak", a: "+3 min", b: "+2 min", better: "b", aNote: beats(48), bNote: beats(63) },
-      { label: "Expressways within reach", a: "3", b: "4", better: "b", aNote: beats(52), bNote: beats(70) },
-      { label: "Nearest carpark", a: "4 min walk", b: "3 min walk", better: "b" },
+      { label: "Backup route if your usual road is blocked", a: "+4 min", b: "+2 min", better: "b", aNote: beats(52), bNote: beats(70) },
+      { label: "Walk to the nearest car park", a: "4 min", b: "3 min", better: "b" },
     ],
   },
   {
@@ -70,11 +71,10 @@ function Cell({ value, note, state }: { value: string; note?: string; state: "be
   return (
     <td className={state ? `nh-v2-${state}` : undefined}>
       <span className="nh-v2-value">
-        {state === "better" && <span className="nh-v2-mark" aria-label="Better">▲</span>}
-        {state === "worse" && <span className="nh-v2-mark" aria-label="Weaker">▼</span>}
+        {state && <span className="sr-only">{state === "better" ? "Better: " : "Weaker: "}</span>}
         {value}
       </span>
-      {note && <span className="nh-v2-note">{note}{note.startsWith("Beats") && <span className="nh-v2-wide"> of HDB blocks</span>}</span>}
+      {note && <span className="nh-v2-note">{note}</span>}
     </td>
   );
 }
@@ -150,28 +150,34 @@ export default function HomePage() {
             <button id="start-comparison" type="button" data-demo-id="start-comparison" className="nh-v2-button nh-v2-button-primary" onClick={() => create.mutate()} disabled={create.isPending}>
               {startLabel} <span aria-hidden="true">→</span>
             </button>
-            <a className="nh-v2-button nh-v2-button-secondary" href="#how-it-works-demo">See how it works <span aria-hidden="true">↓</span></a>
+            <a className="nh-v2-button nh-v2-button-secondary" href="#how-it-works-demo">Watch the demo <span aria-hidden="true">↓</span></a>
           </div>
           <p className="nh-v2-micro">Free · no sign-up · about 5 minutes</p>
           {sessionId && <p className="nh-v2-micro"><Link href={`/session/${sessionId}`}>Continue your previous comparison →</Link></p>}
           {createError && <p className="nh-landing-error" role="alert">{createError}</p>}
         </div>
 
-        <div className="nh-v2-hero-card" aria-label="Sample comparison preview">
-          <div className="nh-v2-hero-card-head">
-            <b>Sample comparison</b>
-            <span>Priorities: budget › space › transport</span>
+        <a className="nh-v2-hero-card nh-prev" href="#how-it-works-demo" onClick={() => openDemoStage(3)} aria-label="See the full comparison of Blk 214 Bishan St 23 and Blk 11 Holland Dr in the demo">
+          <div className="nh-prev-head">
+            <b>Blk 214 Bishan St 23 vs Blk 11 Holland Dr</b>
+            <span className="nh-prev-corner">Full comparison →</span>
           </div>
-          <div className="nh-v2-hero-flats">
-            <div className="nh-v2-hero-flat nh-v2-hero-flat-lead"><small>{SAMPLE_FLATS.a.detail}</small><b>{SAMPLE_FLATS.a.name}</b></div>
-            <div className="nh-v2-hero-flat"><small>{SAMPLE_FLATS.b.detail}</small><b>{SAMPLE_FLATS.b.name}</b></div>
+          <div className="nh-prev-banner">
+            <span>Best match for your priorities</span>
+            <b>Blk 214 Bishan St 23</b>
+            <small>47 sqm more space and better bus and train links. $88,000 over budget.</small>
           </div>
-          <dl className="nh-v2-hero-rows">
-            <div><dt>Asking vs 5 nearby sales</dt><dd><span className="nh-v2-better">▲ +0.6%</span> · <span className="nh-v2-worse">▼ +26.0%</span></dd></div>
-            <div><dt>Time to your first train or bus</dt><dd><span className="nh-v2-worse">▼ 11 min</span> · <span className="nh-v2-better">▲ 8 min</span></dd></div>
-            <div><dt>Ang Mo Kio Primary</dt><dd><span className="nh-v2-better">▲ 1.3 km</span> · <span className="nh-v2-worse">▼ 2.6 km</span></dd></div>
-          </dl>
-        </div>
+          <div className="nh-prev-chips" aria-hidden="true"><span className="on">1 Price vs budget</span><span className="on">2 Space</span><span className="on">3 Bus and train</span><span>Driving</span></div>
+          <table className="nh-prev-table">
+            <thead><tr><th scope="col"><span className="sr-only">Measure</span></th><th scope="col">Bishan</th><th scope="col">Holland</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">Asking price</th><td className="nh-rc-worse">$838,000</td><td className="nh-rc-better">$598,888</td></tr>
+              <tr><th scope="row">Floor area</th><td className="nh-rc-better">112 sqm</td><td className="nh-rc-worse">65 sqm</td></tr>
+              <tr><th scope="row">Bus and train</th><td className="nh-rc-better">{topBottomLabel(68)}<BlockIcons betterThanPct={68} tone="better" /></td><td className="nh-rc-worse">{topBottomLabel(55.8)}<BlockIcons betterThanPct={55.8} tone="worse" /></td></tr>
+              <tr><th scope="row">Driving</th><td className="nh-rc-worse">{topBottomLabel(51.7)}<BlockIcons betterThanPct={51.7} tone="worse" /></td><td className="nh-rc-better">{topBottomLabel(68.3)}<BlockIcons betterThanPct={68.3} tone="better" /></td></tr>
+            </tbody>
+          </table>
+        </a>
       </section>
 
       <section className="nh-v2-shell nh-v2-steps" aria-label="How NearHome works">
@@ -207,22 +213,12 @@ export default function HomePage() {
       <section className="nh-v2-shell nh-v2-section" aria-labelledby="sample-comparison-heading">
         <h2 className="nh-v2-h2" id="sample-comparison-heading">Two flats, side by side</h2>
         <p className="nh-v2-sub">
-          Every measure NearHome checks, for the two flats in our demo. ▲ marks the better flat on each line, ▼ the weaker one. &ldquo;Beats X%&rdquo; compares the block with every HDB block in Singapore.
+          Every measure NearHome checks, for the two flats in our demo. Green marks the better flat on each line, red the weaker one. &ldquo;Top 32%&rdquo; means the block does better than 68% of HDB blocks in Singapore.
         </p>
         <SampleComparison />
         <p className="nh-v2-footnote">
-          Prices, floor areas, leases and nearby sales come from the listings and HDB resale records. Transport, driving and school figures in this sample are illustrative.
+          Prices, floor areas and leases come from the listings, and the fair price estimate from HDB resale records. Transport, driving and school figures here are illustrative.
         </p>
-      </section>
-
-      <section className="nh-v2-shell nh-v2-trust" id="method">
-        <h2>Check our working.</h2>
-        <div className="nh-v2-trust-grid">
-          <div><h3>Your priorities, your order</h3><p>Change the order and the comparison changes with it.</p></div>
-          <div><h3>Fixed rules, not AI scores</h3><p>Every number comes from public data and rules we publish.</p></div>
-          <div><h3>Gaps shown, never guessed</h3><p>If we can&apos;t find something, we say so. We never fill it in.</p></div>
-        </div>
-        <Link href="/how-flats-are-evaluated">See how every number is worked out →</Link>
       </section>
 
       <InlineDemo />
@@ -245,7 +241,6 @@ export default function HomePage() {
           </div>
           <nav aria-label="Footer">
             <b>Product</b>
-            <a href="#how-it-works-demo">How it works</a>
             <Link href="/how-flats-are-evaluated">Methodology</Link>
             <Link href="/how-it-works">Help and FAQ</Link>
           </nav>

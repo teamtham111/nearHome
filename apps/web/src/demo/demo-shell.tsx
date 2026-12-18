@@ -14,12 +14,7 @@ const poll = (ms: number) => delay(ms);
 const playbackDelay = (ms: number) => delay(Math.round(ms / 0.75));
 const formKey = "nearhome_interactive_demo_form";
 const clipboardKey = "nearhome_demo_clipboard";
-const demoSections = ["Setup", "See matches", "Compare", "Your shortlist", "Explore area"];
 const CONTROLS_RESERVE = 132;
-const sectionOf = (step: (typeof DEMO_STEPS)[number]) => step.stage <= 2 ? 0
-  : step.stage === 3 ? 1
-    : step.stage === 4 ? 2
-      : ["results-transport", "results-driving", "results-schools"].includes(step.id) ? 4 : 3;
 // Scroll with our own short, timer-driven animation. Native smooth scrolling can stall or
 // restart (hidden tabs, repeated calls), which left the cursor aimed at a moving target.
 async function animateScroll(scroller: HTMLElement | null, top: number, instant: boolean) {
@@ -38,7 +33,6 @@ async function animateScroll(scroller: HTMLElement | null, top: number, instant:
   }
   write(target);
 }
-const sectionStarts = demoSections.map((_, section) => DEMO_STEPS.findIndex((step) => sectionOf(step) === section));
 const PRIORITY_STAGES = ["start"];
 
 function demoRoute(route: string, step: number, extra: Record<string, string> = {}) {
@@ -348,9 +342,7 @@ export function DemoShell({ children }: { children: React.ReactNode }) {
         await moveTo(target);
         if (!playingRef.current) { busy.current = false; return; }
         target.classList.add("nh-demo-highlight");
-        if (current.id === "results-fair-price") {
-          target.querySelector("details")?.setAttribute("open", "");
-        }
+        if (target instanceof HTMLDetailsElement) target.open = true;
       }
       if (current.action === "type" && target instanceof HTMLInputElement && current.value) {
         target.focus();
@@ -633,6 +625,7 @@ export function DemoShell({ children }: { children: React.ReactNode }) {
     if (["review-flat-1", "confirm-flat-1"].includes(step.id)) await rebuildListingReview(step.id, onStep);
     const target = pausedHere() ? await findTarget(step.target) : null;
     if (!target || !pausedHere()) return;
+    if (target instanceof HTMLDetailsElement) target.open = true;
     await scrollIntoSafeView(target, false, true);
     if (!pausedHere()) return;
     const rect = target.getBoundingClientRect();
@@ -714,25 +707,32 @@ export function DemoShell({ children }: { children: React.ReactNode }) {
     return () => window.removeEventListener("keydown", onKey);
   });
 
-  const activeDemoSection = step ? sectionOf(step) : 0;
+
+  // The homepage demo section drives an embedded walkthrough: it sends the
+  // step to show and play/pause, and hears back where the walkthrough is.
+  useEffect(() => {
+    if (!embeddedMode) return;
+    const onMessage = (event: MessageEvent) => {
+      if (event.origin !== window.location.origin || event.data?.type !== "nearhome-demo-control") return;
+      const data = event.data as { action?: string; step?: number };
+      if (data.action === "go" && typeof data.step === "number") void skipTo(data.step);
+      if (data.action === "play" && !playingRef.current) { pauseRef.current = false; setPauseAtPages(false); void advance(); }
+      if (data.action === "pause" && playingRef.current) togglePlay();
+    };
+    window.addEventListener("message", onMessage);
+    return () => window.removeEventListener("message", onMessage);
+  });
+  useEffect(() => {
+    if (embeddedMode && active) window.parent.postMessage({ type: "nearhome-demo-state", step: stepIndex, playing }, window.location.origin);
+  }, [embeddedMode, active, stepIndex, playing]);
 
   return <>
     <div key={backRevision} className={embeddedMode && active ? "nh-demo-embedded-shell" : "nh-demo-page-content"}>
-      {embeddedMode && active && <aside className="nh-demo-sidebar" aria-label="Walkthrough sections">
-        <span className="nh-demo-sidebar-brand">nearhome<span>.</span></span>
-        <p className="nh-demo-sidebar-kicker">YOUR WALKTHROUGH</p>
-        <ol>{demoSections.map((label, index) => <li key={label} className={index === activeDemoSection ? "is-current" : index < activeDemoSection ? "is-complete" : ""} aria-current={index === activeDemoSection ? "step" : undefined}>
-          <button type="button" className="nh-demo-sidebar-link" onClick={() => { void skipTo(sectionStarts[index]); }} aria-label={`Go to ${label}`}>
-            <span className="nh-demo-sidebar-marker">{index < activeDemoSection ? "✓" : index + 1}</span><span>{label}</span>
-          </button>
-        </li>)}</ol>
-        <p className="nh-demo-sidebar-note">Move through the real NearHome flow at your own pace.</p>
-      </aside>}
       <div className={embeddedMode && active ? "nh-demo-embedded-route" : "nh-demo-page-content"}>{children}</div>
     </div>
     {analyticsAllowed && !active && <Analytics />}
     {active && <>
-      <div className="nh-demo-topbar"><span><i aria-hidden="true">●</i> Demo mode · Explore NearHome with sample data</span><button onClick={exit}>Exit demo <span aria-hidden="true">↗</span></button></div>
+      {!embeddedMode && <div className="nh-demo-topbar"><span><i aria-hidden="true">●</i> Demo mode · Explore NearHome with sample data</span><button onClick={exit}>Exit demo <span aria-hidden="true">↗</span></button></div>}
       {step?.stage === 3 && <div className="nh-demo-browser-tabs" aria-label="Demo browser tabs">
         <span className={pathname.startsWith("/demo/listing/") ? "" : "active"} aria-current={pathname.startsWith("/demo/listing/") ? undefined : "page"}>NearHome</span>
         <span className={pathname.startsWith("/demo/listing/") ? "active" : ""} aria-current={pathname.startsWith("/demo/listing/") ? "page" : undefined}>Property listing site</span>
@@ -752,8 +752,8 @@ export function DemoShell({ children }: { children: React.ReactNode }) {
           <span>{switching === "listing" ? "In real life, you would open a property site in another browser tab, find a flat you like and copy its listing. We'll use a sample listing here." : "Paste what you copied. NearHome reads the price, floor area and lease for you to review."}</span>
         </div>
       </div>}
-      {!switching && <aside ref={captionRef} className="nh-demo-caption" style={{ left: captionPosition.left || undefined, top: captionPosition.top || undefined, right: captionPosition.left ? "auto" : undefined, bottom: captionPosition.top ? "auto" : undefined }} aria-live="polite"><p>{DEMO_CHAPTERS[chapterIndex].name} · step {chapterSteps.indexOf(stepIndex) + 1} of {chapterSteps.length}</p><strong>{step?.caption}</strong><span>{step?.why}</span>{stepError && <small>{stepError}</small>}{!playing && !stepError && <small>{step?.action === "wait" ? "Paused" : "Paused · take a look around, then continue when ready"}</small>}</aside>}
-      <nav className="nh-demo-controls" aria-label="Demo controls">
+      {!switching && !embeddedMode && <aside ref={captionRef} className="nh-demo-caption" style={{ left: captionPosition.left || undefined, top: captionPosition.top || undefined, right: captionPosition.left ? "auto" : undefined, bottom: captionPosition.top ? "auto" : undefined }} aria-live="polite"><p>{DEMO_CHAPTERS[chapterIndex].name} · step {chapterSteps.indexOf(stepIndex) + 1} of {chapterSteps.length}</p><strong>{step?.caption}</strong><span>{step?.why}</span>{stepError && <small>{stepError}</small>}{!playing && !stepError && <small>{step?.action === "wait" ? "Paused" : "Paused · take a look around, then continue when ready"}</small>}</aside>}
+      {!embeddedMode && <nav className="nh-demo-controls" aria-label="Demo controls">
         <div className="nh-demo-controls-row">
           <button type="button" className="nh-demo-skip" onClick={back} disabled={stepIndex === 0} aria-label="Previous step">← Back</button>
           <div className="nh-demo-progress">
@@ -766,7 +766,7 @@ export function DemoShell({ children }: { children: React.ReactNode }) {
           <button type="button" className={`nh-demo-play ${playing ? "is-playing" : "is-paused"}`} onClick={togglePlay} aria-label={playing ? "Pause walkthrough" : "Play walkthrough"}><span aria-hidden="true">{playing ? "❚❚" : "▶"}</span> {playing ? "Pause" : "Play"}</button>
           <label className="nh-demo-pause-toggle"><input type="checkbox" checked={pauseAtPages} onChange={(event) => setPauseAtPages(event.target.checked)} /> Pause at each page</label>
         </div>
-      </nav>
+      </nav>}
     </>}
   </>;
 }

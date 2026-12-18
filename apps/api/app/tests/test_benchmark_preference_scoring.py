@@ -172,3 +172,37 @@ def test_a_listing_without_a_value_does_not_block_percentiles_for_the_others() -
         )
     }
     assert scores[a.listing_id].score_basis == {profile.priorities[0].identifier: "benchmark_percentiles"}
+
+
+def test_scores_every_rerankable_priority_without_changing_the_chosen_ones() -> None:
+    a, b = _listing(600_000), _listing(690_000)
+    profile = _profile(PriorityType.AFFORDABILITY)
+    fields = {
+        a.listing_id: {"public_transport": {"overall_score": 50}, "schools": {"score": 30}},
+        b.listing_id: {"public_transport": {"overall_score": 70}, "schools": {"score": 60}},
+    }
+    benchmarks = {
+        str(a.listing_id): _bench("public_transport", PT),
+        str(b.listing_id): _bench("public_transport", {k: v - 40 for k, v in PT.items()}),
+    }
+    scores = {
+        s.listing_id: s
+        for s in PreferenceScoringEngine.score(
+            [a, b],
+            [a.listing_id, b.listing_id],
+            profile,
+            [],
+            enriched_fields_by_listing=fields,
+            benchmarks_by_listing=benchmarks,
+        )
+    }
+    first = scores[a.listing_id]
+    # Only the chosen priority counts towards the fit score.
+    assert set(first.sub_scores) == {"AFFORDABILITY"}
+    assert set(first.raw_values) == {"AFFORDABILITY"}
+    assert first.all_priority_scores["AFFORDABILITY"] == first.sub_scores["AFFORDABILITY"]
+    # Unchosen priorities are scored on the same scales, percentiles included.
+    assert first.all_priority_scores["PUBLIC_TRANSPORT"] == 80.0
+    assert scores[b.listing_id].all_priority_scores["SCHOOLS"] == 60.0
+    assert "SPACE" in first.all_priority_scores
+    assert "DRIVING" not in first.all_priority_scores  # no data, no score

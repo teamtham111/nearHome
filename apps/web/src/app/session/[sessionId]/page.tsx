@@ -696,7 +696,7 @@ export default function SessionPage() {
     const notFound = isClientApiError(sessionQuery.error);
     return (
       <div className="nh-workflow-grid space-y-4 py-8 sm:py-10">
-        <Link href="/" className="text-sm text-teal-700 hover:underline">← Home</Link>
+        <Link href="/" className="nh-back">← Back</Link>
         <section className="nh-card space-y-3" role="alert">
           <h2 className="text-2xl font-bold tracking-tight text-blue-950">
             {notFound ? "This comparison could not be found" : "Unable to load this comparison"}
@@ -719,7 +719,11 @@ export default function SessionPage() {
   return (
     <div className="nh-workflow-grid flex flex-col gap-7 py-8 sm:py-10">
       <div className="order-0 space-y-4">
-        <Link href="/" className="text-sm text-teal-700 hover:underline">← Home</Link>
+        {workflowStep === "profile" || editingProfile ? (
+          <Link href="/" className="nh-back">← Back</Link>
+        ) : (
+          <button type="button" className="nh-back" onClick={() => { setEditingProfile(true); window.requestAnimationFrame(() => document.getElementById("buyer-profile")?.scrollIntoView({ behavior: "smooth", block: "start" })); }}>← Back to your priorities</button>
+        )}
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
             <p className="nh-section-kicker">Step {workflowStep === "profile" ? "1" : workflowStep === "listings" ? "2" : "3"} of 3</p>
@@ -730,17 +734,7 @@ export default function SessionPage() {
         <WorkflowStepper current={workflowStep} profileSaved={Boolean(profileSaved || sessionQuery.data?.profile_saved)} listingCount={listingCount} sessionId={sessionId} />
       </div>
 
-      {hasSavedProfile && !editingProfile ? (
-        <section id="buyer-profile" className="order-1 nh-step-summary" aria-label="Your priorities">
-          <span className="text-sm font-semibold text-slate-900">Your priorities</span>
-          <span className="text-sm text-slate-700">
-            Budget {formatPrice(Number(profileForm.watch("max_budget")) || 0)} · {orderedPriorities.length ? orderedPriorities.map((value) => PRIORITY_LABELS[value]).join(" › ") : "No priorities yet"}
-          </span>
-          <button type="button" className="ml-auto text-sm font-semibold text-teal-700 underline-offset-2 hover:underline" onClick={() => setEditingProfile(true)}>
-            Edit
-          </button>
-        </section>
-      ) : (
+      {hasSavedProfile && !editingProfile ? null : (
       <section id="buyer-profile" className="nh-card order-1 border-blue-100">
         {hasSavedProfile && (
           <div className="flex flex-wrap items-center justify-between gap-3">

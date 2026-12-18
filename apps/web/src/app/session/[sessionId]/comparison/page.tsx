@@ -134,7 +134,7 @@ export default function SessionComparisonPage() {
   if (sessionQuery.isError || !sessionQuery.data) {
     return (
       <div className="space-y-3">
-        <Link href={`/session/${sessionId}`} className="text-sm text-teal-700 hover:underline">← Edit flats or priorities</Link>
+        <Link href={`/session/${sessionId}`} className="nh-back">← Edit flats or priorities</Link>
         <p className="text-sm text-red-600" role="alert">
           {String(sessionQuery.error?.message ?? "Unable to load comparison")}
         </p>
@@ -150,7 +150,7 @@ export default function SessionComparisonPage() {
   return (
     <div className="nh-workflow-grid space-y-7 py-8 sm:py-10">
       <div className="space-y-4">
-        <Link href={`/session/${sessionId}`} className="text-sm text-teal-700 hover:underline">← Edit flats or priorities</Link>
+        <Link href={`/session/${sessionId}`} className="nh-back">{isEnriching ? "← Back to your flats" : "← Edit flats or priorities"}</Link>
         <div className="mt-1">
           <p className="nh-section-kicker">Step 3 of 3</p>
           <h2 className="mt-1 text-3xl font-bold tracking-tight text-blue-950">
