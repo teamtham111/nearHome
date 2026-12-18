@@ -9,7 +9,7 @@ from app.adapters.routing.base import RouteResult, RouteStep
 from app.adapters.transport_data.lta_bus import BusRouteStop, BusServiceInfo, FrequencyRange, LtaBusDataStore
 from app.domain.enums import ComponentStatus
 from app.domain.transport_models import ComponentResult, ModelRollup, build_rollup, not_assessed
-from app.engines.public_transport.access import _frequency_for_corridors, compute_access
+from app.engines.public_transport.access import _frequency_for_corridors, compute_access, detour_unrank_reason
 from app.engines.public_transport.bus_coverage import compute_bus_coverage
 from app.engines.public_transport.engine import compute_public_transport_model
 from app.engines.public_transport.mrt_reach import compute_mrt_reach
@@ -190,7 +190,132 @@ class TestAccessComponent:
         result = compute_access(*DHOBY_GHAUT, failing)
         assert result.status == ComponentStatus.PROVIDER_ERROR
         assert result.score is None
-        assert result.value is None
+        assert (result.value or {}).get("selected_access_path") is None
+        assert result.value["routing_failed_requests"] > 0
+
+    def test_partly_failed_routing_is_partial_and_not_rankable(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        from app.adapters.reference_data import ReferenceDataStore
+        from app.adapters.routing.base import RoutingProviderError
+        from app.engines.location_benchmarks.measurements import extract_measurements
+
+        class StationBFails(FixedDurationRoutingProvider):
+            def get_walking_route(
+                self, origin: tuple[float, float], destination: tuple[float, float]
+            ) -> RouteResult:
+                if destination[0] > 1.315:
+                    raise RoutingProviderError("boom", "FIXED_STUB")
+                return super().get_walking_route(origin, destination)
+
+        monkeypatch.setattr(ReferenceDataStore, "bus_stops", classmethod(lambda cls: []))
+        result = compute_access(
+            1.30, 103.80, StationBFails(minutes=3.0), rail_graph=self._TwoStationGraph(), strict_incomplete=True  # type: ignore[arg-type]
+        )
+        assert result.status == ComponentStatus.PARTIALLY_ASSESSED
+        assert any("failed" in limitation for limitation in result.limitations)
+        rollup = {"components": [{"name": "access", "status": result.status.value, "score": result.score,
+                                  "value": result.value}]}
+        measured = extract_measurements("public_transport", rollup)["pt_access_cost_minutes"]
+        assert measured["status"] == "unavailable"
+
+    def test_implausible_walking_detour_is_not_used_or_invented(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        from app.adapters.reference_data import ReferenceDataStore
+
+        monkeypatch.setattr(ReferenceDataStore, "bus_stops", classmethod(lambda cls: []))
+        graph = self._TwoStationGraph()
+        # Station A is ~1.5 km away in a straight line: 12,000 m is a >3x detour for both stations.
+        detour = compute_access(
+            1.30,
+            103.80,
+            FixedDurationRoutingProvider(minutes=3.0, distance_metres=12000),
+            PublicTransportConfig(walking_detour_policy="unrank_block"),
+            rail_graph=graph,  # type: ignore[arg-type]
+            strict_incomplete=True,
+        )
+        assert detour.status == ComponentStatus.PARTIALLY_ASSESSED
+        assert detour.value["walking_detours"]
+        assert detour.value["selected_access_path"] is None
+        assert any("implausibly long" in item for item in detour.limitations)
+        # A plausible street detour (2x) and short walks are untouched.
+        normal = compute_access(
+            1.30, 103.80, FixedDurationRoutingProvider(minutes=3.0, distance_metres=3000), rail_graph=graph  # type: ignore[arg-type]
+        )
+        assert normal.status == ComponentStatus.CALCULATED
+        assert normal.value["walking_detours"] == []
+
+    def _one_flagged_walk_routing(self):
+        class OneDetour(FixedDurationRoutingProvider):
+            def __init__(self) -> None:
+                super().__init__(minutes=3.0, distance_metres=1500)
+                self.first: tuple[float, float] | None = None
+
+            def get_walking_route(self, origin, destination):  # type: ignore[no-untyped-def]
+                self.first = self.first or destination
+                if destination == self.first:
+                    self.distance_metres = 12000
+                else:
+                    self.distance_metres = 1500
+                return super().get_walking_route(origin, destination)
+
+        return OneDetour()
+
+    def test_walking_detours_are_counted_apart_from_failed_requests(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        from app.adapters.reference_data import ReferenceDataStore
+
+        monkeypatch.setattr(ReferenceDataStore, "bus_stops", classmethod(lambda cls: []))
+        result = compute_access(
+            1.30, 103.80, self._one_flagged_walk_routing(), PublicTransportConfig(walking_detour_policy="unrank_block"),
+            rail_graph=self._TwoStationGraph(),  # type: ignore[arg-type]
+            strict_incomplete=True,
+        )
+        assert len(result.value["walking_detours"]) == 1
+        assert result.value["routing_failed_requests"] == 0
+        assert result.value["routing_incomplete_requests"] == 1
+        assert not any("routing request(s) failed" in item for item in result.limitations)
+        assert any("implausibly long" in item for item in result.limitations)
+
+    def test_default_policy_is_hybrid_and_a_flagged_station_alone_does_not_unrank(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        from app.adapters.reference_data import ReferenceDataStore
+
+        monkeypatch.setattr(ReferenceDataStore, "bus_stops", classmethod(lambda cls: []))
+        assert PublicTransportConfig().walking_detour_policy == "hybrid"
+        result = compute_access(
+            1.30, 103.80, self._one_flagged_walk_routing(), rail_graph=self._TwoStationGraph(),  # type: ignore[arg-type]
+            strict_incomplete=True,
+        )
+        assert result.status == ComponentStatus.CALCULATED
+        assert len(result.value["walking_detours"]) == 1
+        assert result.value["detour_unrank_reason"] is None
+        assert result.value["selected_access_path"] is not None
+
+    def test_unrank_block_policy_remains_available_as_an_alternative(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        from app.adapters.reference_data import ReferenceDataStore
+
+        monkeypatch.setattr(ReferenceDataStore, "bus_stops", classmethod(lambda cls: []))
+        result = compute_access(
+            1.30, 103.80, self._one_flagged_walk_routing(), PublicTransportConfig(walking_detour_policy="unrank_block"),
+            rail_graph=self._TwoStationGraph(),  # type: ignore[arg-type]
+            strict_incomplete=True,
+        )
+        assert result.status == ComponentStatus.PARTIALLY_ASSESSED
+        assert result.value["detour_unrank_reason"] == "any_walk_flagged"
+
+    def test_drop_stop_policy_keeps_the_block_complete_without_the_flagged_stop(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        from app.adapters.reference_data import ReferenceDataStore
+
+        monkeypatch.setattr(ReferenceDataStore, "bus_stops", classmethod(lambda cls: []))
+        result = compute_access(
+            1.30, 103.80, self._one_flagged_walk_routing(), PublicTransportConfig(walking_detour_policy="drop_stop"),
+            rail_graph=self._TwoStationGraph(),  # type: ignore[arg-type]
+            strict_incomplete=True,
+        )
+        assert result.status == ComponentStatus.CALCULATED
+        assert len(result.value["walking_detours"]) == 1
+        assert result.value["routing_incomplete_requests"] == 0
+        assert result.value["selected_access_path"] is not None
 
     def test_no_candidates_within_prefilter_is_a_genuine_low_result(self) -> None:
         stub = FixedDurationRoutingProvider()
@@ -273,7 +398,7 @@ class TestBusCoverageComponent:
                 result.distance_metres = 650
                 return result
 
-        stop = BusStop("S", "Test stop", 1.3001, 103.8001, "Road", [])
+        stop = BusStop("S", "Test stop", 1.3025, 103.8, "Road", [])
         monkeypatch.setattr(ReferenceDataStore, "bus_stops", classmethod(lambda cls: [stop]))
         _install_bus_data(monkeypatch, {("A", 1): ["S", "D"]})
         access = compute_access(1.3, 103.8, RoutedWalk(), rail_graph=EmptyRailGraph())
@@ -304,6 +429,65 @@ class TestBoardingStopSpecificCorridors:
         )
         context = BusNetwork().corridors_for_boarding_stops({"S"})
         assert len(context.direct_corridor_ids()) == 2
+
+    def test_services_terminating_at_the_boarding_stop_do_not_merge_corridors(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        # Interchange pattern: two services start at S in different directions
+        # and a third terminates at S. The terminating service's one-stop
+        # sequence must not bridge the two distinct corridors.
+        _install_bus_data(
+            monkeypatch,
+            {
+                ("A", 1): ["S", "1", "2", "3", "4"],
+                ("B", 1): ["S", "7", "8", "9", "10"],
+                ("T", 1): ["X", "Y", "S"],
+            },
+        )
+        context = BusNetwork().corridors_for_boarding_stops({"S"})
+        assert len(context.direct_corridor_ids()) == 2
+        terminating = BusNetwork.downstream_option(("T", 1), "S")
+        assert terminating is not None
+        assert context.corridor_for_option(terminating) is None
+
+    def test_terminating_service_is_not_a_direct_option_and_does_not_discard_transfers(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        # T and C both terminate at S (one-stop downstream sequences). C can be
+        # boarded at D1, downstream of B. Compared against C's own one-stop
+        # sequence at S, the transfer option [D1, S] used to look like a
+        # perfect overlap and was wrongly discarded as a duplicate.
+        _install_bus_data(
+            monkeypatch,
+            {
+                ("B", 1): ["S", "D1", "D2"],
+                ("T", 1): ["X", "Y", "S"],
+                ("C", 1): ["D1", "S"],
+            },
+        )
+        context = BusNetwork().corridors_for_boarding_stops({"S"})
+        terminating = BusNetwork.downstream_option(("T", 1), "S")
+        assert terminating is not None
+        assert terminating not in context._direct_options
+        assert len(context.direct_corridor_ids()) == 1
+        assert len(context.one_transfer_corridor_ids()) == 1
+        transfer_services = {
+            key
+            for corridor_id in context.one_transfer_corridor_ids()
+            for key in context.corridor_info(corridor_id).member_services  # type: ignore[union-attr]
+        }
+        assert ("C", 1) in transfer_services
+
+    def test_a_terminating_service_is_not_a_source_of_transfer_options(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        _install_bus_data(
+            monkeypatch,
+            {("T", 1): ["S"], ("U", 1): ["S", "Z"], ("V", 1): ["Z", "W", "V1"]},
+        )
+        context = BusNetwork().corridors_for_boarding_stops({"S"})
+        assert len(context.direct_corridor_ids()) == 1
+        assert len(context.one_transfer_corridor_ids()) == 1
 
     def test_reversed_order_is_not_a_shared_corridor(self, monkeypatch: pytest.MonkeyPatch) -> None:
         _install_bus_data(
@@ -586,6 +770,117 @@ class TestRouteResilienceComponent:
         assert high.score > low.score
 
 
+    @pytest.mark.parametrize("status", [ComponentStatus.PROVIDER_ERROR, ComponentStatus.PARTIALLY_ASSESSED])
+    def test_failed_or_partial_access_is_unavailable_not_zero_fallbacks(self, status: ComponentStatus) -> None:
+        bus = ComponentResult("bus_coverage", {"direct_corridors": 0}, 10.0, 0.20, ComponentStatus.CALCULATED, "x")
+        mrt = ComponentResult("mrt_reach", {}, 10.0, 0.30, ComponentStatus.CALCULATED, "x")
+        access = ComponentResult("access", None, None, 0.30, status, "failed")
+        result = compute_route_resilience(bus, mrt, access_result=access)
+        assert result.status == ComponentStatus.NOT_ASSESSED
+        assert result.score is None
+        assert result.value is None
+
+
+class _FlakyWalkRouting(FixedDurationRoutingProvider):
+    """Walking requests fail: the first ``fail_first`` attempts per destination
+    (transient) or every attempt for destinations in ``always_fail`` (persistent)."""
+
+    def __init__(self, *, fail_first: int = 0, always_fail_every: int = 0) -> None:
+        super().__init__(minutes=4.0)
+        self.fail_first = fail_first
+        self.always_fail_every = always_fail_every
+        self.attempts: dict[tuple[float, float], int] = {}
+
+    def get_walking_route(self, origin: tuple[float, float], destination: tuple[float, float]) -> RouteResult:
+        from app.adapters.routing.base import RoutingProviderError
+
+        self.attempts[destination] = self.attempts.get(destination, 0) + 1
+        if self.attempts[destination] <= self.fail_first:
+            raise RoutingProviderError("transient", "FIXED_STUB", retryable=True)
+        if self.always_fail_every and round(destination[0] * 1_000_000) % self.always_fail_every == 0:
+            raise RoutingProviderError("persistent", "FIXED_STUB", retryable=True)
+        return super().get_walking_route(origin, destination)
+
+
+class TestIncompleteRoutingPolicy:
+    def test_failed_requests_are_retried_once_before_counting(self) -> None:
+        routing = _FlakyWalkRouting(fail_first=1)
+        result = compute_access(*DHOBY_GHAUT, routing)
+        assert result.status == ComponentStatus.CALCULATED
+        assert result.value["routing_failed_requests"] == 0
+        assert all(count == 2 for count in routing.attempts.values())
+
+    def test_a_second_failure_is_not_retried_again(self) -> None:
+        routing = _FlakyWalkRouting(fail_first=5)
+        compute_access(*DHOBY_GHAUT, routing, strict_incomplete=True)
+        assert all(count == 2 for count in routing.attempts.values())
+
+    def _remaining_failure_routing(self) -> _FlakyWalkRouting:
+        # Fails a deterministic subset of destinations on every attempt.
+        for modulus in (2, 3, 4, 5, 7):
+            routing = _FlakyWalkRouting(always_fail_every=modulus)
+            access = compute_access(*DHOBY_GHAUT, routing, strict_incomplete=True)
+            if access.status == ComponentStatus.PARTIALLY_ASSESSED:
+                return _FlakyWalkRouting(always_fail_every=modulus)
+        raise AssertionError("no partial-failure scenario found")
+
+    def test_benchmark_path_does_not_publish_or_rank_incomplete_bus_and_rail_measures(self) -> None:
+        rollup = compute_public_transport_model(
+            *DHOBY_GHAUT, self._remaining_failure_routing(), strict_incomplete=True
+        )
+        by_name = {c.name: c for c in rollup.components}
+        assert by_name["access"].status == ComponentStatus.PARTIALLY_ASSESSED
+        for name in ("bus_coverage", "mrt_reach", "route_resilience"):
+            assert by_name[name].status == ComponentStatus.NOT_ASSESSED
+            assert by_name[name].score is None
+        assert any("failed" in item or "incomplete" in item for item in by_name["bus_coverage"].limitations)
+        assert rollup.counts_toward_recommendation is False
+        assert rollup.overall_score is None
+
+    def test_live_path_still_scores_but_flags_incomplete_routing_data(self) -> None:
+        rollup = compute_public_transport_model(*DHOBY_GHAUT, self._remaining_failure_routing())
+        by_name = {c.name: c for c in rollup.components}
+        assert by_name["access"].status == ComponentStatus.CALCULATED
+        assert by_name["access"].is_assessed
+        assert by_name["route_resilience"].is_assessed
+        assert rollup.counts_toward_recommendation is True
+        assert rollup.overall_score is not None
+        assert rollup.incomplete_routing is True
+        for name in ("access", "bus_coverage", "mrt_reach", "route_resilience"):
+            assert any("incomplete routing data" in item.lower() for item in by_name[name].limitations)
+        assert any("incomplete routing data" in warning.lower() for warning in rollup.warnings)
+
+    def test_complete_live_result_carries_no_incomplete_flag(self) -> None:
+        rollup = compute_public_transport_model(*DHOBY_GHAUT, FixedDurationRoutingProvider(minutes=4.0))
+        assert rollup.incomplete_routing is False
+
+    def test_total_failure_stays_a_failure_in_both_modes(self) -> None:
+        for strict in (False, True):
+            rollup = compute_public_transport_model(
+                *DHOBY_GHAUT, AlwaysFailingRoutingProvider(), strict_incomplete=strict
+            )
+            by_name = {c.name: c for c in rollup.components}
+            assert by_name["access"].status == ComponentStatus.PROVIDER_ERROR
+            assert by_name["route_resilience"].status == ComponentStatus.NOT_ASSESSED
+            assert by_name["route_resilience"].value is None
+            assert rollup.counts_toward_recommendation is False
+
+    def test_incomplete_live_payload_is_not_stored_as_a_block_feature(self) -> None:
+        from app.services.block_features import BlockFeatureService
+
+        class Repo:
+            def get_feature(self, *_args: object) -> None:
+                return None
+
+            def save_feature(self, **_kwargs: object) -> None:
+                raise AssertionError("an incomplete live result must not be stored")
+
+        outcome = BlockFeatureService(Repo()).get_or_compute(  # type: ignore[arg-type]
+            "k", "public_transport", (1.3, 103.8), "t", lambda *_: {"incomplete_routing": True}
+        )
+        assert outcome.reused is False and outcome.payload["incomplete_routing"] is True
+
+
 class TestRecommendationGating:
     def test_incomplete_coverage_excludes_overall_score(self) -> None:
         config = PublicTransportConfig()
@@ -724,3 +1019,114 @@ def test_overlap_checker_matches_similarity_threshold() -> None:
         for left in options:
             for right in options:
                 assert checker.meets(left, right) == (downstream_similarity(left, right) >= threshold)
+
+
+class _Stop:
+    def __init__(self, code: str) -> None:
+        self.stop_code = code
+
+
+def _flag(kind: str, code: str) -> dict:
+    return {"kind": kind, "code": code, "straight_line_metres": 200, "routed_walk_metres": 2000, "ratio": 10.0}
+
+
+class TestWalkingDetourPolicyRule:
+    """The hybrid rule on its own: nearest candidate bus stop, or half or more of them."""
+
+    STOPS = [_Stop(code) for code in ("N", "B", "C", "D")]  # nearest first
+
+    def reason(self, flagged: list[dict], policy: str = "hybrid", stops: list | None = None) -> str | None:
+        return detour_unrank_reason(policy, self.STOPS if stops is None else stops, flagged, 0.5)
+
+    def test_nothing_flagged(self) -> None:
+        assert self.reason([]) is None
+
+    def test_nearest_bus_stop_flagged_unranks(self) -> None:
+        assert self.reason([_flag("bus_stop", "N")]) == "nearest_bus_stop_flagged"
+
+    def test_a_single_far_bus_stop_flagged_only_drops_that_stop(self) -> None:
+        assert self.reason([_flag("bus_stop", "D")]) is None
+
+    def test_half_of_the_bus_stops_flagged_unranks(self) -> None:
+        assert self.reason([_flag("bus_stop", "C"), _flag("bus_stop", "D")]) == "half_or_more_bus_stops_flagged"
+
+    def test_just_under_half_flagged_is_kept(self) -> None:
+        stops = [_Stop(code) for code in ("N", "B", "C", "D", "E")]
+        assert self.reason([_flag("bus_stop", "C"), _flag("bus_stop", "D")], stops=stops) is None
+
+    def test_every_stop_flagged_unranks(self) -> None:  # the 175B Sengkang East Dr pattern
+        every = [_flag("bus_stop", code) for code in ("N", "B", "C", "D")]
+        assert self.reason(every) == "nearest_bus_stop_flagged"
+        assert self.reason(every[1:]) == "half_or_more_bus_stops_flagged"  # even if the nearest was not flagged
+
+    def test_flagged_rail_stations_are_dropped_but_never_unrank(self) -> None:
+        assert self.reason([_flag("rail_station", "Station A"), _flag("rail_station", "Station B")]) is None
+
+    def test_no_candidate_bus_stops_means_nothing_to_unrank(self) -> None:
+        assert self.reason([_flag("bus_stop", "N")], stops=[]) is None
+
+    def test_named_alternatives(self) -> None:
+        one_far = [_flag("bus_stop", "D")]
+        assert self.reason(one_far, "drop_stop") is None
+        assert self.reason([_flag("bus_stop", "N")], "drop_stop") is None
+        assert self.reason(one_far, "unrank_block") == "any_walk_flagged"
+        assert self.reason([_flag("rail_station", "Station A")], "unrank_block") == "any_walk_flagged"
+
+    def test_unknown_policy_is_rejected(self) -> None:
+        with pytest.raises(ValueError):
+            self.reason([_flag("bus_stop", "N")], "nope")
+
+
+class TestWalkingDetourPolicyInAccess:
+    class _NoStations:
+        is_loaded = True
+
+        def nearby_station_codes(self, *_args, **_kwargs):
+            return []
+
+    def _run(self, monkeypatch: pytest.MonkeyPatch, flagged_codes: set[str], policy: str = "hybrid"):
+        from app.adapters.reference_data import BusStop, ReferenceDataStore
+
+        # Four stops at increasing distance north of the origin (~110 m apart).
+        stops = [BusStop(f"S{i}", f"Stop {i}", 1.3 + 0.001 * (i + 1), 103.80, "Road", []) for i in range(4)]
+        monkeypatch.setattr(ReferenceDataStore, "bus_stops", classmethod(lambda cls: stops))
+        by_position = {(stop.latitude, stop.longitude): stop.stop_code for stop in stops}
+
+        class Flagging(FixedDurationRoutingProvider):
+            def get_walking_route(self, origin, destination):  # type: ignore[no-untyped-def]
+                self.distance_metres = 12000 if by_position.get(destination) in flagged_codes else 150
+                return super().get_walking_route(origin, destination)
+
+        return compute_access(
+            1.30, 103.80, Flagging(minutes=2.0), PublicTransportConfig(walking_detour_policy=policy),
+            rail_graph=self._NoStations(),  # type: ignore[arg-type]
+            strict_incomplete=True,
+        )
+
+    def test_nearest_stop_flagged_makes_the_block_incomplete(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        result = self._run(monkeypatch, {"S0"})
+        assert result.status == ComponentStatus.PARTIALLY_ASSESSED
+        assert result.value["detour_unrank_reason"] == "nearest_bus_stop_flagged"
+        assert result.value["routing_incomplete_requests"] == 1
+
+    def test_far_stop_flagged_is_dropped_and_the_block_stays_complete(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        result = self._run(monkeypatch, {"S3"})
+        assert result.status == ComponentStatus.CALCULATED
+        assert [item["code"] for item in result.value["walking_detours"]] == ["S3"]
+        assert result.value["routing_incomplete_requests"] == 0
+        assert any("implausibly long" in item for item in result.limitations)
+
+    def test_half_flagged_makes_the_block_incomplete(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        result = self._run(monkeypatch, {"S2", "S3"})
+        assert result.status == ComponentStatus.PARTIALLY_ASSESSED
+        assert result.value["detour_unrank_reason"] == "half_or_more_bus_stops_flagged"
+
+    def test_all_stops_flagged_makes_the_block_incomplete(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        result = self._run(monkeypatch, {"S0", "S1", "S2", "S3"})
+        assert result.status == ComponentStatus.PARTIALLY_ASSESSED
+        assert len(result.value["walking_detours"]) == 4
+
+    def test_drop_stop_alternative_never_unranks(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        result = self._run(monkeypatch, {"S0", "S1", "S2", "S3"}, policy="drop_stop")
+        assert result.status == ComponentStatus.CALCULATED
+        assert result.value["detour_unrank_reason"] is None

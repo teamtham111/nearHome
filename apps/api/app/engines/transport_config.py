@@ -34,11 +34,34 @@ class PublicTransportConfig:
     # walkable stops whose routed walking distance is within this catchment.
     max_bus_coverage_walk_distance_metres: float = 400.0
 
+    # A routed walk is rejected as a routing artefact when it is both longer
+    # than this and more than this multiple of the straight-line distance.
+    # Real street detours are typically 1.2 to 2x; 3x with a 600 m floor leaves
+    # short walks alone and catches e.g. 238 m straight / 2,227 m routed.
+    walking_detour_max_ratio: float = 3.0
+    walking_detour_min_routed_metres: float = 600.0
+    # The flagged stop or station is always dropped (unavailable, no invented
+    # walk). What else a flagged walking detour does to the block result:
+    #   "hybrid":       the block is also incomplete (never ranked on
+    #                   benchmarks, flagged on live) only when the nearest
+    #                   candidate bus stop by straight line is flagged, or when
+    #                   ``walking_detour_unrank_bus_share`` or more of the
+    #                   candidate bus stops are flagged - default.
+    #   "unrank_block": any flagged walk makes the block incomplete.
+    #   "drop_stop":    never; the result stays complete if no routing
+    #                   request failed.
+    walking_detour_policy: str = "hybrid"
+    walking_detour_unrank_bus_share: float = 0.5
+
     max_access_points_evaluated: int = 8
     max_rail_entries_evaluated: int = 5
     max_feeder_route_pairs: int = 24
 
     assessed_frequency_period: str = "AM_PEAK"
+    # Feeder transit routes are queried for the next weekday at this hour
+    # (Asia/Singapore), matching the AM-peak frequency period above, so block
+    # results never depend on when a job happens to run.
+    feeder_departure_hour: int = 8
     # Eligibility ceiling only. Eligible corridors still differ in Access
     # through their combined interval, wait proxy, and generalised cost.
     maximum_usable_scheduled_interval_minutes: float = 15.0
@@ -94,7 +117,7 @@ class DrivingConfig:
     # Without useful shared road names, demand close geometric alignment so
     # nearby parallel but distinct roads do not become false matches.
     major_road_osm_spatial_only_tolerance_m: float = 12.0
-    max_major_road_entry_nodes_per_road: int = 8
+    max_major_road_entry_nodes_per_road: int = 40
     major_road_entry_node_dedup_m: float = 40.0
     # Offline catalogue: place the Google routing target just downstream of a
     # legal OSM entry junction, so online route geometry can prove actual entry.
@@ -103,10 +126,37 @@ class DrivingConfig:
     # Google duration/distance remains the sole final ranking evidence.
     max_major_road_route_candidates: int = 10
     major_road_full_polyline_candidate_limit: int = 3
+    # Free baseline path only: when no entry in a batch validates, route the
+    # next-nearest batch, up to this many batches (OneMap is free; Google never widens).
+    major_road_max_route_candidate_batches: int = 3
     # Sustained entry must be more than a crossing/touch of an SLA line.
     major_road_sustained_entry_buffer_m: float = 18.0
     major_road_min_sustained_overlap_m: float = 60.0
     major_road_entry_sample_spacing_m: float = 10.0
+    # The routing provider snaps the destination to the nearest routable point,
+    # so a route that genuinely reaches the road can end well short of the
+    # catalogue target (55 to 111 m observed). Such a route is accepted only if
+    # all of these hold, so a slip road or frontage road that merely brushes
+    # the buffer cannot pass:
+    #   - it is still aligned with the road at its end and that aligned run is
+    #     at least ``min_trailing`` long (4 samples: 40 m, two thirds of the
+    #     60 m full-overlap rule; 20 m was two samples and passed side roads);
+    #   - its final point is within ``end_max_road_distance`` of the road
+    #     centre line (half the 18 m buffer, so it is on the carriageway and
+    #     not merely inside the tolerance band);
+    #   - the unrouted gap from that point to the target is at most
+    #     ``max_route_end_shortfall`` and every sample along the gap is inside
+    #     the buffer and aligned with the road, so the gap itself runs along
+    #     the road rather than leaving it;
+    #   - trailing overlap plus gap reaches the 60 m minimum.
+    major_road_max_route_end_shortfall_m: float = 150.0
+    major_road_min_trailing_overlap_m: float = 40.0
+    major_road_end_max_road_distance_m: float = 9.0
+    # A catalogue entry whose routing target lies further than this from its
+    # own SLA road is a bad hypothesis (long OSM edge that only partly follows
+    # the road). Offline matching tolerance is 35 m; 15 m allows for
+    # carriageway offset and curvature.
+    major_road_entry_target_max_road_distance_m: float = 50.0
     major_road_max_alignment_difference_degrees: float = 55.0
 
     independent_max_overlap: float = 0.30

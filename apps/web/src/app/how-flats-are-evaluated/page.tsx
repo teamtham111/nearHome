@@ -210,6 +210,42 @@ function SampleRanking() {
   );
 }
 
+
+// Plain-language answer to "what do you measure?", ahead of the detail below.
+const SUMMARY_ROWS = [
+  { what: "Price against your budget", see: "Asking price, and how far it is over or under your budget", how: "0 to 100 score" },
+  { what: "Space", see: "Floor area and flat type", how: "0 to 100 score" },
+  { what: "Lease left", see: "Years remaining on the lease", how: "0 to 100 score" },
+  { what: "Fair price", see: "How far the asking price is above or below an estimate from past resale sales, with a likely range", how: "A plain label. It becomes a 0 to 100 score only if you rank it as a priority" },
+  { what: "Bus and train", see: "Time to your first bus or train, backup entry time, direct bus corridors, extra corridors with one transfer, and MRT/LRT stations within 30 minutes", how: "“Better than X% of HDB blocks”, across Singapore and in the block’s town" },
+  { what: "Driving", see: "Drive to a major road, extra minutes if the usual route is blocked, and extra minutes at the morning peak. Nearby parking is shown for reference", how: "Drive to a major road: “Better than X% of HDB blocks”. The other two drive times are ranked the same way; their comparisons are coming soon to results. Parking is not scored" },
+  { what: "Schools", see: "Schools within 1 km and 2 km, and the distance to schools you name", how: "Points: 15 per school within 1 km, 5 per school from 1 to 2 km, up to 100" },
+  { what: "Your regular places", see: "Journey time from each flat to the places you add", how: "Minutes. A 0 to 100 score only if you rank it as a priority" },
+] as const;
+
+function MeasureSummary() {
+  return (
+    <section id="everything-we-measure" className="nh-method-section nh-method-summary" aria-labelledby="summary-heading">
+      <h2 id="summary-heading">Everything we measure</h2>
+      <p className="nh-method-question">The short version. The full rules for each one are further down the page.</p>
+      <div className="nh-method-summary-wrap">
+        <table>
+          <thead>
+            <tr><th scope="col">Measure</th><th scope="col">What you see</th><th scope="col">How it is compared</th></tr>
+          </thead>
+          <tbody>
+            {SUMMARY_ROWS.map((row) => (
+              <tr key={row.what}><th scope="row">{row.what}</th><td>{row.see}</td><td>{row.how}</td></tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p className="nh-method-note">Every flat is judged on its own data. The one exception: if any flat on your shortlist has no block comparison yet, bus and train and driving use the older 0 to 100 score for every flat, so all flats are compared on the same scale.</p>
+      <ScoreKey />
+    </section>
+  );
+}
+
 export default function HowFlatsAreEvaluatedPage() {
   const twoWeights = rescaledWeights([true, true, false]);
   return (
@@ -218,8 +254,10 @@ export default function HowFlatsAreEvaluatedPage() {
         <nav className="nh-method-nav" aria-label="On this page">
           <p>ON THIS PAGE</p>
           <ul>
+            <li><a href="#everything-we-measure">Everything we measure</a></li>
             <li><a href="#from-evidence">From evidence to your ranking</a></li>
             {methodology.map((item) => <li key={item.id}><a href={`#${item.id}`}>{item.label}</a></li>)}
+            <li><a href="#block-comparisons">Comparing blocks across Singapore</a></li>
             <li><a href="#reading-results">Reading your results</a></li>
           </ul>
         </nav>
@@ -234,8 +272,9 @@ export default function HowFlatsAreEvaluatedPage() {
                 <div key={title}><h2><Icon size={17} aria-hidden="true" /> {title}</h2><p>{text}</p></div>
               ))}
             </div>
-            <ScoreKey />
           </header>
+
+          <MeasureSummary />
 
           <section id="from-evidence" className="nh-method-section" aria-labelledby="from-evidence-heading">
             <h2 id="from-evidence-heading">From evidence to your ranking</h2>
@@ -246,7 +285,7 @@ export default function HowFlatsAreEvaluatedPage() {
               <div className="nh-method-flowtext">
                 <p><b>Steps 1 to 3</b> are the same for every buyer. They describe the flat and its surroundings.</p>
                 <p><b>Steps 4 to 6</b> depend on you. Your ranking of up to three priorities sets the weights, and the weighted average is the overall fit.</p>
-                <p>Every score is absolute, from 0 to 100. A flat is never marked up or down because of the other flats in your shortlist.</p>
+                <p>Every score is absolute, from 0 to 100, and a flat is never marked up or down because of the other flats in your shortlist. Public transport and driving are the exception in how they are described: when a block has been compared with every HDB block in Singapore, those comparisons (below) set its ranking and its rating words instead of the 0 to 100 composite.</p>
               </div>
             </div>
 
@@ -266,9 +305,9 @@ export default function HowFlatsAreEvaluatedPage() {
                 <p className="nh-method-note">With two priorities the weights become {Math.round(twoWeights[0] * 100)}% and {Math.round(twoWeights[1] * 100)}%. With one, it is 100%.</p>
               </div>
               <div className="nh-method-card">
-                <h3>Coverage and ties</h3>
+                <h3>Missing data and close calls</h3>
                 <div className="nh-method-points-block">
-                  <h4>Coverage</h4>
+                  <h4>When a priority can’t be scored</h4>
                   <ul className="nh-method-points">
                     <li><span className="nh-method-pointtag nh-method-pointtag-meaning">Meaning</span><span>How many of your priorities could be scored for a flat.</span></li>
                     <li><span className="nh-method-pointtag nh-method-pointtag-example">Example</span><span>You rank affordability, space and public transport. Transport can’t be assessed for one flat, so only 2 of 3 are scored: coverage is 67%.</span></li>
@@ -277,7 +316,7 @@ export default function HowFlatsAreEvaluatedPage() {
                   </ul>
                 </div>
                 <div className="nh-method-points-block">
-                  <h4>Practical tie</h4>
+                  <h4>When flats are too close to call</h4>
                   <ul className="nh-method-points">
                     <li><span className="nh-method-pointtag nh-method-pointtag-meaning">Meaning</span><span>Flats that are too close to separate.</span></li>
                     <li><span className="nh-method-pointtag nh-method-pointtag-rule">Rule</span><span>The best and worst overall fit across your shortlist are within {TIE_THRESHOLD} points.</span></li>
@@ -366,6 +405,37 @@ export default function HowFlatsAreEvaluatedPage() {
               </section>
             );
           })}
+
+          <section id="block-comparisons" className="nh-method-section" aria-labelledby="block-comparisons-heading">
+            <h2 id="block-comparisons-heading">Comparing blocks across Singapore</h2>
+            <p className="nh-method-question">Public transport and driving are judged by how a flat’s block compares with every other HDB residential block, not by a made-up score.</p>
+            <div className="nh-method-grid">
+              <div className="nh-method-card">
+                <h3>Percentile comparisons</h3>
+                <p>Each block is measured once and compared with all HDB blocks in Singapore and with the blocks in its own town. “Better than 70% of HDB blocks” means 70% of the other compared blocks had a strictly worse result; equal results are never counted as worse. Uploading or comparing listings never changes who a block is compared against: a listing shows its block’s saved comparison.</p>
+                <p>Six measurements are compared separately: time to enter the network, backup entry time, direct bus corridors, extra bus corridors with one same-stop transfer, MRT/LRT stations within 30 rail minutes, and the drive to a major road. The two bus measurements are never combined.</p>
+              </div>
+              <div className="nh-method-card">
+                <h3>How they set your ranking</h3>
+                <p>Your public transport or driving priority is split across its separate measurements. Each one contributes its own “better than” percentage, and your priority weight decides how much the whole group counts. A home that beats another on every measurement therefore cannot lose on this priority.</p>
+                <p>Where a block has no comparison yet, the older 0 to 100 composite is used instead and the result says so.</p>
+              </div>
+              <div className="nh-method-card">
+                <h3>Worst is not the same as unavailable</h3>
+                <p><b>Worst</b>: the data loaded and the routes worked, but nothing practical is there (no walkable bus stop, no frequent direct bus corridor, no qualifying MRT entry, or no independent backup route). The block ranks last on that measurement.</p>
+                <p><b>Unavailable</b>: the data or a routing request failed, or a check could not be completed. The block is left out of that comparison and is never treated as zero. Drive time to a major road stays unavailable when no entry validates, because that can be our own road-matching limit rather than the home’s.</p>
+              </div>
+              <div className="nh-method-card">
+                <h3>Entry times are real minutes</h3>
+                <p>Time to enter the network and the backup entry time are ranked on a weighted cost (walking counts more, waiting counts more still). What you are shown is the real expected time, walking plus waiting, for the chosen route. If that is missing, the figure is labelled an access score, not minutes.</p>
+                <p>The backup entry is the best route with a different bus stop or station and a different bus corridor or rail line from your main route.</p>
+              </div>
+              <div className="nh-method-card">
+                <h3>Rating words</h3>
+                <p>The words next to a block, from Excellent down to Very limited, come from the average of its “better than” percentages: Excellent at 80% or more, Good at 60%, Fair at 40%, Limited at 20%, Very limited below that. Each measurement is still shown on its own.</p>
+              </div>
+            </div>
+          </section>
 
           <section id="reading-results" className="nh-method-section" aria-labelledby="reading-heading">
             <h2 id="reading-heading">Reading your results</h2>

@@ -8,15 +8,16 @@ shortlisted geographically, then confirmed with routed results.
 
 from __future__ import annotations
 
-from datetime import UTC, datetime
 from typing import Any
 
 from app.adapters.reference_data import ReferenceDataStore, haversine_m
-from app.adapters.routing.base import RouteResult, RoutingProvider
+from app.adapters.routing.base import RouteResult, RoutingProvider, RoutingUnavailableError
 from app.adapters.routing.batch import RouteCall, run_bounded_route_calls
 from app.adapters.transport_data.lta_bus import LtaBusDataStore
+from app.core.config import settings
 from app.domain.enums import ComponentStatus, Provenance
 from app.domain.transport_models import ComponentResult, provider_error
+from app.engines.time_utils import next_weekday_occurrence_at_hour
 from app.engines.transport_config import PT_CONFIG, PublicTransportConfig
 from app.networks.bus_network import BusNetwork, get_bus_network
 from app.networks.rail_graph import RailGraph, get_rail_graph
@@ -183,6 +184,7 @@ def _feeder_entry(
         "station_codes": list(station.codes),
         "access_mode": "feeder_bus",
         "bus_stop_code": stop.stop_code,
+        "corridor_id": corridor["corridor_id"],
         "total_expected_minutes": round(total, 1),
         "generalised_access_cost": round(cost, 1),
         "walk_minutes": round(walk_route.duration_minutes + walk_from_stop, 1),
@@ -199,6 +201,46 @@ def _feeder_entry(
     }
 
 
+DETOUR_POLICIES = ("hybrid", "drop_stop", "unrank_block")
+
+
+def detour_unrank_reason(
+    policy: str,
+    bus_candidates: list[Any],
+    walking_detours: list[dict[str, Any]],
+    unrank_share: float,
+) -> str | None:
+    """Why flagged walking detours make the whole block incomplete, or ``None``.
+
+    The flagged stop or station is always dropped (it is unavailable; no walk
+    is invented). The policy decides whether that also unranks the block:
+
+    * ``drop_stop``: never.
+    * ``unrank_block``: any flagged walk.
+    * ``hybrid`` (default): only when the nearest candidate bus stop by
+      straight line is flagged, or when at least ``unrank_share`` of the
+      candidate bus stops are flagged. A flagged stop that is neither the
+      nearest nor part of such a share is a far, replaceable option, so the
+      remaining stops still describe the block; losing the nearest stop or
+      most of them means the best entry may be missing. Flagged rail stations
+      are dropped only.
+    """
+    if policy not in DETOUR_POLICIES:
+        raise ValueError(f"Unknown walking_detour_policy {policy!r}; expected one of {DETOUR_POLICIES}")
+    if not walking_detours or policy == "drop_stop":
+        return None
+    if policy == "unrank_block":
+        return "any_walk_flagged"
+    flagged_bus = {item["code"] for item in walking_detours if item.get("kind") == "bus_stop"}
+    if not bus_candidates or not flagged_bus:
+        return None
+    if bus_candidates[0].stop_code in flagged_bus:
+        return "nearest_bus_stop_flagged"
+    if len(flagged_bus) >= unrank_share * len(bus_candidates):
+        return "half_or_more_bus_stops_flagged"
+    return None
+
+
 def _failed_component(weight: float, attempts: int, failures: int) -> ComponentResult | None:
     if attempts and failures == attempts:
         return provider_error(
@@ -209,13 +251,29 @@ def _failed_component(weight: float, attempts: int, failures: int) -> ComponentR
     return None
 
 
+def _is_retryable_error(error: Exception | None) -> int:
+    """1 if a later attempt could succeed; 0 for a definitive "no route" answer."""
+    return int(error is not None and not isinstance(error, RoutingUnavailableError))
+
+
 def compute_access(
     latitude: float,
     longitude: float,
     routing: RoutingProvider,
     config: PublicTransportConfig = PT_CONFIG,
     rail_graph: RailGraph | None = None,
+    *,
+    strict_incomplete: bool = False,
 ) -> ComponentResult:
+    """Select the lowest-friction network entry.
+
+    Each failed routing request is retried once. ``strict_incomplete`` is the
+    block-benchmark rule: any request that still failed makes the result
+    PARTIALLY_ASSESSED, which is never published or ranked. Without it (live
+    listing comparison) a result that found at least one path is still scored
+    and counted, but carries a limitation saying it rests on incomplete routing
+    data. A total failure is a provider error in both modes.
+    """
     weight = config.weight_access
     graph = rail_graph or get_rail_graph()
     bus_candidates_all = sorted(
@@ -238,8 +296,10 @@ def compute_access(
     station_candidates = station_candidates[: config.max_rail_entries_evaluated]
 
     attempts = 0
-    failures = 0
+    failures = 0  # requests that failed after the retry (provider errors, no route)
+    retryable_failures = 0  # the subset that could succeed on a later attempt
     successful_routing = False
+    walking_detours: list[dict[str, Any]] = []
     bus_entries: list[dict[str, Any]] = []
     walkable_stop_evidence: list[dict[str, Any]] = []
     feeder_entries: list[dict[str, Any]] = []
@@ -263,12 +323,38 @@ def compute_access(
         for _kind, target in walk_targets
     ]
     attempts += len(walk_calls)
-    for (kind, target), outcome in zip(walk_targets, run_bounded_route_calls(walk_calls), strict=True):
+    retry_pause = (
+        settings.route_retry_pause_seconds_benchmark if strict_incomplete else settings.route_retry_pause_seconds_live
+    )
+    walk_outcomes = run_bounded_route_calls(walk_calls, retry_failed=True, retry_pause_seconds=retry_pause)
+    for (kind, target), outcome in zip(walk_targets, walk_outcomes, strict=True):
         if outcome.result is None:
             failures += 1
+            retryable_failures += _is_retryable_error(outcome.error)
             continue
         route = outcome.result
         successful_routing = True
+        straight = haversine_m(latitude, longitude, target.latitude, target.longitude)
+        if (
+            route.distance_metres >= config.walking_detour_min_routed_metres
+            and route.distance_metres > config.walking_detour_max_ratio * max(straight, 1.0)
+        ):
+            # Implausibly long routed walk for the straight-line distance (a
+            # routing-graph artefact, common in new estates). The route is
+            # neither used nor replaced by an invented distance: that path is
+            # unavailable. It is recorded as a detour, not as a failed request;
+            # ``config.walking_detour_policy`` decides whether it also makes
+            # the whole result incomplete.
+            walking_detours.append(
+                {
+                    "kind": "bus_stop" if kind == "bus" else "rail_station",
+                    "code": getattr(target, "stop_code", None) or getattr(target, "station_name", None),
+                    "straight_line_metres": round(straight),
+                    "routed_walk_metres": route.distance_metres,
+                    "ratio": round(route.distance_metres / max(straight, 1.0), 1),
+                }
+            )
+            continue
         if kind == "bus":
             walk_routes[target.stop_code] = route
         elif route.duration_minutes <= config.max_practical_walk_minutes:
@@ -323,7 +409,7 @@ def compute_access(
             feeder_targets.append((stop, station, walk_route, corridors))
         if feeder_pairs >= config.max_feeder_route_pairs:
             break
-    feeder_departure = datetime.now(UTC)
+    feeder_departure = next_weekday_occurrence_at_hour(config.feeder_departure_hour)
     feeder_calls = [
         RouteCall(
             key=(
@@ -340,10 +426,13 @@ def compute_access(
     ]
     attempts += len(feeder_calls)
     for (stop, station, walk_route, corridors), outcome in zip(
-        feeder_targets, run_bounded_route_calls(feeder_calls), strict=True
+        feeder_targets,
+        run_bounded_route_calls(feeder_calls, retry_failed=True, retry_pause_seconds=retry_pause),
+        strict=True,
     ):
         if outcome.result is None:
             failures += 1
+            retryable_failures += _is_retryable_error(outcome.error)
             continue
         transit_route = outcome.result
         successful_routing = True
@@ -371,7 +460,36 @@ def compute_access(
     all_evidence = walkable_stop_evidence + all_paths
     failure_result = _failed_component(weight, attempts, failures)
     if failure_result is not None and not successful_routing:
+        failure_result.value = {
+            "routing_failed_requests": failures,
+            "retryable_failed_requests": retryable_failures,
+            "walking_detours": [],
+        }
         return failure_result
+
+    # Whether a flagged detour makes the result incomplete depends on the
+    # walking-detour policy; a failed request always does.
+    detour_reason = detour_unrank_reason(
+        config.walking_detour_policy, bus_candidates, walking_detours, config.walking_detour_unrank_bus_share
+    )
+    detours_make_incomplete = detour_reason is not None
+    incomplete_requests = failures + (len(walking_detours) if detours_make_incomplete else 0)
+    incomplete_note = (
+        f"Based on incomplete routing data: {failures} routing request(s) still failed after one retry."
+    )
+    detour_note = (
+        f"{len(walking_detours)} routed walk(s) were implausibly long for their straight-line distance "
+        "and were not used; those stops/stations are treated as unavailable, not given an invented walk time."
+    )
+    if detours_make_incomplete:
+        detour_note += (
+            " The result is incomplete because of this and is not ranked "
+            f"({detour_reason.replace('_', ' ')})."
+        )
+    if incomplete_requests and (strict_incomplete or not all_paths):
+        result_status = ComponentStatus.PARTIALLY_ASSESSED
+    else:
+        result_status = ComponentStatus.CALCULATED
 
     if not all_paths:
         return ComponentResult(
@@ -384,12 +502,25 @@ def compute_access(
                 "practical_rail_entries": [],
                 "walkable_bus_stop_codes": [],
                 "usable_bus_stop_codes": [],
+                "routing_failed_requests": failures,
+                "retryable_failed_requests": retryable_failures,
+                "routing_incomplete_requests": incomplete_requests,
+                "walking_detours": walking_detours,
+                "detour_unrank_reason": detour_reason,
             },
             score=config.access_score_floor,
             weight=weight,
-            status=ComponentStatus.CALCULATED,
+            status=result_status,
             explanation="No practical bus or rail entry path was confirmed from the listing.",
-            limitations=["Absence of practical access is scored as a genuine low result."],
+            limitations=[
+                "Absence of practical access is scored as a genuine low result.",
+                *([detour_note] if walking_detours else []),
+                *(
+                    [f"{failures} routing request(s) failed; the result is incomplete and not ranked."]
+                    if failures
+                    else []
+                ),
+            ],
             source="Routed walking/transit + LTA scheduled services + curated rail station list",
             provenance=Provenance.ROUTED_LIVE if successful_routing else Provenance.CALCULATED,
             confidence="low",
@@ -428,13 +559,24 @@ def compute_access(
         "walkable_bus_stop_codes": sorted({entry["bus_stop_code"] for entry in walkable_stop_evidence}),
         "walkable_bus_stops": walkable_stop_evidence,
         "usable_bus_stop_codes": sorted({entry["bus_stop_code"] for entry in bus_entries}),
+        "routing_failed_requests": failures,
+        "retryable_failed_requests": retryable_failures,
+        "routing_incomplete_requests": incomplete_requests,
+        "walking_detours": walking_detours,
+        "detour_unrank_reason": detour_reason,
     }
     score = round(_score_access_cost(selected["generalised_access_cost"], config), 1)
     limitations: list[str] = []
     if not direct_rail_entries and not feeder_entries:
         limitations.append("No practical rail-entry path was confirmed; Access relies on bus entry.")
-    if failures:
-        limitations.append(f"{failures} routing request(s) failed and were excluded from Access.")
+    if failures and strict_incomplete:
+        limitations.append(
+            f"{failures} routing request(s) failed; Access is incomplete and excluded from rankings."
+        )
+    elif failures:
+        limitations.append(incomplete_note)
+    if walking_detours:
+        limitations.append(detour_note)
     if not LtaBusDataStore.is_usable():
         limitations.append("LTA bus service/frequency data was unavailable; bus paths were not assessed.")
     return ComponentResult(
@@ -442,7 +584,7 @@ def compute_access(
         value=value,
         score=score,
         weight=weight,
-        status=ComponentStatus.CALCULATED,
+        status=result_status,
         explanation=(
             f"Selected {selected['path_type'] if 'path_type' in selected else selected['access_mode']} entry: "
             f"{selected['total_expected_minutes']:.1f} expected minutes, "
