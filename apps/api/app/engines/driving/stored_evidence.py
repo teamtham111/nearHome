@@ -16,7 +16,7 @@ from typing import Any
 from app.domain.transport_models import ComponentResult, not_assessed
 from app.engines.transport_config import DRIVING_CONFIG, DrivingConfig
 
-NOT_MEASURED_REASON = "Not yet measured for this block by the nightly block run."
+NOT_MEASURED_REASON = "Not yet measured for this block by the nationwide block run."
 
 
 def stored_route_connectivity(

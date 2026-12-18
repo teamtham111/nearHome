@@ -132,7 +132,10 @@ class Settings(BaseSettings):
     # Block-level location features and benchmarks (docs/location-benchmarks.md).
     # Set BLOCK_FEATURE_REUSE_ENABLED=false to return to per-listing calculation.
     block_feature_reuse_enabled: bool = True
-    block_feature_max_age_days_public_transport: int = 30
+    # Stored block results are reused this long; after that the first listing
+    # in the block recalculates with OneMap (free). Long enough that the
+    # nationwide run only needs repeating every few months.
+    block_feature_max_age_days_public_transport: int = 90
     block_feature_max_age_days_driving: int = 7
     block_feature_max_age_days_driving_baseline: int = 90
     # A stored block result that is incomplete because routing requests failed
@@ -171,13 +174,16 @@ class Settings(BaseSettings):
     #   Google Places: 10,000 Autocomplete / Place Details Essentials a month.
     #   Gemini Flash free tier: about 20 requests a day. Raise this only when
     #   the key is on a model or tier with a larger free allowance.
-    # A cap of 0 refuses every call to that provider.
+    # A cap of 0 refuses every call to that provider; a negative cap counts
+    # requests (for /api/v1/provider-usage) without limiting them.
     google_routes_monthly_request_cap: int = 4000
     google_route_matrix_monthly_element_cap: int = 4000
     google_places_monthly_request_cap: int = 8000
-    llm_daily_request_cap: int = 16
+    # Unlimited by default: the Gemini key is on prepaid credit, so spend is
+    # bounded by the balance. Set e.g. 16 to stay inside the Flash free tier.
+    llm_daily_request_cap: int = -1
     # Mapbox gives 100,000 free requests a month across the account. The
-    # nightly block run keeps its own cap (MAPBOX_MONTHLY_REQUEST_CAP and the
+    # nationwide block run keeps its own cap (MAPBOX_MONTHLY_REQUEST_CAP and the
     # per-task caps); saved-place drives get this share.
     mapbox_journeys_monthly_request_cap: int = 30000
     # The Places endpoints are not used by the web app (address search goes

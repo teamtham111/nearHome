@@ -34,7 +34,7 @@ Window = Literal["month", "day"]
 class UsageCapReached(RuntimeError):
     """The cap for this provider and period is used up; nothing was sent."""
 
-    def __init__(self, provider: str, period: str, cap: int, *, counter_unavailable: bool = False) -> None:
+    def __init__(self, provider: str, period: str, cap: int | None, *, counter_unavailable: bool = False) -> None:
         self.provider = provider
         self.period = period
         self.cap = cap
@@ -54,8 +54,10 @@ class Budget:
     description: str
 
     @property
-    def cap(self) -> int:
-        return max(0, int(getattr(settings, self.cap_setting)))
+    def cap(self) -> int | None:
+        """The cap for one period, or None when the budget is counted but not limited."""
+        value = int(getattr(settings, self.cap_setting))
+        return None if value < 0 else value
 
 
 GOOGLE_ROUTES = Budget(
@@ -162,6 +164,9 @@ class InMemoryUsageStore:
             return self.counts.get((provider, period), 0)
 
 
+# Stands in for "no cap" in the store's comparison; far above any real use.
+_UNLIMITED = 2**31 - 1
+
 _store: UsageStore = DatabaseUsageStore()
 
 
@@ -184,9 +189,12 @@ def reserve(budget: Budget, units: int = 1, *, now: datetime | None = None) -> i
     period = period_key(budget.window, now)
     cap = budget.cap
     try:
-        total = _store.try_add(budget.provider, period, units, cap)
+        total = _store.try_add(budget.provider, period, units, _UNLIMITED if cap is None else cap)
     except Exception as exc:
         logger.error("provider_usage_counter_unavailable", provider=budget.provider, error_type=type(exc).__name__)
+        if cap is None:
+            # Counted only for reporting: a counter outage must not block it.
+            return 0
         raise UsageCapReached(budget.provider, period, cap, counter_unavailable=True) from None
     if total is None:
         logger.warning("provider_usage_cap_reached", provider=budget.provider, period=period, cap=cap, units=units)
@@ -213,7 +221,7 @@ def usage_summary(now: datetime | None = None) -> list[dict[str, object]]:
                 "window": budget.window,
                 "used": used,
                 "cap": budget.cap,
-                "remaining": None if used is None else max(0, budget.cap - used),
+                "remaining": None if used is None or budget.cap is None else max(0, budget.cap - used),
             }
         )
     return rows

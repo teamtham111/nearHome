@@ -46,6 +46,23 @@ def test_multi_unit_reservation_cannot_overshoot(monkeypatch):
     assert provider_usage.reserve(provider_usage.GOOGLE_ROUTE_MATRIX, 2) == 10
 
 
+def test_negative_cap_counts_without_limiting(monkeypatch):
+    monkeypatch.setattr(settings, "llm_daily_request_cap", -1)
+    for _ in range(50):
+        provider_usage.reserve(provider_usage.LLM)
+    assert provider_usage.get_usage_store().used("llm", provider_usage.period_key("day")) == 50
+
+
+def test_unlimited_budget_is_not_blocked_by_a_counter_outage(monkeypatch):
+    class BrokenStore:
+        def try_add(self, *args):
+            raise RuntimeError("database down")
+
+    monkeypatch.setattr(settings, "llm_daily_request_cap", -1)
+    provider_usage.set_usage_store(BrokenStore())
+    assert provider_usage.reserve(provider_usage.LLM) == 0
+
+
 def test_zero_cap_refuses_every_call(monkeypatch):
     monkeypatch.setattr(settings, "google_places_monthly_request_cap", 0)
     with pytest.raises(provider_usage.UsageCapReached):
@@ -180,7 +197,8 @@ def test_provider_usage_endpoint_lists_caps_without_secrets(monkeypatch):
     rows = {row["provider"]: row for row in response.json()["providers"]}
     assert set(rows) == {"google_routes", "google_route_matrix", "google_places", "llm", "mapbox_journeys"}
     assert rows["llm"]["used"] == 1
-    assert rows["llm"]["cap"] == settings.llm_daily_request_cap
+    assert rows["llm"]["cap"] is None  # counted, not limited, by default
+    assert rows["llm"]["remaining"] is None
     assert "secret-value" not in response.text
 
 

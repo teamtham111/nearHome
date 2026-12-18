@@ -245,7 +245,7 @@ for Public Transport and about 15 for the driving baseline.
 | `LOCATION_BENCHMARK_DISPLAY=on` | Approved components show "Better than X% of HDB blocks in Singapore" and "…in [town]" with the raw measurement; flexibility, peak delay and parking are labelled evidence only; "/100" rings are hidden. |
 | `LOCATION_BENCHMARK_DISPLAY=off` | No benchmark data in responses. |
 | `BLOCK_FEATURE_REUSE_ENABLED=false` | No block association or reuse; every listing is calculated individually. |
-| `GOOGLE_DRIVING_EVIDENCE_ENABLED=false` (default) | No Google calls for driving; listings read route flexibility (OSRM) and peak delay (Mapbox) stored per block by the nightly run, and show them as not yet measured when a block has none. |
+| `GOOGLE_DRIVING_EVIDENCE_ENABLED=false` (default) | No Google calls for driving; listings read route flexibility (OSRM) and peak delay (Mapbox) stored per block by the nationwide block run, and show them as not yet measured when a block has none. |
 | `GOOGLE_DRIVING_EVIDENCE_ENABLED=true` | Listings request flexibility and peak delay from Google per block, reused for 7 days. |
 | `alembic downgrade 010_session_feedback` | Drops only the new tables and `confirmed_listings.block_key`. |
 
