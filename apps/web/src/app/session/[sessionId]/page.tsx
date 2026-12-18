@@ -25,7 +25,8 @@ import { buildSmartPasteRequest } from "@/lib/smart-paste";
 import { SmartPasteProgress } from "@/components/smart-paste-progress";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { PasteHelpDialog } from "@/components/paste-help-dialog";
-import { PriorityRanking } from "@/components/priority-ranking";
+import { PriorityChips } from "@/components/priority-chips";
+import { PRIORITY_WEIGHTS_BY_RANK } from "@/lib/methodology-scoring";
 import { WorkflowStepper } from "@/components/workflow-stepper";
 
 const PRIORITY_VALUES = [
@@ -39,13 +40,19 @@ const PRIORITY_VALUES = [
 ] as const;
 
 const PRIORITY_LABELS: Record<(typeof PRIORITY_VALUES)[number], string> = {
-  AFFORDABILITY: "Affordability",
+  AFFORDABILITY: "Price vs budget",
   SPACE: "Space",
-  LEASE: "Remaining lease",
-  PUBLIC_TRANSPORT: "Public transport",
+  LEASE: "Lease left",
+  PUBLIC_TRANSPORT: "Bus and train",
   DRIVING: "Driving",
   SCHOOLS: "Schools",
   FAIR_PRICE: "Fair price",
+};
+
+const PRIORITY_DEMO_IDS: Partial<Record<(typeof PRIORITY_VALUES)[number], string>> = {
+  AFFORDABILITY: "priority-option-affordability",
+  SPACE: "priority-option-space",
+  PUBLIC_TRANSPORT: "priority-option-transport",
 };
 
 const PRIORITY_DESCRIPTIONS: Record<(typeof PRIORITY_VALUES)[number], string> = {
@@ -180,6 +187,7 @@ export default function SessionPage() {
   const [schoolSearchPending, setSchoolSearchPending] = useState(false);
   const schoolSearchAbortRef = useRef<AbortController | null>(null);
   const [profileSaved, setProfileSaved] = useState(false);
+  const [editingProfile, setEditingProfile] = useState(false);
   const [listingSavedMsg, setListingSavedMsg] = useState<string | null>(null);
   const [pasteWarnings, setPasteWarnings] = useState<string[]>([]);
   const [pasteFieldSources, setPasteFieldSources] = useState<Record<string, string>>({});
@@ -211,7 +219,8 @@ export default function SessionPage() {
     defaultValues: {
       max_budget: 730000,
       main_transport_mode: "MAINLY_PUBLIC_TRANSPORT",
-      priority_1: "AFFORDABILITY",
+      // Nothing is picked until the buyer taps a priority.
+      priority_1: "" as ProfileForm["priority_1"],
       priority_2: "",
       priority_3: "",
     },
@@ -323,20 +332,9 @@ export default function SessionPage() {
   const urlReadyForExtraction = pasteVariant === "url" && pasteRequest?.sourceType === "url";
 
   function setOrderedPriorities(priorities: Array<(typeof PRIORITY_VALUES)[number]>) {
-    profileForm.setValue("priority_1", priorities[0] ?? "AFFORDABILITY", { shouldValidate: true });
+    profileForm.setValue("priority_1", (priorities[0] ?? "") as ProfileForm["priority_1"], { shouldValidate: true });
     profileForm.setValue("priority_2", priorities[1] ?? "", { shouldValidate: true });
     profileForm.setValue("priority_3", priorities[2] ?? "", { shouldValidate: true });
-  }
-
-  function replacePriority(index: number, value: (typeof PRIORITY_VALUES)[number]) {
-    const next = [...orderedPriorities];
-    next[index] = value;
-    setOrderedPriorities(next);
-  }
-
-  function removePriority(index: number) {
-    if (orderedPriorities.length <= 1) return;
-    setOrderedPriorities(orderedPriorities.filter((_, priorityIndex) => priorityIndex !== index));
   }
 
   const saveProfile = useMutation({
@@ -374,6 +372,7 @@ export default function SessionPage() {
     },
     onSuccess: () => {
       setProfileSaved(true);
+      setEditingProfile(false);
       qc.invalidateQueries({ queryKey: ["session", sessionId] });
       qc.invalidateQueries({ queryKey: ["comparison", sessionId] });
       window.requestAnimationFrame(() => {
@@ -697,7 +696,7 @@ export default function SessionPage() {
     const notFound = isClientApiError(sessionQuery.error);
     return (
       <div className="nh-workflow-grid space-y-4 py-8 sm:py-10">
-        <Link href="/" className="text-sm text-teal-700 hover:underline">← Home</Link>
+        <Link href="/" className="nh-back">← Back</Link>
         <section className="nh-card space-y-3" role="alert">
           <h2 className="text-2xl font-bold tracking-tight text-blue-950">
             {notFound ? "This comparison could not be found" : "Unable to load this comparison"}
@@ -720,57 +719,69 @@ export default function SessionPage() {
   return (
     <div className="nh-workflow-grid flex flex-col gap-7 py-8 sm:py-10">
       <div className="order-0 space-y-4">
-        <Link href="/" className="text-sm text-teal-700 hover:underline">← Home</Link>
+        {workflowStep === "profile" || editingProfile ? (
+          <Link href="/" className="nh-back">← Back</Link>
+        ) : (
+          <button type="button" className="nh-back" onClick={() => { setEditingProfile(true); window.requestAnimationFrame(() => document.getElementById("buyer-profile")?.scrollIntoView({ behavior: "smooth", block: "start" })); }}>← Back to your priorities</button>
+        )}
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
             <p className="nh-section-kicker">Step {workflowStep === "profile" ? "1" : workflowStep === "listings" ? "2" : "3"} of 3</p>
-            <h2 className="mt-1 text-3xl font-bold tracking-tight text-blue-950">{workflowStep === "profile" ? "Tell NearHome what matters most" : workflowStep === "listings" ? "Add the flats you want to compare" : "Your comparison is ready"}</h2>
-            <p className="mt-1 max-w-2xl text-sm text-slate-600">{workflowStep === "profile" ? "Set your budget and preferences first, then add the flats you want to compare." : workflowStep === "listings" ? "Add two to five confirmed listings to prepare your comparison." : "Review the available evidence and trade-offs across your shortlisted flats."}</p>
+            <h2 className="mt-1 text-3xl font-bold tracking-tight text-blue-950">{workflowStep === "profile" ? "What matters most to you?" : workflowStep === "listings" ? "Add the flats you're looking at" : "Your flats are ready to compare"}</h2>
+            <p className="mt-1 max-w-2xl text-slate-600">{workflowStep === "profile" ? "About a minute. You can change all of this later." : workflowStep === "listings" ? "Paste 2 to 5 listings. You'll check each one before it's added." : listingCount < 5 ? `Compare them now, or add up to ${5 - listingCount} more.` : "Compare them now. Five is the most you can add."}</p>
           </div>
-          <p className="text-sm text-slate-500">{listingCount}/5 flats added</p>
         </div>
         <WorkflowStepper current={workflowStep} profileSaved={Boolean(profileSaved || sessionQuery.data?.profile_saved)} listingCount={listingCount} sessionId={sessionId} />
       </div>
 
+      {hasSavedProfile && !editingProfile ? null : (
       <section id="buyer-profile" className="nh-card order-1 border-blue-100">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <p className="nh-section-kicker">Step 1 of 3 · Buyer profile</p>
-            <h3 className="mt-1 text-2xl font-semibold tracking-tight text-blue-950">Tell NearHome what matters most</h3>
-            <p className="mt-1 text-sm text-slate-600">Choose the factors that should receive the most attention in your comparison.</p>
+        {hasSavedProfile && (
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h3 className="text-lg font-semibold text-blue-950">Edit your priorities</h3>
+            <button type="button" className="text-sm font-semibold text-teal-700 hover:underline" onClick={() => setEditingProfile(false)}>Cancel</button>
           </div>
-          {hasSavedProfile && (
-            <span className="rounded-full bg-green-100 px-3 py-1 text-xs font-medium text-green-800">
-              Profile saved
-            </span>
-          )}
-        </div>
+        )}
         <form
-          className="mt-7 space-y-7"
+          className={hasSavedProfile ? "mt-6 space-y-7" : "space-y-7"}
           onSubmit={profileForm.handleSubmit((v) => {
             setProfileSaved(false);
             saveProfile.mutate(v);
           })}
         >
-          <section className="rounded-lg border border-slate-200 bg-slate-50/70 p-4">
-            <p className="text-sm font-semibold text-slate-900">Budget</p>
-            <p className="mt-1 text-sm text-slate-600">Your maximum purchase budget is used to assess affordability for every flat.</p>
-            <label className="nh-label mt-4 block max-w-md">
-              Maximum purchase budget
-              <input type="number" inputMode="numeric" className="nh-input" data-demo-id="budget" {...profileForm.register("max_budget")} />
-              <span className="nh-helper">Enter the highest purchase price you are comfortable with, in Singapore dollars.</span>
+          <section aria-labelledby="decision-priorities-heading">
+            <h4 id="decision-priorities-heading" className="text-base font-semibold text-slate-900">Pick up to three, most important first</h4>
+            <p className="mt-1 text-sm text-slate-600">Your first pick counts most ({Math.round(PRIORITY_WEIGHTS_BY_RANK[0] * 100)}%, then {Math.round(PRIORITY_WEIGHTS_BY_RANK[1] * 100)}% and {Math.round(PRIORITY_WEIGHTS_BY_RANK[2] * 100)}%).</p>
+            <div className="mt-3" data-demo-id="priority-ranking">
+              <PriorityChips
+                priorities={orderedPriorities}
+                options={PRIORITY_VALUES.map((value) => ({
+                  value,
+                  label: PRIORITY_LABELS[value],
+                  description: PRIORITY_DESCRIPTIONS[value],
+                  demoId: PRIORITY_DEMO_IDS[value],
+                }))}
+                onChange={(next) => setOrderedPriorities(next as PriorityValue[])}
+              />
+            </div>
+          </section>
+          <section aria-labelledby="budget-heading">
+            <h4 id="budget-heading" className="text-base font-semibold text-slate-900">The most you&apos;d pay</h4>
+            <p className="mt-1 text-sm text-slate-600">We&apos;ll show how far each flat is over or under.</p>
+            <label className="mt-3 flex max-w-xs items-center gap-2">
+              <span className="text-lg font-semibold text-slate-700" aria-hidden="true">$</span>
+              <input type="number" inputMode="numeric" aria-label="The most you'd pay, in Singapore dollars" className="nh-input mt-0" data-demo-id="budget" {...profileForm.register("max_budget")} />
             </label>
           </section>
           <section aria-labelledby="transport-mode-heading">
-            <h4 id="transport-mode-heading" className="text-base font-semibold text-slate-900">Main transport mode</h4>
-            <p className="mt-1 text-sm text-slate-600">This helps NearHome emphasise the way you normally get around.</p>
-            <div className="mt-4">
+            <h4 id="transport-mode-heading" className="text-base font-semibold text-slate-900">How do you usually get around?</h4>
+            <div className="mt-3">
               <SegmentedControl
-                label="Main transport mode"
+                label="How do you usually get around?"
                 value={profileForm.watch("main_transport_mode")}
                 options={[
-                  { value: "MAINLY_PUBLIC_TRANSPORT", label: "Public transport" },
-                  { value: "MAINLY_DRIVING", label: "Driving" },
+                  { value: "MAINLY_PUBLIC_TRANSPORT", label: "Mostly bus and train" },
+                  { value: "MAINLY_DRIVING", label: "Mostly driving" },
                   { value: "BOTH", label: "Both" },
                 ]}
                 demoId="transport-both"
@@ -778,33 +789,16 @@ export default function SessionPage() {
                 onChange={(value) => profileForm.setValue("main_transport_mode", value, { shouldValidate: true })}
               />
             </div>
-          </section>
-          <section aria-labelledby="decision-priorities-heading">
-            <h4 id="decision-priorities-heading" className="text-base font-semibold text-slate-900">Decision priorities</h4>
-            <p className="mt-1 text-sm text-slate-600">Choose up to three factors, ordered from most to least important.</p>
-            <div className="mt-4" data-demo-id="priority-ranking">
-              <PriorityRanking
-                priorities={orderedPriorities}
-                options={PRIORITY_VALUES.map((value) => ({
-                  value,
-                  label: PRIORITY_LABELS[value],
-                  description: PRIORITY_DESCRIPTIONS[value],
-                }))}
-                onReplace={(index, value) => replacePriority(index, value as PriorityValue)}
-                onRemove={removePriority}
-                onReorder={(next) => setOrderedPriorities(next as typeof orderedPriorities)}
-                onAdd={(value) => setOrderedPriorities([...orderedPriorities, value as PriorityValue])}
-              />
-            </div>
+            <p className="mt-2 text-sm text-slate-600">This only changes what we put first. You&apos;ll still see bus and train, and driving.</p>
           </section>
           <section className="nh-optional-section" aria-labelledby="regular-destination-heading">
             <div className="flex flex-wrap items-center gap-2">
-              <h4 id="regular-destination-heading" className="text-base font-semibold text-slate-900">Regular destination</h4>
-              <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-600">Optional</span>
+              <h4 id="regular-destination-heading" className="text-base font-semibold text-slate-900">Somewhere you go often</h4>
+              <span className="text-sm text-slate-500">· optional</span>
             </div>
-            <p className="mt-1 text-sm text-slate-600">Add a workplace, school or other frequently visited location to compare journey times.</p>
+            <p className="mt-1 text-sm text-slate-600">Work, school or family. We&apos;ll time the trip from each flat.</p>
             {!destinationOpen && !selectedPlace && (
-              <button type="button" data-demo-id="destination-add" className="mt-4 nh-secondary" onClick={() => setDestinationOpen(true)} aria-expanded="false">+ Add regular destination</button>
+              <button type="button" data-demo-id="destination-add" className="mt-4 nh-secondary" onClick={() => setDestinationOpen(true)} aria-expanded="false">+ Add a place</button>
             )}
             {!destinationOpen && selectedPlace && (
               <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4">
@@ -844,10 +838,9 @@ export default function SessionPage() {
           <section className="rounded-xl border border-slate-200 bg-slate-50/70 p-4" aria-labelledby="schools-preference-heading">
             <div className="flex items-start justify-between gap-3">
               <label className="flex cursor-pointer items-start gap-3" id="schools-preference-heading">
-                <input aria-label="Schools matter to me — compare nearby schools" data-demo-id="schools-toggle" className="mt-1 h-4 w-4 rounded border-slate-300 text-teal-700 focus:ring-teal-600" type="checkbox" checked={schoolsMatter} onChange={(e) => setSchoolsMatter(e.target.checked)} />
-                <span><span className="block text-sm font-semibold text-slate-900">Compare nearby schools</span><span className="mt-1 block text-sm text-slate-600">Include school access in your comparison and optionally select specific schools.</span></span>
+                <input aria-label="Schools you care about" data-demo-id="schools-toggle" className="mt-1 h-4 w-4 rounded border-slate-300 text-teal-700 focus:ring-teal-600" type="checkbox" checked={schoolsMatter} onChange={(e) => setSchoolsMatter(e.target.checked)} />
+                <span><span className="block text-base font-semibold text-slate-900">Schools you care about <span className="font-normal text-slate-500">· optional</span></span><span className="mt-1 block text-sm text-slate-600">We&apos;ll show the distance and whether it&apos;s within 1 or 2 km.</span></span>
               </label>
-              <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-600">Optional</span>
             </div>
           {schoolsMatter && (
             <section className="mt-4 block border-t border-slate-200 pt-4 text-sm" aria-labelledby="named-schools-heading">
@@ -898,34 +891,43 @@ export default function SessionPage() {
             </section>
           )}
           </section>
-          <div className="flex flex-wrap items-center justify-end gap-3 border-t border-slate-200 pt-6">
+          <div className="flex flex-wrap items-center gap-3 border-t border-slate-200 pt-6">
             <button
               type="submit"
               data-demo-id="save-profile"
               className="nh-primary"
               disabled={saveProfile.isPending || !profileForm.formState.isValid}
             >
-              {saveProfile.isPending ? "Saving…" : hasSavedProfile ? "Update profile" : "Save profile and continue to flats"}
+              {saveProfile.isPending ? "Saving…" : hasSavedProfile ? "Save changes" : "Next: add your flats →"}
             </button>
-            {!profileForm.formState.isValid && <p className="text-xs text-slate-500">Enter a positive budget and choose a first priority to continue.</p>}
+            {!profileForm.formState.isValid && <p className="text-sm font-medium text-red-700" role="status">Add your budget and at least one priority to carry on.</p>}
             {saveProfile.isError && (
               <p className="text-sm text-red-600" role="alert">{String(saveProfile.error.message)}</p>
             )}
           </div>
         </form>
       </section>
+      )}
 
-      {hasSavedProfile && savedListings.length > 0 && (
-        <section className="nh-card order-3 border-blue-100" aria-labelledby="saved-listings-heading">
-          <h3 ref={shortlistHeadingRef} tabIndex={-1} id="saved-listings-heading" className="text-lg font-medium">
-            Your shortlist ({savedListings.length}/5)
-          </h3>
+      {hasSavedProfile && (
+        <section className="nh-card order-2 border-blue-100" aria-labelledby="saved-listings-heading">
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <h3 ref={shortlistHeadingRef} tabIndex={-1} id="saved-listings-heading" className="text-lg font-semibold text-blue-950">
+              Your shortlist · {savedListings.length} of 5
+            </h3>
+            <p className="text-sm text-slate-600">
+              {savedListings.length >= 2
+                ? savedListings.length < 5 ? `Ready to compare. You can add up to ${5 - savedListings.length} more.` : "Ready to compare."
+                : `${savedListings.length} of 2 flats needed`}
+            </p>
+          </div>
+          {savedListings.length === 0 && <p className="mt-3 text-sm text-slate-600">No flats yet. Paste your first listing below.</p>}
           {listingSavedMsg && (
             <p className="mt-2 text-sm text-green-700" role="status">{listingSavedMsg}</p>
           )}
-          <ul className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+          {savedListings.length > 0 && <ul className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
             {savedListings.map((l) => (
-              <li key={l.listing_id} className="flex min-h-40 flex-col justify-between rounded-xl border border-slate-200 bg-gradient-to-b from-blue-50/60 to-white p-4 text-sm shadow-sm">
+              <li key={l.listing_id} className="flex flex-col justify-between rounded-xl border border-slate-200 bg-white p-4 text-sm">
                 <div>
                   <p className="font-medium text-slate-900">{l.display_name || l.address}</p>
                   {l.display_name && l.display_name !== l.address && <p className="text-slate-600">{l.address}</p>}
@@ -947,45 +949,43 @@ export default function SessionPage() {
                 </button>
               </li>
             ))}
-          </ul>
+          </ul>}
+          {listingCount >= 2 && (
+            <div className="mt-5 flex flex-wrap items-center gap-3 border-t border-slate-200 pt-4">
+              <Link href={comparisonRunHref} data-demo-id="run-comparison" className="nh-primary">
+                Compare {listingCount} flats →
+              </Link>
+              <p className="text-sm text-slate-600">It takes a minute or two to check transport, driving and schools.</p>
+            </div>
+          )}
         </section>
       )}
 
       {hasSavedProfile && listingCount < 5 && (
-        <section className="nh-card order-2 border-blue-100" aria-labelledby="add-flat-heading">
-          <p className="nh-section-kicker">Step 2 of 3 · Add flats</p>
-          <h3 ref={addFlatHeadingRef} tabIndex={-1} id="add-flat-heading" className="mt-1 text-2xl font-bold tracking-tight text-blue-950">
-            Add the flats you want to compare
+        <section className="nh-card order-3 border-blue-100" aria-labelledby="add-flat-heading">
+          <h3 ref={addFlatHeadingRef} tabIndex={-1} id="add-flat-heading" className="text-lg font-semibold text-blue-950">
+            {listingCount === 0 ? "Add your first flat" : "Add another flat"}
           </h3>
-          <p className="mt-2 max-w-2xl text-sm text-slate-600">
-            NearHome works best with a small shortlist. Add each listing and review extracted details before confirming it.
-          </p>
-          <div className="mt-6 grid overflow-hidden rounded-xl border border-blue-100 bg-slate-50 sm:grid-cols-3" role="tablist" aria-label="How to add a flat">
-            <button ref={smartPasteTabRef} type="button" role="tab" aria-selected={inputMode === "paste" && pasteVariant === "text"} aria-controls="smart-paste-panel" id="smart-paste-text-tab" className={`nh-tab justify-center rounded-none border-b sm:border-b-0 sm:border-r ${inputMode === "paste" && pasteVariant === "text" ? "nh-tab-active" : ""}`} onClick={() => { setPasteVariant("text"); selectInputMode("paste"); }}>Paste listing text <span className="ml-2 rounded-full bg-blue-100 px-2 py-0.5 text-[10px] font-semibold text-blue-700">Recommended</span></button>
-            <button type="button" role="tab" aria-selected={inputMode === "paste" && pasteVariant === "url"} aria-controls="smart-paste-panel" id="smart-paste-url-tab" className={`nh-tab justify-center rounded-none border-b sm:border-b-0 sm:border-r ${inputMode === "paste" && pasteVariant === "url" ? "nh-tab-active" : ""}`} onClick={() => { setPasteVariant("url"); selectInputMode("paste"); }}>Paste listing URL</button>
-            <button ref={manualEntryTabRef} type="button" role="tab" aria-selected={inputMode === "manual"} aria-controls="manual-listing-form" id="manual-entry-tab" className={`nh-tab justify-center rounded-none ${inputMode === "manual" ? "nh-tab-active" : ""}`} onClick={() => selectInputMode("manual")}>Enter manually</button>
+          <div className="mt-4 grid overflow-hidden rounded-xl border border-blue-100 bg-slate-50 sm:grid-cols-3" role="tablist" aria-label="How to add a flat">
+            <button ref={smartPasteTabRef} type="button" role="tab" aria-selected={inputMode === "paste" && pasteVariant === "text"} aria-controls="smart-paste-panel" id="smart-paste-text-tab" className={`nh-tab justify-center rounded-none border-b sm:border-b-0 sm:border-r ${inputMode === "paste" && pasteVariant === "text" ? "nh-tab-active" : ""}`} onClick={() => { setPasteVariant("text"); selectInputMode("paste"); }}>Paste the page <span className="ml-2 rounded-full bg-teal-50 px-2 py-0.5 text-[10px] font-semibold text-teal-800">Recommended</span></button>
+            <button type="button" role="tab" aria-selected={inputMode === "paste" && pasteVariant === "url"} aria-controls="smart-paste-panel" id="smart-paste-url-tab" className={`nh-tab justify-center rounded-none border-b sm:border-b-0 sm:border-r ${inputMode === "paste" && pasteVariant === "url" ? "nh-tab-active" : ""}`} onClick={() => { setPasteVariant("url"); selectInputMode("paste"); }}>Paste a link</button>
+            <button ref={manualEntryTabRef} type="button" role="tab" aria-selected={inputMode === "manual"} aria-controls="manual-listing-form" id="manual-entry-tab" className={`nh-tab justify-center rounded-none ${inputMode === "manual" ? "nh-tab-active" : ""}`} onClick={() => selectInputMode("manual")}>Type it in</button>
           </div>
 
           {inputMode === "paste" && !listingInputId && (
             <div id="smart-paste-panel" role="tabpanel" aria-labelledby={pasteVariant === "url" ? "smart-paste-url-tab" : "smart-paste-text-tab"} className="mt-5 max-w-3xl space-y-3">
               {pasteVariant === "text" ? (
                 <div>
-                  <p className="text-sm font-medium text-slate-900">Listing text</p>
-                  <p className="mt-1 text-sm text-slate-600">Paste the entire PropertyGuru or 99.co page.</p>
-                  <p className="mt-1 text-sm text-slate-600">NearHome will automatically find the relevant listing details — you don&apos;t need to clean up the text first.</p>
+                  <p className="text-sm text-slate-700">Open the listing, select all, copy, and paste it here. Messy is fine.</p>
                   <button
                     ref={pasteHelpButtonRef}
                     type="button"
-                    className="nh-secondary mt-4 w-full border-teal-200 bg-teal-50/60 py-3 text-base font-semibold text-teal-900 hover:border-teal-400 hover:bg-teal-50"
-                    aria-describedby="paste-help-summary"
+                    className="mt-1 inline-flex items-center gap-1.5 text-sm font-semibold text-teal-700 hover:underline"
                     onClick={() => setPasteHelpOpen(true)}
                   >
-                    <CircleHelp className="mr-2" size={21} aria-hidden="true" />
-                    How to paste listing text
+                    <CircleHelp size={16} aria-hidden="true" />
+                    Show me how, in 4 steps
                   </button>
-                  <p id="paste-help-summary" className="mt-1.5 text-center text-xs font-medium text-slate-500">
-                    See the quick 4-step guide
-                  </p>
                 </div>
               ) : (
                 <p className="text-sm text-slate-600">Paste a listing URL. Some listing websites restrict automated URL access, so copied listing text is the more reliable option.</p>
@@ -999,20 +999,15 @@ export default function SessionPage() {
                 onChange={(e) => setPasteText(e.target.value)}
                 placeholder={pasteVariant === "text" ? "Paste the full listing page here…" : "Paste a PropertyGuru, 99.co or other listing URL here…"}
               />
-              <div className="rounded-xl border border-blue-100 bg-blue-50/60 px-3 py-2.5 text-sm" aria-live="polite">
-                {pasteVariant === "url" ? (
-                  urlReadyForExtraction
-                    ? <p className="font-medium text-blue-800">Listing URL recognised. Select <span className="font-semibold">Add a flat</span> to retrieve it and show the real extracted details for review.</p>
-                    : <p className="text-slate-600">Paste a full listing URL beginning with <span className="font-medium">https://</span>. Extracted details appear only after NearHome retrieves the page.</p>
-                ) : (
-                  <div className="space-y-1 text-slate-600">
-                    <p><span className="font-semibold text-blue-800">Don&apos;t worry if it looks messy</span> — we&apos;ll organise it for you.</p>
-                    <p>Next: Select <span className="font-medium text-blue-800">Add a flat</span> and review the neatly formatted details before confirming.</p>
-                  </div>
-                )}
-              </div>
+              {pasteVariant === "url" && (
+                <p className="text-sm text-slate-600" aria-live="polite">
+                  {urlReadyForExtraction
+                    ? "Link recognised. Select Read this listing, then check the details we find."
+                    : "Paste a full link that starts with https://. Some sites block this, so pasting the page works more often."}
+                </p>
+              )}
               <button type="button" data-demo-id="add-flat" className="nh-primary" onClick={() => pasteExtract.mutate()} disabled={pasteExtract.isPending || !pasteText.trim()}>
-                {pasteExtract.isPending ? "Extracting…" : "Add a flat"}
+                {pasteExtract.isPending ? "Reading…" : "Read this listing"}
               </button>
               <SmartPasteProgress
                 active={pasteExtract.isPending}
@@ -1045,7 +1040,7 @@ export default function SessionPage() {
               {listingInputId && (
                 <>
                   <div className="md:col-span-2 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-teal-100 bg-teal-50/60 p-3">
-                    <p className="text-sm text-teal-800">Review extracted fields, edit any value, then confirm.</p>
+                    <p className="text-sm text-teal-900"><span className="font-semibold">Check these details.</span> We read them from the listing. Fix anything that looks wrong.</p>
                   </div>
                   {Object.keys(pasteEvidence).length > 0 && (
                     <div className="md:col-span-2 rounded border border-slate-200 bg-slate-50 p-3 text-xs">
@@ -1134,10 +1129,10 @@ export default function SessionPage() {
                   {listingInputId
                     ? confirmFromPaste.isPending
                       ? "Confirming…"
-                      : "Confirm listing"
+                      : "Add to my shortlist"
                     : addListing.isPending
                       ? "Adding…"
-                      : "Add listing"}
+                      : "Add to my shortlist"}
                 </button>
                 {listingInputId && (
                   <button
@@ -1162,26 +1157,6 @@ export default function SessionPage() {
             </form>
           )}
         </section>
-      )}
-
-      {listingCount >= 2 && (
-        <section className="nh-card order-4 border-blue-100">
-          <div className="flex flex-wrap items-center justify-between gap-4">
-            <div>
-              <h3 className="text-lg font-medium">Your shortlist is ready</h3>
-              <p className="mt-1 text-sm text-slate-600">
-                Open your comparison to begin analysis and follow the live progress there.
-              </p>
-            </div>
-            <Link href={comparisonRunHref} data-demo-id="run-comparison" className="nh-primary">
-              Open comparison and run enrichment
-            </Link>
-          </div>
-        </section>
-      )}
-
-      {listingCount === 1 && (
-        <p className="text-sm text-slate-600">Add another flat to compare this listing.</p>
       )}
 
       <ConfirmDialog

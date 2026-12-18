@@ -335,6 +335,9 @@ class PreferenceScore:
     score_basis: dict[str, str] = field(default_factory=dict)
     # priority id -> {measurement key: "better than" percentage used}
     benchmark_percentiles: dict[str, dict[str, float]] = field(default_factory=dict)
+    # Every re-rankable priority's 0-100 score, including ones not chosen, so
+    # the results page can re-order flats when the buyer changes priorities.
+    all_priority_scores: dict[str, float] = field(default_factory=dict)
 
 
 @dataclass

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 import re
 import unicodedata
 from dataclasses import dataclass
@@ -19,6 +20,16 @@ class NearbySchool:
     level: str
     distance_km: float
     address: str
+    bearing_deg: float | None = None
+
+
+def bearing_degrees(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
+    """Compass bearing from the first point to the second, 0 = north, clockwise."""
+    phi1, phi2 = math.radians(lat1), math.radians(lat2)
+    delta = math.radians(lon2 - lon1)
+    x = math.sin(delta) * math.cos(phi2)
+    y = math.cos(phi1) * math.sin(phi2) - math.sin(phi1) * math.cos(phi2) * math.cos(delta)
+    return round((math.degrees(math.atan2(x, y)) + 360) % 360, 1)
 
 
 @dataclass
@@ -128,6 +139,7 @@ class SchoolsEngine:
                 level=s.level,
                 distance_km=dist,
                 address=s.address,
+                bearing_deg=bearing_degrees(latitude, longitude, s.latitude, s.longitude),
             )
             for s, dist in raw
         ]
@@ -184,6 +196,7 @@ class SchoolsEngine:
                     "level": s.level,
                     "distance_km": s.distance_km,
                     "address": s.address,
+                    "bearing_deg": s.bearing_deg,
                 }
                 for s in result.nearby_schools
             ],

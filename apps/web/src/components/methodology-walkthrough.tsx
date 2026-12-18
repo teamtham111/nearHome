@@ -1,0 +1,138 @@
+import { BlockIcons } from "@/components/result-cards";
+import { topBottomLabel } from "@/lib/percentile-labels";
+import { PRIORITY_WEIGHTS_BY_RANK, TIE_THRESHOLD } from "@/lib/methodology-scoring";
+
+/** The sections of the comparison page, in the order they appear there. */
+export const WALKTHROUGH_SECTIONS = [
+  { id: "best-match", label: "Best match" },
+  { id: "top-bottom", label: "Top and Bottom" },
+  { id: "price-space", label: "Price and space" },
+  { id: "fair-price-estimate", label: "Fair price" },
+  { id: "bus-train", label: "Bus and train" },
+  { id: "driving-parking", label: "Driving and parking" },
+  { id: "schools-rings", label: "Schools" },
+  { id: "your-trips", label: "Your trips" },
+  { id: "data-sources", label: "Where the data comes from" },
+];
+
+const pct = (weight: number) => `${Math.round(weight * 100)}%`;
+
+function MeasureTable({ rows }: { rows: Array<[string, string, string, string]> }) {
+  return (
+    <div className="nh-mw-table-wrap">
+      <table className="nh-mw-table">
+        <thead><tr><th scope="col">Line</th><th scope="col">Unit</th><th scope="col">How it&apos;s compared</th></tr></thead>
+        <tbody>
+          {rows.map(([line, detail, unit, how]) => (
+            <tr key={line}><th scope="row">{line}{detail && <small>{detail}</small>}</th><td>{unit}</td><td>{how}</td></tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+export function MethodologyWalkthrough() {
+  return (
+    <>
+      <section id="best-match" className="nh-method-section nh-mw" aria-labelledby="best-match-heading">
+        <h2 id="best-match-heading">Best match</h2>
+        <p className="nh-method-question">You pick up to three priorities. Your first counts {pct(PRIORITY_WEIGHTS_BY_RANK[0])}, the second {pct(PRIORITY_WEIGHTS_BY_RANK[1])} and the third {pct(PRIORITY_WEIGHTS_BY_RANK[2])}. Each flat gets a score from 0 to 100 on each priority, and the weighted total picks the best match.</p>
+        <p>If two flats are within {TIE_THRESHOLD} points, we say &ldquo;Too close to call&rdquo; and point you to the lines where they differ. On the comparison page you can tap the priority chips to add or remove one, and the best match updates straight away.</p>
+        <div className="nh-mw-example" aria-label="Example: three priorities and their weights">
+          {[["Price vs budget", 63, 100], ["Space", 87, 8], ["Bus and train", 68, 56]].map(([label, a, b], index) => (
+            <div key={String(label)} className="nh-mw-weight">
+              <span className="nh-mw-chip"><b>{index + 1}</b>{label}</span>
+              <span className="nh-mw-weight-pct">{pct(PRIORITY_WEIGHTS_BY_RANK[index])}</span>
+              <span className="nh-mw-weight-scores">Bishan {a} · Holland {b}</span>
+            </div>
+          ))}
+          <p className="nh-mw-total">Weighted total: <b>Bishan 72</b> · Holland 59</p>
+        </div>
+      </section>
+
+      <section id="top-bottom" className="nh-method-section nh-mw" aria-labelledby="top-bottom-heading">
+        <h2 id="top-bottom-heading">&ldquo;Top 32%&rdquo; and the block icons</h2>
+        <p className="nh-method-question">Each bus, train and driving measure is ranked against every HDB block in Singapore. &ldquo;Top 32%&rdquo; means the block does better than 68% of them. Below the middle we say &ldquo;Bottom&rdquo;, so &ldquo;Bottom 41%&rdquo; means it does better than only 41%.</p>
+        <p>The ten block icons show the same thing. Each icon is 10% of all HDB blocks, and the filled ones are the blocks this flat beats.</p>
+        <div className="nh-mw-blocks">
+          <div className="nh-rc-better"><b>{topBottomLabel(68)}</b><BlockIcons betterThanPct={68} tone="better" size="lg" /><small>beats 68%</small></div>
+          <div className="nh-rc-worse"><b>{topBottomLabel(41)}</b><BlockIcons betterThanPct={41} tone="worse" size="lg" /><small>beats 41%</small></div>
+        </div>
+        <p className="nh-method-note">Green is the better flat on a line and red the weaker. Equal values get no colour.</p>
+      </section>
+
+      <section id="price-space" className="nh-method-section nh-mw" aria-labelledby="price-space-heading">
+        <h2 id="price-space-heading">Price and space</h2>
+        <p className="nh-method-question">These come straight from the listing you pasted and your budget. They are compared between your flats only, not ranked across Singapore.</p>
+        <MeasureTable rows={[
+          ["Asking price", "with how far over or under your budget", "$", "Lower is better"],
+          ["Price per sqm", "", "$", "Lower is better"],
+          ["Floor area", "", "sqm", "More is better"],
+          ["Remaining lease", "", "years", "More is better"],
+        ]} />
+      </section>
+
+      <section id="fair-price-estimate" className="nh-method-section nh-mw" aria-labelledby="fair-price-estimate-heading">
+        <h2 id="fair-price-estimate-heading">Is the asking price fair?</h2>
+        <p className="nh-method-question">Our estimate comes from a model trained on past HDB resale prices. It looks at the town, flat type and model, size, floor and lease left. The shaded band is the likely range and the line is the estimate. The dot is the asking price.</p>
+        <p>Within 2% of the estimate reads &ldquo;in line&rdquo;. Then come &ldquo;slightly above or below&rdquo; (up to 5%), &ldquo;above or below&rdquo; (up to 10%) and &ldquo;well above or below&rdquo; beyond that.</p>
+        <p>Under the card you can switch between your flats to see the last 10 resale sales in each flat&apos;s own block. They show what similar units really sold for. The estimate is not an average of them.</p>
+        <div className="nh-mw-range" aria-hidden="true">
+          <div className="nh-rc-range">
+            <span className="nh-rc-range-band" style={{ left: "22%", width: "50%" }} />
+            <span className="nh-rc-range-estimate" style={{ left: "44%" }} />
+            <span className="nh-rc-range-asking" style={{ left: "46%" }} />
+          </div>
+          <p>Asking $838,000 · Estimate $832,600 (+0.6%), in line with the estimate</p>
+        </div>
+      </section>
+
+      <section id="bus-train" className="nh-method-section nh-mw" aria-labelledby="bus-train-heading">
+        <h2 id="bus-train-heading">Bus and train</h2>
+        <p className="nh-method-question">Each line is measured for every HDB block in Singapore and ranked on its own. The headline &ldquo;Top X%&rdquo; for bus and train is the average of the five.</p>
+        <MeasureTable rows={[
+          ["Time to your first train or bus", "walk plus typical wait", "min", "Shorter is better"],
+          ["Areas you can reach by direct bus", "different bus corridors", "count", "More is better"],
+          ["Areas reachable with one bus change", "extra corridors with one change at the same stop", "count", "More is better"],
+          ["Stations within 30 min by train", "", "count", "More is better"],
+          ["Backup route if your usual stop is down", "best route that doesn't share your usual stop or line", "min", "Shorter is better"],
+        ]} />
+      </section>
+
+      <section id="driving-parking" className="nh-method-section nh-mw" aria-labelledby="driving-parking-heading">
+        <h2 id="driving-parking-heading">Driving, parking and road access</h2>
+        <p className="nh-method-question">The same Singapore-wide ranking for three driving lines. The green sign shows the expressway you reach first. Parking is shown as plain numbers and is not ranked.</p>
+        <MeasureTable rows={[
+          ["Drive to the nearest major road", "expressway or major road, at a normal hour", "min", "Shorter is better"],
+          ["Extra time at peak", "weekday 8 am compared with 11 am", "min", "Less is better"],
+          ["Backup route if your usual road is blocked", "extra time on the best route that avoids it", "min", "Less is better"],
+          ["Parking", "walk to the nearest car park, car parks within 500 m", "min, count", "Shown as numbers, not ranked"],
+        ]} />
+      </section>
+
+      <section id="schools-rings" className="nh-method-section nh-mw" aria-labelledby="schools-rings-heading">
+        <h2 id="schools-rings-heading">Schools near each flat</h2>
+        <p className="nh-method-question">Each flat sits in the middle of two rings, 1 km and 2 km. The dots are schools from the MOE school list, placed by direction and distance. Your school is the orange dot.</p>
+        <p>Distances are straight-line. Living within 1 or 2 km doesn&apos;t guarantee a place, so check MOE&apos;s registration rules. Schools are not ranked across Singapore.</p>
+      </section>
+
+      <section id="your-trips" className="nh-method-section nh-mw" aria-labelledby="your-trips-heading">
+        <h2 id="your-trips-heading">Your trips</h2>
+        <p className="nh-method-question">If you add a place you go often, we time the trip from each flat by bus and train at the day and time you chose. It shows under &ldquo;At a glance&rdquo; and is compared between your flats only.</p>
+      </section>
+
+      <section id="data-sources" className="nh-method-section nh-mw" aria-labelledby="data-sources-heading">
+        <h2 id="data-sources-heading">Where the data comes from</h2>
+        <ul className="nh-method-facts">
+          <li>Listings: the pages you paste.</li>
+          <li>Prices: HDB resale transactions on data.gov.sg.</li>
+          <li>Bus and train: LTA and OneMap.</li>
+          <li>Roads: OneMap and OpenStreetMap, with Mapbox traffic for the peak-hour delay.</li>
+          <li>Schools: the MOE school list.</li>
+          <li>Car parks: HDB car park information.</li>
+        </ul>
+      </section>
+    </>
+  );
+}

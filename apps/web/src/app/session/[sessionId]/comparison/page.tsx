@@ -134,7 +134,7 @@ export default function SessionComparisonPage() {
   if (sessionQuery.isError || !sessionQuery.data) {
     return (
       <div className="space-y-3">
-        <Link href={`/session/${sessionId}`} className="text-sm text-teal-700 hover:underline">← Back to workspace</Link>
+        <Link href={`/session/${sessionId}`} className="nh-back">← Edit flats or priorities</Link>
         <p className="text-sm text-red-600" role="alert">
           {String(sessionQuery.error?.message ?? "Unable to load comparison")}
         </p>
@@ -150,16 +150,16 @@ export default function SessionComparisonPage() {
   return (
     <div className="nh-workflow-grid space-y-7 py-8 sm:py-10">
       <div className="space-y-4">
-        <Link href={`/session/${sessionId}`} className="text-sm text-teal-700 hover:underline">← Back to workspace</Link>
+        <Link href={`/session/${sessionId}`} className="nh-back">{isEnriching ? "← Back to your flats" : "← Edit flats or priorities"}</Link>
         <div className="mt-1">
-          <p className="nh-section-kicker">Step 3 of 3 · Compare results</p>
+          <p className="nh-section-kicker">Step 3 of 3</p>
           <h2 className="mt-1 text-3xl font-bold tracking-tight text-blue-950">
-            {isEnriching ? "Enriching your listings" : comparisonReady ? "Your comparison is ready" : "Preparing your comparison"}
+            {isEnriching ? "Checking your flats" : comparisonReady ? "Here's how your flats compare" : "Getting your comparison ready"}
           </h2>
-          <p className="mt-1 text-sm text-slate-600">
+          <p className="mt-1 text-slate-600">
             {isEnriching
-              ? "We are gathering the evidence needed for a clear, like-for-like comparison."
-              : "Review the available factor results, trade-offs and supporting evidence across your shortlisted flats."}
+              ? "We're checking transport, driving, schools and nearby sales for each flat. Most comparisons are ready in a minute or two."
+              : "Best match first, then every measure side by side."}
           </p>
         </div>
         <WorkflowStepper current="compare" profileSaved={Boolean(session.profile_saved)} listingCount={session.listing_count} sessionId={sessionId} />
@@ -199,7 +199,7 @@ export default function SessionComparisonPage() {
         </div>
       ) : (
         <>
-          <ComparisonView data={comparisonQuery.data} session={session} />
+          <ComparisonView data={comparisonQuery.data} session={session} editHref={isDemo ? undefined : `/session/${sessionId}`} />
           {!isDemo && !comparisonQuery.data.demo_mode && <RatingPrompt sessionId={sessionId} />}
         </>
       )}

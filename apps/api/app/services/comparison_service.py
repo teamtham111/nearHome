@@ -124,8 +124,24 @@ def _buyer_fair_price(value: dict) -> dict:
     # Keep the old `comparables` name as a capped compatibility alias while
     # ensuring it can never contain the complete eligible collection.
     payload["comparables"] = payload["displayed_comparables"]
+    payload["block_recent_sales"] = _block_recent_sales(payload.get("all_comparables"))
     payload.pop("all_comparables", None)
     return payload
+
+
+def _block_recent_sales(rows: object, limit: int = 10) -> list[dict]:
+    """The most recent eligible sales in the flat's own block, newest first."""
+    if not isinstance(rows, list):
+        return []
+    same_block = [
+        row
+        for row in rows
+        if isinstance(row, dict)
+        and isinstance(row.get("similarity_components"), dict)
+        and row["similarity_components"].get("location") == 1.0
+    ]
+    same_block.sort(key=lambda row: str(row.get("transaction_date") or row.get("month") or ""), reverse=True)
+    return same_block[:limit]
 
 
 class ComparisonService:

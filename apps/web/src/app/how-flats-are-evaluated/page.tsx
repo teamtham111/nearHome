@@ -1,3 +1,4 @@
+import { MethodologyWalkthrough, WALKTHROUGH_SECTIONS } from "@/components/methodology-walkthrough";
 import Link from "next/link";
 import { AlertTriangle, ArrowRight, Car, Check, Database, EyeOff, GraduationCap, ReceiptText, Ruler, TrainFront } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
@@ -254,6 +255,10 @@ export default function HowFlatsAreEvaluatedPage() {
         <nav className="nh-method-nav" aria-label="On this page">
           <p>ON THIS PAGE</p>
           <ul>
+            {WALKTHROUGH_SECTIONS.map((section) => <li key={section.id}><a href={`#${section.id}`}>{section.label}</a></li>)}
+          </ul>
+          <p>THE FULL RULES</p>
+          <ul>
             <li><a href="#everything-we-measure">Everything we measure</a></li>
             <li><a href="#from-evidence">From evidence to your ranking</a></li>
             {methodology.map((item) => <li key={item.id}><a href={`#${item.id}`}>{item.label}</a></li>)}
@@ -266,13 +271,15 @@ export default function HowFlatsAreEvaluatedPage() {
           <header className="nh-method-intro">
             <p className="nh-method-kicker">METHODOLOGY</p>
             <h1>How NearHome evaluates flats</h1>
-            <p>Every result comes from published rules and real data. Here is exactly what we measure, how each score is built, how the scores combine into your ranking, and where the limits are.</p>
+            <p>This page follows the comparison page from top to bottom: what each part shows, where the numbers come from and how they are ranked. The full rules for every score follow after.</p>
             <div className="nh-method-principles">
               {principles.map(({ icon: Icon, title, text }) => (
                 <div key={title}><h2><Icon size={17} aria-hidden="true" /> {title}</h2><p>{text}</p></div>
               ))}
             </div>
           </header>
+
+          <MethodologyWalkthrough />
 
           <MeasureSummary />
 

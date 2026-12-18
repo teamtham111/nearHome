@@ -24,6 +24,17 @@ _BENCHMARK_FEATURE_SET = {
 
 TIE_THRESHOLD = 3.0  # absolute overall-fit points
 
+# Priorities the results page can re-rank by without a new comparison.
+RERANKABLE_PRIORITIES = (
+    PriorityType.AFFORDABILITY,
+    PriorityType.SPACE,
+    PriorityType.LEASE,
+    PriorityType.PUBLIC_TRANSPORT,
+    PriorityType.DRIVING,
+    PriorityType.SCHOOLS,
+    PriorityType.FAIR_PRICE,
+)
+
 
 class PreferenceScoringEngine:
     SCORING_VERSION = settings.scoring_version
@@ -53,7 +64,8 @@ class PreferenceScoringEngine:
         basis_by_listing: dict[UUID, dict[str, str]] = {l.listing_id: {} for l in eligible}
         percentiles_by_listing: dict[UUID, dict[str, dict[str, float]]] = {l.listing_id: {} for l in eligible}
 
-        for priority in buyer_profile.priorities:
+        def score_priority(priority: Priority, record: bool = True) -> dict[UUID, float]:
+            """Score one priority for every eligible listing; records raw values and basis."""
             pid = priority.identifier
             values = cls._collect_raw_values(
                 priority,
@@ -77,20 +89,38 @@ class PreferenceScoringEngine:
                 use_percentiles = any(found.values()) and all(found[lid] for lid in scored)
                 if use_percentiles:
                     for lid, percentiles in found.items():
-                        if percentiles:
+                        if percentiles and not record:
+                            values[lid] = sum(percentiles.values()) / len(percentiles)
+                        elif percentiles:
                             # Each measurement is its own comparison, weighted equally inside this priority.
                             values[lid] = sum(percentiles.values()) / len(percentiles)
                             basis_by_listing[lid][pid] = "benchmark_percentiles"
                             percentiles_by_listing[lid][pid] = percentiles
-                else:
+                elif record:
                     for lid in scored:
                         basis_by_listing[lid][pid] = "composite_fallback"
-            for lid, val in values.items():
-                raw_by_listing[lid][pid] = val
+            if record:
+                for lid, val in values.items():
+                    raw_by_listing[lid][pid] = val
+            return cls._absolute_scores(priority, values, buyer_profile)
 
-            priority_scores = cls._absolute_scores(priority, values, buyer_profile)
-            for lid, score in priority_scores.items():
-                absolute_by_listing[lid][pid] = score
+        for priority in buyer_profile.priorities:
+            for lid, score in score_priority(priority).items():
+                absolute_by_listing[lid][priority.identifier] = score
+
+        # Every re-rankable priority, chosen or not, so the results page can
+        # re-order the flats when the buyer taps a different priority.
+        all_by_listing: dict[UUID, dict[str, float]] = {l.listing_id: {} for l in eligible}
+        for priority_type in RERANKABLE_PRIORITIES:
+            chosen = next((p for p in buyer_profile.priorities if p.priority_type == priority_type), None)
+            if chosen is not None:
+                for lid in all_by_listing:
+                    if chosen.identifier in absolute_by_listing[lid]:
+                        all_by_listing[lid][chosen.identifier] = absolute_by_listing[lid][chosen.identifier]
+                continue
+            probe = Priority(priority_type=priority_type, rank=0, weight=0.0)
+            for lid, score in score_priority(probe, record=False).items():
+                all_by_listing[lid][probe.identifier] = score
 
         scores: list[PreferenceScore] = []
         totals: list[float] = []
@@ -124,6 +154,7 @@ class PreferenceScoringEngine:
                     benchmark_percentiles={
                         k: v for k, v in percentiles_by_listing[lid].items() if k in sub_scores
                     },
+                    all_priority_scores={k: round(v, 2) for k, v in all_by_listing[lid].items()},
                 )
             )
 

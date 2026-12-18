@@ -30,7 +30,7 @@ module.exports = {
   theme: {
     extend: {
       colors: {
-        white: "#fffdf7",
+        white: "#ffffff",
         slate: neutral, gray: neutral, zinc: neutral, neutral, stone: neutral,
         teal: pine, emerald: better, green: better, lime: better, cyan: pine, sky: pine,
         blue: pine, indigo: pine, violet: pine, purple: pine,

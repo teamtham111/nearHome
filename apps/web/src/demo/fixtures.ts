@@ -142,14 +142,44 @@ function illustrativeSchools(index: number, namedSchools: string[] = []) {
     schools_within_1km: closer ? 3 : 1, schools_within_2km: closer ? 7 : 5,
     nearest_school_distance_km: nearestDistance,
     nearby_schools: [
-      { school_name: "Example Primary School", level: "PRIMARY", distance_km: nearestDistance, address: "Illustrative location" },
-      { school_name: "Example Secondary School", level: "SECONDARY", distance_km: closer ? 1.1 : 1.4, address: "Illustrative location" },
+      { school_name: "Example Primary School", level: "PRIMARY", distance_km: nearestDistance, address: "Illustrative location", bearing_deg: 40 },
+      ...(closer ? [
+        { school_name: "Example North Primary School", level: "PRIMARY", distance_km: 0.8, address: "Illustrative location", bearing_deg: 330 },
+        { school_name: "Example South Secondary School", level: "SECONDARY", distance_km: 0.95, address: "Illustrative location", bearing_deg: 200 },
+      ] : []),
+      { school_name: "Example Secondary School", level: "SECONDARY", distance_km: closer ? 1.1 : 1.4, address: "Illustrative location", bearing_deg: 120 },
+      { school_name: "Example East Primary School", level: "PRIMARY", distance_km: closer ? 1.5 : 1.6, address: "Illustrative location", bearing_deg: 80 },
+      { school_name: "Example West Primary School", level: "PRIMARY", distance_km: closer ? 1.7 : 1.8, address: "Illustrative location", bearing_deg: 260 },
+      { school_name: "Example Hill Secondary School", level: "SECONDARY", distance_km: 1.9, address: "Illustrative location", bearing_deg: 160 },
     ],
     // The first flat sits inside 2 km of a chosen school; the second does not, so the walkthrough shows both outcomes.
     named_school_distances_km: Object.fromEntries(namedSchools.map((name) => [name, closer ? 2.6 : 1.3])),
     matched_named_schools: Object.fromEntries(namedSchools.map((name) => [name, name])),
     explanation: "Illustrative school counts and distances used to demonstrate how the results compare.",
     warnings: ["School locations and distances are illustrative, not live data."],
+  };
+}
+
+// Illustrative block comparisons for the walkthrough: [value, better-than %] per measure.
+const illustrativeBenchmarks: Array<Record<string, [number, number]>> = [
+  { pt_access_cost_minutes: [11, 62], pt_direct_bus_corridors: [8, 74], pt_one_transfer_bus_corridors: [14, 69], pt_mrt_stations_within_30_min: [25, 77], pt_backup_entry_cost_minutes: [14, 58], drive_major_road_baseline_minutes: [5, 55], drive_peak_delay_minutes: [3, 48], drive_route_flexibility_extra_minutes: [4, 52] },
+  { pt_access_cost_minutes: [8, 81], pt_direct_bus_corridors: [5, 41], pt_one_transfer_bus_corridors: [10, 47], pt_mrt_stations_within_30_min: [23, 71], pt_backup_entry_cost_minutes: [17, 39], drive_major_road_baseline_minutes: [4, 72], drive_peak_delay_minutes: [2, 63], drive_route_flexibility_extra_minutes: [2, 70] },
+];
+const benchmarkUnits: Record<string, [string, "lower" | "higher"]> = {
+  pt_access_cost_minutes: ["minutes", "lower"], pt_direct_bus_corridors: ["areas", "higher"], pt_one_transfer_bus_corridors: ["areas", "higher"], pt_mrt_stations_within_30_min: ["stations", "higher"], pt_backup_entry_cost_minutes: ["minutes", "lower"],
+  drive_major_road_baseline_minutes: ["minutes", "lower"], drive_peak_delay_minutes: ["minutes", "lower"], drive_route_flexibility_extra_minutes: ["minutes", "lower"],
+};
+
+function illustrativeLocationBenchmarks(index: number) {
+  const rows = illustrativeBenchmarks[index] ?? illustrativeBenchmarks[0];
+  const comparison = (pct: number) => ({ status: "available" as const, better_than_pct: pct, strictly_worse: pct * 100, tied: 0, group_size: 10000, town_name: null });
+  return {
+    status: "available" as const, block_key: `demo-${index}`, national_reference_blocks: 10000,
+    measurements: Object.entries(rows).map(([measurementKey, [value, pct]]) => ({
+      key: measurementKey, feature_set: measurementKey.startsWith("pt_") ? "public_transport" as const : "driving_baseline" as const, component: measurementKey,
+      label: measurementKey, unit: benchmarkUnits[measurementKey][0], direction: benchmarkUnits[measurementKey][1], comparison_phrase: "Better than",
+      value, value_status: "measured" as const, national: comparison(pct), town: comparison(pct), complete_national_benchmark: true,
+    })),
   };
 }
 
@@ -174,6 +204,18 @@ const mockComparison = (state: DemoState) => {
     const totalWeight = weights.reduce((sum, weight) => sum + weight, 0) || 1;
     return Math.round(priorities.reduce((sum, priority, priorityIndex) => sum + (scores[priority] ?? 70) * (weights[priorityIndex] ?? 0), 0) / totalWeight);
   });
+  const allPriorityScores = state.listings.map((listing, index) => {
+    const factor = illustrativeFactors[index];
+    return {
+      AFFORDABILITY: Math.max(20, Math.min(100, Math.round((budget / listing.asking_price) * 100))),
+      SPACE: Math.max(20, Math.min(100, Math.round((listing.floor_area_sqm / Math.max(...state.listings.map((item) => item.floor_area_sqm))) * 100))),
+      LEASE: Math.min(100, Math.round((listing.remaining_lease_years / 75) * 100)),
+      PUBLIC_TRANSPORT: factor.publicTransport,
+      DRIVING: factor.driving,
+      SCHOOLS: factor.schools,
+      FAIR_PRICE: index === 0 ? 62 : 18,
+    };
+  });
   const recommendedIndex = perListingFit.length ? perListingFit.indexOf(Math.max(...perListingFit)) : -1;
   const immediate_metrics = state.listings.flatMap((listing, index) => [
     { listing_id: listing.listing_id, metric_name: "asking_price", raw_value: listing.asking_price, unit: "SGD", status: "AVAILABLE", explanation: "Asking price provided in the property listing.", provenance: "property listing" },
@@ -186,12 +228,14 @@ const mockComparison = (state: DemoState) => {
   return {
     session_id: "demo-session", listing_count: ids.length, can_compare: ids.length >= 2,
     immediate_metrics,
-    preference_scores: ids.map((id, index) => ({ listing_id: id, overall_fit_score: perListingFit[index], total_score: perListingFit[index], rank: 1 + perListingFit.filter((score) => score > perListingFit[index]).length, coverage: 1, sub_scores: {} })),
+    preference_scores: ids.map((id, index) => ({ listing_id: id, overall_fit_score: perListingFit[index], total_score: perListingFit[index], rank: 1 + perListingFit.filter((score) => score > perListingFit[index]).length, coverage: 1, sub_scores: {}, all_priority_scores: allPriorityScores[index] })),
     recommendation: { recommended_listing_id: ids[recommendedIndex] ?? null, is_tie: perListingFit.filter((score) => score === perListingFit[recommendedIndex]).length > 1, is_provisional: false, one_sentence_summary: `${state.listings[recommendedIndex]?.display_name ?? "The leading listing"} scores highest against the three priorities selected for this illustrative walkthrough. The factor scores show where each flat has an advantage.`, confidence: "ILLUSTRATIVE", confidence_reasons: ["Connectivity, school and preference-fit scores are illustrative walkthrough data."], why_not_selected: {}, decision_hinge: "Compare the selected factors side by side; changing priority order changes the weighted fit score." },
     fair_price_status: "CALCULATED", fair_price_by_listing: Object.fromEntries(ids.map((id, index) => [id, demoFairPrice(state.listings[index], index)])),
     transport_by_listing: Object.fromEntries(ids.map((id, index) => [id, illustrativeTransport(index)])),
     driving_by_listing: Object.fromEntries(ids.map((id, index) => [id, illustrativeDriving(index)])),
     schools_by_listing: Object.fromEntries(ids.map((id, index) => [id, illustrativeSchools(index, namedSchools)])),
+    location_benchmark_display: "on" as const,
+    location_benchmarks_by_listing: Object.fromEntries(ids.map((id, index) => [id, illustrativeLocationBenchmarks(index)])),
     journey_results: ids.map((id, index) => ({ listing_id: id, important_location_id: "demo-location-0", mode: "PUBLIC_TRANSPORT", duration_minutes: index === 0 ? 31 : 25, difference_from_fastest_seconds: index === 0 ? 360 : 0, is_fastest: index === 1, status: "AVAILABLE", provider: "ILLUSTRATIVE", requested_day_type: "WEEKDAY", requested_time_local: "08:00:00" })),
     regular_destination_journeys: ids.map((id, index) => ({ journey_estimate_id: `demo-drive-${index + 1}`, listing_id: id, important_location_id: "demo-location-0", destination_label: "Raffles Place", destination_address: "Raffles Place, Singapore", selected_day_type: "WEEKDAY", selected_time_local: "08:00:00", duration_minutes: index === 0 ? 24 : 19, difference_from_fastest_seconds: index === 0 ? 300 : 0, is_fastest: index === 1, status: "AVAILABLE", provider: "ILLUSTRATIVE", source: "ILLUSTRATIVE", confidence: "LOW" })),
     observations: [],
