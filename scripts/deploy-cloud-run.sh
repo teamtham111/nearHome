@@ -85,6 +85,18 @@ for secret_name in "${required_secrets[@]}"; do
     --quiet >/dev/null
 done
 
+# Optional: Mapbox token for saved-place driving journeys. Without it those
+# journeys show as unavailable; nothing falls back to a paid provider.
+MAPBOX_TOKEN_SECRET_NAME="${MAPBOX_TOKEN_SECRET_NAME:-nearhome-mapbox-access-token}"
+OPTIONAL_SECRET_MAPPINGS=""
+if gcloud secrets describe "$MAPBOX_TOKEN_SECRET_NAME" >/dev/null 2>&1; then
+  gcloud secrets add-iam-policy-binding "$MAPBOX_TOKEN_SECRET_NAME" \
+    --member="serviceAccount:$SERVICE_ACCOUNT" \
+    --role="roles/secretmanager.secretAccessor" \
+    --quiet >/dev/null
+  OPTIONAL_SECRET_MAPPINGS=",MAPBOX_ACCESS_TOKEN=$MAPBOX_TOKEN_SECRET_NAME:latest"
+fi
+
 RELEASE_SHA="$(git rev-parse HEAD)"
 IMAGE="$REGION-docker.pkg.dev/$PROJECT_ID/$ARTIFACT_REPOSITORY/$RELEASE_IMAGE_NAME:${RELEASE_SHA:0:12}"
 # The API Dockerfile lives in the monorepo, not at the repository root. Use
@@ -98,7 +110,7 @@ if [[ -z "$IMAGE_DIGEST" ]]; then
 fi
 DEPLOY_IMAGE="${IMAGE%@*}@${IMAGE_DIGEST}"
 
-SECRET_MAPPINGS="DATABASE_URL=$DATABASE_URL_SECRET_NAME:latest,SECRET_KEY=$SECRET_KEY_SECRET_NAME:latest,GOOGLE_MAPS_API_KEY=$GOOGLE_MAPS_API_KEY_SECRET_NAME:latest,ONEMAP_EMAIL=$ONEMAP_EMAIL_SECRET_NAME:latest,ONEMAP_PASSWORD=$ONEMAP_PASSWORD_SECRET_NAME:latest,LLM_API_KEY=$LLM_API_KEY_SECRET_NAME:latest"
+SECRET_MAPPINGS="DATABASE_URL=$DATABASE_URL_SECRET_NAME:latest,SECRET_KEY=$SECRET_KEY_SECRET_NAME:latest,GOOGLE_MAPS_API_KEY=$GOOGLE_MAPS_API_KEY_SECRET_NAME:latest,ONEMAP_EMAIL=$ONEMAP_EMAIL_SECRET_NAME:latest,ONEMAP_PASSWORD=$ONEMAP_PASSWORD_SECRET_NAME:latest,LLM_API_KEY=$LLM_API_KEY_SECRET_NAME:latest$OPTIONAL_SECRET_MAPPINGS"
 if gcloud secrets describe "$EGRESS_DIAGNOSTICS_TOKEN_SECRET_NAME" >/dev/null 2>&1; then
   gcloud secrets add-iam-policy-binding "$EGRESS_DIAGNOSTICS_TOKEN_SECRET_NAME" \
     --member="serviceAccount:$SERVICE_ACCOUNT" --role="roles/secretmanager.secretAccessor" --quiet >/dev/null

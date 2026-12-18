@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session
 from app.adapters.factory import (
     get_free_routing_provider,
     get_geocoding_adapter,
-    get_routes_adapter,
+    get_journey_routes_adapter,
     get_routing_provider,
     get_transactions_adapter,
 )
@@ -37,6 +37,7 @@ from app.engines.driving.engine import (
     compute_driving_paid_evidence,
     paid_evidence_not_requested,
 )
+from app.engines.driving.stored_evidence import stored_peak_access_penalty, stored_route_connectivity
 from app.engines.fair_price import FairPriceEngine
 from app.engines.fair_price_comparables import (
     derive_lease_commencement_from_transactions,
@@ -53,6 +54,7 @@ from app.repositories.journey_cache_repository import JourneyCacheRepository, lo
 from app.repositories.mappers import confirmed_listing_from_orm
 from app.repositories.session_repository import SessionRepository
 from app.services.block_features import (
+    BlockFeatureOutcome,
     BlockFeatureService,
     BlockIdentity,
     payload_provenance,
@@ -120,6 +122,13 @@ def _component_from_dict(data: dict) -> ComponentResult:
         provenance=Provenance(data.get("provenance", "CALCULATED")),
         confidence=data.get("confidence", "unavailable"),
     )
+
+
+def _first_component(outcome: BlockFeatureOutcome | None) -> ComponentResult | None:
+    if outcome is None:
+        return None
+    components = (outcome.payload or {}).get("components") or []
+    return _component_from_dict(components[0]) if components else None
 
 
 def _rollup_provenance(rollup: ModelRollup) -> str:
@@ -247,13 +256,15 @@ class EnrichmentService:
         components = [_component_from_dict(c) for c in baseline.get("components") or []]
         major = next((c for c in components if c.name == "major_road_access"), None)
         anchor = ((major.value or {}).get("selected_entry") or {}).get("candidate_id") if major else None
-        if major is None or not settings.google_driving_evidence_enabled or paid_routing is None:
-            reason = (
-                "Google route-flexibility and peak-hour evidence is switched off."
-                if not settings.google_driving_evidence_enabled
-                else "Major-road access was not calculated."
-            )
-            paid = [c.to_dict() for c in paid_evidence_not_requested(reason)]
+        stored_meta = None
+        if not settings.google_driving_evidence_enabled:
+            # Route flexibility (OSRM) and peak-hour delay (Mapbox) are
+            # precomputed for every HDB block by the nationwide run, so a
+            # listing reads them from storage and makes no routing call.
+            paid, stored_meta = self._stored_driving_evidence(identity)
+            paid_meta = None
+        elif major is None or paid_routing is None:
+            paid = [c.to_dict() for c in paid_evidence_not_requested("Major-road access was not calculated.")]
             paid_meta = None
         else:
 
@@ -277,13 +288,39 @@ class EnrichmentService:
         field = _rollup_to_field(rollup)
         field["block_feature"] = baseline.get("block_feature")
         field["google_evidence"] = paid_meta
+        field["stored_driving_evidence"] = stored_meta
         field["routing_providers"] = {
             "baseline": baseline.get("routing_provider"),
             "flexibility_and_peak": getattr(paid_routing, "provider_name", None)
             if settings.google_driving_evidence_enabled
-            else None,
+            else "osrm+mapbox (precomputed per block)",
         }
         return field
+
+    def _stored_driving_evidence(self, identity: BlockIdentity | None) -> tuple[list[dict], dict | None]:
+        """Route flexibility and peak delay from the block's stored OSRM and Mapbox results."""
+        stored: dict[str, BlockFeatureOutcome | None] = {"driving_route_flexibility": None, "driving_peak_delay": None}
+        if identity is not None:
+            for feature_set in stored:
+                try:
+                    stored[feature_set] = self.block_features.cached(identity.block_key, feature_set)
+                except Exception as exc:  # a storage problem must not fail the listing
+                    logger.warning(
+                        "stored_driving_evidence_unavailable", feature_set=feature_set, error=type(exc).__name__
+                    )
+        components = [
+            stored_route_connectivity(_first_component(stored["driving_route_flexibility"])),
+            stored_peak_access_penalty(_first_component(stored["driving_peak_delay"])),
+        ]
+        meta = {
+            feature_set: (
+                {"computed_at": outcome.computed_at.isoformat(), "calculation_version": outcome.calculation_version}
+                if outcome is not None
+                else None
+            )
+            for feature_set, outcome in stored.items()
+        }
+        return [c.to_dict() for c in components], meta
 
     def plan_enrichments(self, session_id: UUID, profile: BuyerProfile | None) -> list[str]:
         """Return enrichment types needed for this session."""
@@ -772,7 +809,17 @@ class EnrichmentService:
     def _enrich_journeys(
         self, listings: list[ConfirmedListingORM], profile: BuyerProfile, simulate_delay: bool
     ) -> None:
-        routes = get_routes_adapter()
+        routes = get_journey_routes_adapter()
+        try:
+            self._enrich_journeys_with(routes, listings, profile, simulate_delay)
+        finally:
+            close = getattr(routes, "close", None)
+            if callable(close):
+                close()
+
+    def _enrich_journeys_with(
+        self, routes, listings: list[ConfirmedListingORM], profile: BuyerProfile, simulate_delay: bool
+    ) -> None:
         coords: list[tuple[float, float]] = []
         listing_ids: list[UUID] = []
         cacheable: list[bool] = []

@@ -69,8 +69,11 @@ GOOGLE_ROUTE_MATRIX = Budget(
 )
 GOOGLE_PLACES = Budget("google_places", "month", "google_places_monthly_request_cap", "Google Places requests")
 LLM = Budget("llm", "day", "llm_daily_request_cap", "Smart Paste LLM requests")
+MAPBOX_JOURNEYS = Budget(
+    "mapbox_journeys", "month", "mapbox_journeys_monthly_request_cap", "Mapbox requests for saved-place drives"
+)
 
-BUDGETS: tuple[Budget, ...] = (GOOGLE_ROUTES, GOOGLE_ROUTE_MATRIX, GOOGLE_PLACES, LLM)
+BUDGETS: tuple[Budget, ...] = (GOOGLE_ROUTES, GOOGLE_ROUTE_MATRIX, GOOGLE_PLACES, LLM, MAPBOX_JOURNEYS)
 
 
 def period_key(window: Window, now: datetime | None = None) -> str:

@@ -140,8 +140,10 @@ class Settings(BaseSettings):
     # total (the first calculation counts), then left as incomplete evidence.
     block_feature_max_incomplete_attempts: int = 3
     # Google route-flexibility and peak-delay evidence for shortlisted homes.
-    # false = those two components stay unavailable and no Google call is made.
-    google_driving_evidence_enabled: bool = True
+    # true = request them from Google for each block (cached 7 days).
+    # Off by default: listings read route flexibility (OSRM) and peak delay
+    # (Mapbox) precomputed per block, so no paid routing call is made.
+    google_driving_evidence_enabled: bool = False
     # off: no benchmark data in API responses; shadow: computed and returned
     # alongside the current scores but not displayed; on: displayed.
     location_benchmark_display: str = "shadow"
@@ -174,10 +176,17 @@ class Settings(BaseSettings):
     google_route_matrix_monthly_element_cap: int = 4000
     google_places_monthly_request_cap: int = 8000
     llm_daily_request_cap: int = 16
+    # Mapbox gives 100,000 free requests a month across the account. The
+    # nightly block run keeps its own cap (MAPBOX_MONTHLY_REQUEST_CAP and the
+    # per-task caps); saved-place drives get this share.
+    mapbox_journeys_monthly_request_cap: int = 30000
     # The Places endpoints are not used by the web app (address search goes
     # through OneMap), so they are switched off unless explicitly enabled.
     places_endpoints_enabled: bool = False
 
+    # Saved-place journeys: "free" routes transit through OneMap and driving
+    # through Mapbox typical traffic; "google" uses the Google route matrix.
+    journey_routing_provider: str = "free"
     # Saved-place journeys (personal important locations) are reused for the
     # same home location, destination, mode and departure for this many days.
     journey_cache_max_age_days: int = 14
