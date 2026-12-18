@@ -269,3 +269,23 @@ def test_unrelated_payloads_do_not_produce_the_new_measurements():
         == "unavailable"
     )
     assert json.dumps(extract_measurements("driving_peak_delay", {}))  # serialisable
+
+
+def test_cloud_peak_retry_uses_the_stored_entry_and_clears_only_the_peak_error():
+    from app.jobs.cloud_measure import assign_towns, retry_peak
+
+    entry = {"name": "PIE", "major_road_id": "r1", "node_id": 1, "latitude": 1.35, "longitude": 103.87}
+    record = {
+        "block_key": "1|X",
+        "latitude": 1.3,
+        "longitude": 103.8,
+        "baseline": {"components": [{"value": {"selected_entry": entry}}]},
+        "errors": ["peak_delay: RoutingProviderError"],
+        "incomplete": True,
+    }
+    updated = retry_peak(record, FakeTraffic(15.0, 12.0))
+    assert updated["peak_delay"]["components"][0]["value"]["peak_delay_minutes"] == 3.0
+    assert updated["errors"] == [] and updated["incomplete"] is False
+    assert retry_peak({**record, "baseline": {"components": [{"value": None}]}}, FakeTraffic(1, 1)) is None
+    towns = assign_towns([{"town_code": "A"}] * 5 + [{"town_code": "B"}] * 3 + [{"town_code": "C"}] * 3, 2)
+    assert sorted(sum(towns, [])) == ["A", "B", "C"]

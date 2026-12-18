@@ -127,6 +127,40 @@ def measure_block(
     return record
 
 
+def entry_from_record(record: dict[str, Any]) -> tuple[str, float, float] | None:
+    """The block's stored selected baseline entry (name, lat, lng), or ``None`` if the baseline found none."""
+    from app.engines.driving.major_road_access import entry_point_from_dict
+
+    major = next((c for c in (record.get("baseline") or {}).get("components") or []), None)
+    entry = ((major or {}).get("value") or {}).get("selected_entry")
+    if not entry:
+        return None
+    point = entry_point_from_dict(entry)
+    return point.name, point.routing_coordinate[0], point.routing_coordinate[1]
+
+
+def retry_peak(record: dict[str, Any], mapbox: Any) -> dict[str, Any] | None:
+    """Peak delay only, from the stored baseline entry; returns the updated record (no OneMap calls)."""
+    entry = entry_from_record(record)
+    if entry is None:
+        return None
+    updated = {**record, "computed_at": datetime.now(UTC).isoformat()}
+    errors = [e for e in record.get("errors") or [] if not e.startswith("peak_delay")]
+    before = mapbox.request_count
+    try:
+        peak = compute_peak_delay_mapbox(record["latitude"], record["longitude"], mapbox, entry)
+        updated["peak_delay"] = {"components": [peak.to_dict()], "routing_provider": mapbox.provider_name}
+    except RequestCapExceeded:
+        raise
+    except RoutingProviderError as exc:
+        errors.append(f"peak_delay: {type(exc).__name__}")
+    updated["errors"] = errors
+    baseline_retryable = bool(((record.get("baseline") or {}).get("benchmark_incomplete") or {}).get("retryable"))
+    updated["incomplete"] = bool(errors) or baseline_retryable
+    updated["mapbox_requests"] = (record.get("mapbox_requests") or 0) + mapbox.request_count - before
+    return updated
+
+
 def main() -> int:
     store = open_store(os.environ["STORE"])
     task_index = int(os.environ.get("CLOUD_RUN_TASK_INDEX", "0"))
@@ -148,16 +182,17 @@ def main() -> int:
     store.write("meta/versions.json", json.dumps(versions(), indent=1).encode())
 
     # Persistent Mapbox counter: seeded from the store so a restarted task keeps its count.
-    counter_name = f"meta/mapbox-task-{task_index}.json"
+    peak_only = os.environ.get("PEAK_ONLY") == "1"  # re-measure only the missing peak delays; no OneMap calls
+    counter_name = f"meta/mapbox-{'peakretry-' if peak_only else ''}task-{task_index}.json"
     counter_path = Path(settings.mapbox_request_counter_path)
     saved = store.read(counter_name)
     counter_path.parent.mkdir(parents=True, exist_ok=True)
     counter_path.write_bytes(saved or b"{}")
     counter = MonthlyRequestCounter(counter_path, task_cap or settings.mapbox_monthly_request_cap)
 
-    onemap = OneMapRoutingProvider()
+    onemap = OneMapRoutingProvider() if not peak_only else None
     osrm = OsrmRoutingProvider()
-    if not osrm.is_up():
+    if not peak_only and not osrm.is_up():
         raise SystemExit("OSRM is not reachable")
     mapbox = MapboxTrafficClient(counter=counter)
     stats: Counter[str] = Counter()
@@ -168,7 +203,12 @@ def main() -> int:
     try:
         for town in towns:
             existing = read_records(store, town)
-            blocks = [b for b in registry if b["town_code"] == town and needs_work(existing.get(b["block_key"]), retry)]
+            if peak_only:
+                blocks = [{"block_key": key} for key, rec in sorted(existing.items()) if not rec.get("peak_delay")]
+            else:
+                blocks = [
+                    b for b in registry if b["town_code"] == town and needs_work(existing.get(b["block_key"]), retry)
+                ]
             buffer: list[dict[str, Any]] = []
 
             def flush(town: str = town) -> None:
@@ -188,7 +228,12 @@ def main() -> int:
                     stopped = "Mapbox task cap reached"
                     break
                 try:
-                    record = measure_block(block, onemap, osrm, mapbox, existing.get(block["block_key"]))
+                    if peak_only:
+                        record = retry_peak(existing[block["block_key"]], mapbox)
+                        if record is None:
+                            continue
+                    else:
+                        record = measure_block(block, onemap, osrm, mapbox, existing.get(block["block_key"]))
                 except RequestCapExceeded as exc:
                     stopped = str(exc)
                     break
@@ -211,7 +256,8 @@ def main() -> int:
                 break
     finally:
         store.write(counter_name, counter_path.read_bytes())
-        onemap.close()
+        if onemap:
+            onemap.close()
         osrm.close()
         mapbox.close()
     summary = {
@@ -219,7 +265,7 @@ def main() -> int:
         "towns": towns,
         "blocks": done_in_run,
         "outcomes": dict(stats),
-        "onemap_requests": onemap.request_count,
+        "onemap_requests": onemap.request_count if onemap else 0,
         "osrm_requests": osrm.request_count,
         "mapbox_requests": mapbox.request_count,
         "mapbox_task_used": counter.used(),
