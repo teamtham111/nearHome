@@ -283,9 +283,11 @@ def test_cloud_peak_retry_uses_the_stored_entry_and_clears_only_the_peak_error()
         "errors": ["peak_delay: RoutingProviderError"],
         "incomplete": True,
     }
-    updated = retry_peak(record, FakeTraffic(15.0, 12.0))
+    traffic = FakeTraffic(15.0, 12.0)
+    traffic.request_count = 0
+    updated = retry_peak(record, traffic)
     assert updated["peak_delay"]["components"][0]["value"]["peak_delay_minutes"] == 3.0
     assert updated["errors"] == [] and updated["incomplete"] is False
-    assert retry_peak({**record, "baseline": {"components": [{"value": None}]}}, FakeTraffic(1, 1)) is None
+    assert retry_peak({**record, "baseline": {"components": [{"value": None}]}}, traffic) is None
     towns = assign_towns([{"town_code": "A"}] * 5 + [{"town_code": "B"}] * 3 + [{"town_code": "C"}] * 3, 2)
     assert sorted(sum(towns, [])) == ["A", "B", "C"]
