@@ -33,8 +33,8 @@ export function InlineDemo() {
       <div className="nh-landing-demo-heading">
         <div>
           <p className="nh-landing-eyebrow nh-landing-eyebrow-left">HOW IT WORKS</p>
-          <h2 id="inline-demo-heading">See how it works, step by step.</h2>
-          <p>Follow a shortlist from your first preferences to a side-by-side comparison.</p>
+          <h2 id="inline-demo-heading">Try it with two sample flats</h2>
+          <p>Jump to any step. Everything before it is already filled in, so you don&apos;t sit through a replay.</p>
         </div>
       </div>
       <div className="nh-landing-demo-frame-wrap">
@@ -42,7 +42,7 @@ export function InlineDemo() {
           <iframe
             key={demoRevision}
             className="nh-landing-demo-frame"
-            src="/?demo=1&demoStep=0&demoEmbed=1"
+            src="/?demo=1&demoStep=1&demoEmbed=1"
             title="Interactive NearHome walkthrough"
             loading="lazy"
             sandbox="allow-scripts allow-same-origin allow-forms"

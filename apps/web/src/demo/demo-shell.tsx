@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { usePathname } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 import { Analytics } from "@vercel/analytics/next";
-import { DEMO_STEPS } from "./script";
+import { DEMO_CHAPTERS, DEMO_STEPS, demoChapterIndex, demoChapterSteps } from "./script";
 import { resetDemoFixtures, restoreDemoFixtures } from "./fixtures";
 import { DEMO_SCHOOL, DEMO_WORK_LOCATION, PRIORITY_STEPS, demoStateForStep } from "./step-state";
 
@@ -39,7 +39,7 @@ async function animateScroll(scroller: HTMLElement | null, top: number, instant:
   write(target);
 }
 const sectionStarts = demoSections.map((_, section) => DEMO_STEPS.findIndex((step) => sectionOf(step) === section));
-const PRIORITY_STAGES = ["start", "added", "picker"];
+const PRIORITY_STAGES = ["start"];
 
 function demoRoute(route: string, step: number, extra: Record<string, string> = {}) {
   const params = new URLSearchParams({ demo: "1", demoStep: String(step) });
@@ -122,6 +122,8 @@ export function DemoShell({ children }: { children: React.ReactNode }) {
   const actionTimes = useRef<Record<string, number>>({});
   const [captionPosition, setCaptionPosition] = useState({ left: 0, top: 0 });
   const step = DEMO_STEPS[Math.min(stepIndex, DEMO_STEPS.length - 1)];
+  const chapterIndex = demoChapterIndex(stepIndex);
+  const chapterSteps = demoChapterSteps(chapterIndex);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -336,8 +338,7 @@ export function DemoShell({ children }: { children: React.ReactNode }) {
       if (current.id === "destination" && progress === "place-selected") targetId = "destination-done";
       const priorityStep = PRIORITY_STEPS[current.id];
       const flatCountBefore = (JSON.parse(localStorage.getItem("nearhome_interactive_demo_state") ?? "{}") as { listings?: unknown[] }).listings?.length ?? 0;
-      if (priorityStep && progress === "added") targetId = "priority-picker";
-      if (priorityStep && progress === "picker") targetId = priorityStep.option;
+      if (priorityStep) targetId = priorityStep.option;
       if (["review-flat-1", "confirm-flat-1"].includes(current.id)) await rebuildListingReview(current.id);
       const target = progress === "extracted" || progress === "confirmed" || runNavigated ? null : await findTarget(targetId);
       const completedTargetAction = current.action === "paste" && ["extracted", "confirmed"].includes(progress ?? "");
@@ -387,7 +388,7 @@ export function DemoShell({ children }: { children: React.ReactNode }) {
           actionProgress.current[current.id] = "navigated";
           for (let attempt = 0; attempt < 50 && !window.location.pathname.endsWith("/comparison"); attempt += 1) await poll(100);
         } else if (priorityStep) {
-          const ids = ["priority-add", "priority-picker", priorityStep.option];
+          const ids = [priorityStep.option];
           for (let i = Math.max(0, PRIORITY_STAGES.indexOf(progress ?? "start")); i < ids.length; i += 1) {
             let element: HTMLElement | null = target;
             if (element && i > Math.max(0, PRIORITY_STAGES.indexOf(progress ?? "start"))) element = null;
@@ -751,13 +752,13 @@ export function DemoShell({ children }: { children: React.ReactNode }) {
           <span>{switching === "listing" ? "In real life, you would open a property site in another browser tab, find a flat you like and copy its listing. We'll use a sample listing here." : "Paste what you copied. NearHome reads the price, floor area and lease for you to review."}</span>
         </div>
       </div>}
-      {!switching && <aside ref={captionRef} className="nh-demo-caption" style={{ left: captionPosition.left || undefined, top: captionPosition.top || undefined, right: captionPosition.left ? "auto" : undefined, bottom: captionPosition.top ? "auto" : undefined }} aria-live="polite"><p>STEP {stepIndex + 1} · {(["HOME", "SETUP", "ADD FLATS", "COMPARE", "RESULTS"][step?.stage - 1] ?? "DEMO")}</p><strong>{step?.caption}</strong><span>{step?.why}</span>{stepError && <small>{stepError}</small>}{!playing && !stepError && <small>{step?.action === "wait" ? "Paused" : "Paused · take a look around, then continue when ready"}</small>}</aside>}
+      {!switching && <aside ref={captionRef} className="nh-demo-caption" style={{ left: captionPosition.left || undefined, top: captionPosition.top || undefined, right: captionPosition.left ? "auto" : undefined, bottom: captionPosition.top ? "auto" : undefined }} aria-live="polite"><p>{DEMO_CHAPTERS[chapterIndex].name} · step {chapterSteps.indexOf(stepIndex) + 1} of {chapterSteps.length}</p><strong>{step?.caption}</strong><span>{step?.why}</span>{stepError && <small>{stepError}</small>}{!playing && !stepError && <small>{step?.action === "wait" ? "Paused" : "Paused · take a look around, then continue when ready"}</small>}</aside>}
       <nav className="nh-demo-controls" aria-label="Demo controls">
         <div className="nh-demo-controls-row">
           <button type="button" className="nh-demo-skip" onClick={back} disabled={stepIndex === 0} aria-label="Previous step">← Back</button>
           <div className="nh-demo-progress">
-            <span className="nh-demo-step-count">Step {stepIndex + 1} of {DEMO_STEPS.length}</span>
-            <div className="nh-demo-dots" role="group" aria-label="Demo steps">{DEMO_STEPS.map((demoStep, index) => <button key={demoStep.id} aria-label={`Go to step ${index + 1}: ${demoStep.caption}`} aria-current={stepIndex === index ? "step" : undefined} className={stepIndex === index ? "active" : ""} onClick={() => { void skipTo(index); }} />)}</div>
+            <div className="nh-demo-chapters" role="group" aria-label="Demo chapters">{DEMO_CHAPTERS.map((chapter, index) => <button key={chapter.name} type="button" aria-current={chapterIndex === index ? "true" : undefined} className={chapterIndex === index ? "active" : ""} onClick={() => { void skipTo(demoChapterSteps(index).find((i) => DEMO_STEPS[i].id === chapter.first) ?? 0); }}><span aria-hidden="true">{index + 1}</span> {chapter.name}</button>)}</div>
+            <div className="nh-demo-dots" role="group" aria-label={`Steps in ${DEMO_CHAPTERS[chapterIndex].name}`}>{chapterSteps.map((index) => <button key={DEMO_STEPS[index].id} type="button" aria-label={`Go to step: ${DEMO_STEPS[index].caption}`} title={DEMO_STEPS[index].caption} aria-current={stepIndex === index ? "step" : undefined} className={stepIndex === index ? "active" : ""} onClick={() => { void skipTo(index); }} />)}</div>
           </div>
           <button type="button" className="nh-demo-skip" onClick={next} disabled={stepIndex >= DEMO_STEPS.length - 1} aria-label="Next step">Next →</button>
         </div>

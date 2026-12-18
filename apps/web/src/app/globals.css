@@ -1887,3 +1887,39 @@ body[data-demo-embedded="true"] .nh-landing-why { display: none; }
   .nh-help-two { flex-direction: column; }
   .nh-help-cta { padding: 24px 20px; }
 }
+
+/* Demo controls: four chapter tabs, then the steps in the current chapter. */
+.nh-demo-controls .nh-demo-chapters { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; }
+.nh-demo-controls .nh-demo-chapters button { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 4px 10px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--body); font-size: 12px; font-weight: 600; cursor: pointer; }
+.nh-demo-controls .nh-demo-chapters button span { display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: var(--paper-deep); color: var(--muted); font-size: 11px; }
+.nh-demo-controls .nh-demo-chapters button:hover { border-color: var(--pine); }
+.nh-demo-controls .nh-demo-chapters button.active { border-color: var(--pine); background: var(--pine); color: var(--surface); }
+.nh-demo-controls .nh-demo-chapters button.active span { background: var(--surface); color: var(--pine); }
+@media (max-width: 767px) {
+  .nh-demo-controls .nh-demo-chapters button { font-size: 0; gap: 0; padding: 4px 6px; }
+  .nh-demo-controls .nh-demo-chapters button span { font-size: 11px; }
+}
+
+/* Priority chips: tap in order, the rank shows on the chip. */
+.nh-chip-list { display: flex; flex-wrap: wrap; gap: 0.5rem; list-style: none; margin: 0; padding: 0; }
+.nh-chip {
+  display: inline-flex; align-items: center; gap: 0.5rem; min-height: 44px;
+  border-radius: 999px; border: 1.5px solid var(--line); background: var(--surface);
+  color: var(--ink); font-size: 0.95rem; padding: 0.5rem 1rem 0.5rem 0.5rem; cursor: pointer;
+  transition: background-color 120ms, border-color 120ms, color 120ms;
+}
+.nh-chip:hover:not(:disabled) { border-color: var(--pine-mid); }
+.nh-chip:focus-visible { outline: 2px solid var(--pine); outline-offset: 2px; }
+.nh-chip:disabled { cursor: not-allowed; opacity: 0.55; }
+.nh-chip-badge {
+  display: inline-grid; place-items: center; width: 1.6rem; height: 1.6rem; border-radius: 999px;
+  background: var(--paper-deep); color: var(--muted); font-size: 0.85rem; font-weight: 700;
+}
+.nh-chip[aria-pressed="true"] { background: var(--pine); border-color: var(--pine); color: var(--surface); font-weight: 600; }
+.nh-chip[aria-pressed="true"] .nh-chip-badge { background: var(--surface); color: var(--pine); }
+.nh-chip-list-small .nh-chip { min-height: 36px; font-size: 0.85rem; padding: 0.3rem 0.75rem 0.3rem 0.35rem; }
+.nh-chip-list-small .nh-chip-badge { width: 1.35rem; height: 1.35rem; font-size: 0.75rem; }
+.nh-step-summary {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem;
+  border: 1px solid var(--line); background: var(--surface); border-radius: 0.75rem; padding: 0.85rem 1.1rem;
+}
