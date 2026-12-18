@@ -12,6 +12,7 @@ from app.adapters.live.groq import (
     EXTRACTION_PROMPT,
     MAX_LLM_CONTENT_CHARS,
     LiveGroqAdapter,
+    reserve_llm_request,
 )
 from app.core.config import settings
 from app.core.logging import get_logger
@@ -38,6 +39,7 @@ class LiveGeminiAdapter(LiveGroqAdapter):
         if settings.app_env == "development":
             logger.info("SMART_PASTE_GEMINI_REQUEST_STARTED", character_count=len(cleaned_text))
 
+        reserve_llm_request(self.provider)
         try:
             response = self.client.models.generate_content(
                 model=self.model_name,

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import copy
+from datetime import UTC, datetime, timedelta
 from uuid import UUID
 
 from sqlalchemy.orm import Session
@@ -56,6 +58,18 @@ class SmartPasteService:
         cleaned, prep_warnings = prepare_paste_text(text)
         if len(cleaned) < self.MIN_LENGTH:
             raise ValueError(f"Paste must be at least {self.MIN_LENGTH} characters after cleaning")
+        cleaned_hash = content_hash(cleaned)
+
+        reused = self._reuse_previous_extraction(
+            session_id,
+            cleaned_hash=cleaned_hash,
+            original_text=original_text,
+            cleaned=cleaned,
+            source_label=source_label,
+            source_url=source_url,
+        )
+        if reused is not None:
+            return reused, False
 
         extraction = ExtractionAttemptORM(
             session_id=session_id,
@@ -65,6 +79,7 @@ class SmartPasteService:
             source_url=source_url,
             character_count=len(original_text),
             content_hash=content_hash(original_text),
+            cleaned_content_hash=cleaned_hash,
             pipeline_version=settings.smart_paste_pipeline_version,
             model_name=settings.groq_model,
             prompt_version=settings.smart_paste_prompt_version,
@@ -129,6 +144,84 @@ class SmartPasteService:
         self.db.refresh(listing_input)
 
         return listing_input_from_orm(listing_input), False
+
+    def _reuse_previous_extraction(
+        self,
+        session_id: UUID,
+        *,
+        cleaned_hash: str,
+        original_text: str,
+        cleaned: str,
+        source_label: str | None,
+        source_url: str | None,
+    ):
+        """Copy a recent extraction of the identical cleaned text instead of calling the LLM again.
+
+        Only an extraction made with the current pipeline, prompt and schema
+        versions is reused, and only when its stored cleaned text matches
+        exactly (the hash alone is not trusted).
+        """
+        if settings.smart_paste_reuse_days <= 0:
+            return None
+        cutoff = datetime.now(UTC) - timedelta(days=settings.smart_paste_reuse_days)
+        previous = (
+            self.db.query(ListingInputORM)
+            .join(ExtractionAttemptORM, ListingInputORM.extraction_id == ExtractionAttemptORM.id)
+            .filter(
+                ExtractionAttemptORM.cleaned_content_hash == cleaned_hash,
+                ExtractionAttemptORM.status.in_(("completed", "reused")),
+                ExtractionAttemptORM.created_at >= cutoff,
+                ListingInputORM.input_method == "smart_paste",
+                ListingInputORM.pipeline_version == settings.smart_paste_pipeline_version,
+                ListingInputORM.prompt_version == settings.smart_paste_prompt_version,
+                ListingInputORM.schema_version == settings.smart_paste_schema_version,
+            )
+            .order_by(ExtractionAttemptORM.created_at.desc())
+            .first()
+        )
+        if previous is None or previous.cleaned_text != cleaned:
+            return None
+
+        extraction = ExtractionAttemptORM(
+            session_id=session_id,
+            original_text=original_text,
+            cleaned_text=cleaned,
+            source_label=source_label,
+            source_url=source_url,
+            character_count=len(original_text),
+            content_hash=content_hash(original_text),
+            cleaned_content_hash=cleaned_hash,
+            pipeline_version=settings.smart_paste_pipeline_version,
+            model_name=previous.model_name,
+            prompt_version=settings.smart_paste_prompt_version,
+            schema_version=settings.smart_paste_schema_version,
+            status="reused",
+        )
+        self.db.add(extraction)
+        self.db.flush()
+        listing_input = ListingInputORM(
+            session_id=session_id,
+            extraction_id=extraction.id,
+            raw_text=original_text,
+            cleaned_text=cleaned,
+            candidates_json=copy.deepcopy(previous.candidates_json),
+            extraction_warnings=list(previous.extraction_warnings or []),
+            agent_claims=copy.deepcopy(previous.agent_claims or []),
+            source_label=source_label,
+            source_url=source_url,
+            property_category=previous.property_category,
+            input_method="smart_paste",
+            pipeline_version=settings.smart_paste_pipeline_version,
+            model_name=previous.model_name,
+            model_version=previous.model_version,
+            prompt_version=settings.smart_paste_prompt_version,
+            schema_version=settings.smart_paste_schema_version,
+        )
+        self.db.add(listing_input)
+        self.db.commit()
+        self.db.refresh(listing_input)
+        logger.info("smart_paste_extraction_reused", reused_from=str(previous.id))
+        return listing_input_from_orm(listing_input)
 
     def get_listing_input(self, listing_input_id: UUID):
         row = self.db.query(ListingInputORM).filter(ListingInputORM.id == listing_input_id).first()

@@ -6,6 +6,7 @@ import httpx
 import pytest
 
 from app.adapters.base import LLMExtractionResult
+from app.core.config import settings
 from app.schemas.comparison import SmartPasteInput
 from app.services.smart_paste import retrieval
 from app.services.smart_paste import service as smart_paste_service
@@ -24,6 +25,10 @@ def test_smart_paste_request_accepts_url_and_text_contracts():
 
 
 def test_url_orchestration_retrieves_content_before_calling_grok(monkeypatch):
+    # This fake session has no query support; reuse of earlier extractions is
+    # covered by the database tests.
+    monkeypatch.setattr(settings, "smart_paste_reuse_days", 0)
+
     class FakeDB:
         def __init__(self):
             self.added = []

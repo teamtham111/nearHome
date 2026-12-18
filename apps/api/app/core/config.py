@@ -152,6 +152,38 @@ class Settings(BaseSettings):
 
     secret_key: str = "dev-secret-change-in-production"
     rate_limit_per_minute: int = 60
+    # Per-session daily caps on the two endpoints that start paid calls. They
+    # stop one visitor from using up the shared free allowance; the hard
+    # stop for each provider is the monthly/daily usage counter below.
+    smart_paste_daily_cap_per_session: int = 15
+    enrichment_daily_cap_per_session: int = 10
+
+    # Hard usage counters for metered providers (app/services/provider_usage.py).
+    # Each request is counted in the database *before* it is sent, and once a
+    # cap is reached the call is refused instead of being billed. Defaults sit
+    # at about 80% of each provider's free allowance (checked 2026-12-18):
+    #   Google Routes Compute Routes: 10,000 Essentials / 5,000 Pro a month.
+    #     Every request is counted against the smaller Pro allowance because a
+    #     request's SKU depends on options such as traffic awareness.
+    #   Google Compute Route Matrix: billed per element (origins x destinations).
+    #   Google Places: 10,000 Autocomplete / Place Details Essentials a month.
+    #   Gemini Flash free tier: about 20 requests a day. Raise this only when
+    #   the key is on a model or tier with a larger free allowance.
+    # A cap of 0 refuses every call to that provider.
+    google_routes_monthly_request_cap: int = 4000
+    google_route_matrix_monthly_element_cap: int = 4000
+    google_places_monthly_request_cap: int = 8000
+    llm_daily_request_cap: int = 16
+    # The Places endpoints are not used by the web app (address search goes
+    # through OneMap), so they are switched off unless explicitly enabled.
+    places_endpoints_enabled: bool = False
+
+    # Saved-place journeys (personal important locations) are reused for the
+    # same home location, destination, mode and departure for this many days.
+    journey_cache_max_age_days: int = 14
+    # Smart Paste reuses the extraction of an identical listing text for this
+    # many days instead of calling the LLM again. 0 turns reuse off.
+    smart_paste_reuse_days: int = 30
 
     requirement_rule_version: str = "1.0.0"
     scoring_version: str = "2.0.0"

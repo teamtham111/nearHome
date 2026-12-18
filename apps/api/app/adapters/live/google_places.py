@@ -11,6 +11,7 @@ from app.adapters.provider_schemas.google_places import (
     GooglePlacesAutocompleteResponse,
 )
 from app.core.config import settings
+from app.services import provider_usage
 
 
 class LiveGooglePlacesAdapter:
@@ -18,6 +19,13 @@ class LiveGooglePlacesAdapter:
 
     def __init__(self) -> None:
         self.api_key = settings.google_maps_api_key
+
+    @staticmethod
+    def _reserve() -> None:
+        try:
+            provider_usage.reserve(provider_usage.GOOGLE_PLACES)
+        except provider_usage.UsageCapReached as exc:
+            raise AdapterError(str(exc), error_code="usage_cap_reached") from None
 
     def autocomplete(self, query: str) -> list[PlaceSuggestion]:
         url = "https://places.googleapis.com/v1/places:autocomplete"
@@ -29,6 +37,7 @@ class LiveGooglePlacesAdapter:
             "input": query,
             "includedRegionCodes": ["sg"],
         }
+        self._reserve()
         with httpx.Client(timeout=15.0) as client:
             resp = client.post(url, headers=headers, json=body)
             resp.raise_for_status()
@@ -61,6 +70,7 @@ class LiveGooglePlacesAdapter:
             "X-Goog-Api-Key": self.api_key,
             "X-Goog-FieldMask": "id,formattedAddress,location",
         }
+        self._reserve()
         with httpx.Client(timeout=15.0) as client:
             resp = client.get(url, headers=headers)
             resp.raise_for_status()

@@ -143,6 +143,7 @@ class LiveGroqAdapter:
         else:
             request_kwargs["max_tokens"] = GROQ_MAX_COMPLETION_TOKENS
         for attempt in range(2):
+            reserve_llm_request(self.provider)
             try:
                 response = self.client.chat.completions.create(  # type: ignore[call-overload]
                     **request_kwargs,
@@ -499,3 +500,25 @@ def _is_schema_generation_error(error: AdapterError) -> bool:
 
     message = (error.provider_message or "").lower()
     return error.provider_status == "400" and "does not match the expected schema" in message
+
+
+def reserve_llm_request(provider: str) -> None:
+    """Count one LLM request on the daily free-tier counter, or refuse it before sending."""
+    from app.services import provider_usage
+
+    try:
+        provider_usage.reserve(provider_usage.LLM)
+    except provider_usage.UsageCapReached as exc:
+        raise AdapterError(
+            (
+                "Smart Paste could not use the counter that keeps it inside the free tier. "
+                "Enter the listing details manually."
+            )
+            if exc.counter_unavailable
+            else (
+                "Smart Paste has reached its free daily limit. Enter the listing details manually, "
+                "or try again tomorrow."
+            ),
+            provider_status=provider,
+            error_code="usage_cap_reached",
+        ) from None

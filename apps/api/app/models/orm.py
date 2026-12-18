@@ -133,6 +133,9 @@ class ExtractionAttemptORM(Base):
     source_url: Mapped[str | None] = mapped_column(Text)
     character_count: Mapped[int] = mapped_column(Integer)
     content_hash: Mapped[str] = mapped_column(String(64), index=True)
+    # Hash of the cleaned text the LLM reads, so an identical paste (or the
+    # same listing page fetched again) can reuse the stored extraction.
+    cleaned_content_hash: Mapped[str | None] = mapped_column(String(64), index=True)
     pipeline_version: Mapped[str] = mapped_column(String(50))
     model_name: Mapped[str | None] = mapped_column(String(100))
     model_version: Mapped[str | None] = mapped_column(String(50))
@@ -622,3 +625,53 @@ class LocationBenchmarkCohortORM(Base):
     cohort_json: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
 
     __table_args__ = (UniqueConstraint("version_id", "measurement_key", "scope", name="uq_benchmark_cohort"),)
+
+
+class ProviderUsageORM(Base):
+    """Requests (or billed units) sent to one metered provider in one period.
+
+    ``period`` is a Singapore calendar month (``2026-12``) or day
+    (``2026-12-18``). Rows are reserved before each request is sent.
+    """
+
+    __tablename__ = "provider_usage"
+
+    provider: Mapped[str] = mapped_column(String(60), primary_key=True)
+    period: Mapped[str] = mapped_column(String(10), primary_key=True)
+    used: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    refused: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
+    )
+
+
+class JourneyRouteCacheORM(Base):
+    """A saved-place journey time reused across sessions for the same trip.
+
+    Keyed by the home location and destination rounded to about 11 m, the
+    travel mode and the requested day type and local departure time.
+    """
+
+    __tablename__ = "journey_route_cache"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=_uuid)
+    origin_key: Mapped[str] = mapped_column(String(40), nullable=False)
+    destination_key: Mapped[str] = mapped_column(String(40), nullable=False)
+    mode: Mapped[str] = mapped_column(String(30), nullable=False)
+    day_type: Mapped[str] = mapped_column(String(30), nullable=False)
+    departure_time_local: Mapped[time] = mapped_column(Time, nullable=False)
+    duration_seconds: Mapped[int | None] = mapped_column(Integer)
+    provider: Mapped[str] = mapped_column(String(50), nullable=False)
+    provider_status: Mapped[str | None] = mapped_column(String(100))
+    retrieved_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+    __table_args__ = (
+        UniqueConstraint(
+            "origin_key",
+            "destination_key",
+            "mode",
+            "day_type",
+            "departure_time_local",
+            name="uq_journey_route_cache_trip",
+        ),
+    )
