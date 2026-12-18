@@ -28,7 +28,11 @@ def test_buyer_fair_price_handles_short_and_empty_evidence() -> None:
 
 def test_buyer_fair_price_lists_recent_sales_in_the_same_block() -> None:
     same = [
-        {"transaction_id": f"s{month}", "transaction_date": f"2026-{month:02d}", "similarity_components": {"location": 1.0}}
+        {
+            "transaction_id": f"s{month}",
+            "transaction_date": f"2026-{month:02d}",
+            "similarity_components": {"location": 1.0},
+        }
         for month in range(1, 13)
     ]
     nearby = [{"transaction_id": "n1", "transaction_date": "2026-12", "similarity_components": {"location": 0.9}}]

@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
+import math
 import re
 import unicodedata
-import math
 from dataclasses import dataclass
 from typing import Any
 from uuid import UUID
