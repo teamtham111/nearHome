@@ -58,17 +58,17 @@ _FEATURE_DEFINITIONS: dict[str, dict[str, Any]] = {
         "time_assumption": "walks untimed; feeder transit next weekday at feeder_departure_hour Asia/Singapore",
     },
     "driving_baseline": {
-        "code": "drive-baseline-8",
+        "code": "drive-baseline-9",
         "provider": "onemap",
         "time_assumption": "baseline static driving and walking time; not traffic-aware",
     },
     "driving_route_flexibility": {
-        "code": "flex-osm-2",
+        "code": "flex-osm-3",
         "provider": "osrm",
         "time_assumption": "free-flow OpenStreetMap driving times; not traffic-aware",
     },
     "driving_peak_delay": {
-        "code": "peak-mapbox-2",
+        "code": "peak-mapbox-3",
         "provider": "mapbox",
         "time_assumption": "typical traffic for the next Tuesday at 08:00 and 11:00 Asia/Singapore",
     },

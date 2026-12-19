@@ -61,14 +61,42 @@ class TestValidator:
         assert result.sustained_overlap_metres >= 60
 
     def test_accepted_by_trailing_overlap_plus_shortfall(self) -> None:
-        # Joins the road from the south, runs ~55 m along it, and stops ~55 m before the target.
+        # Joins the road from the south, runs ~50 m along it, and stops ~55 m before the target.
         result = validate_sustained_major_road_entry(
-            route([(1.3030, 103.8040), (ROAD_LAT, 103.8040), (ROAD_LAT, 103.80450)]), ROAD, entry(103.8050)
+            route([(1.3030, 103.8040), (ROAD_LAT, 103.8040), (ROAD_LAT, 103.80445)]), ROAD, entry(103.8050)
         )
         assert result.valid
         assert result.reason == "aligned_overlap_reaches_target_within_end_shortfall"
         assert result.trailing_overlap_metres >= CONFIG.major_road_min_trailing_overlap_m
         assert 40 < result.route_end_shortfall_metres <= CONFIG.major_road_max_route_end_shortfall_m
+
+    def test_accepted_short_run_that_hugs_the_road(self) -> None:
+        # Eunos Link style: ~57 m aligned and ~2 m from the road, just under the 60 m run.
+        lat = ROAD_LAT + 0.000018
+        result = validate_sustained_major_road_entry(
+            route([(lat, 103.8040), (lat, 103.80451)]), ROAD, entry(103.8150)
+        )
+        assert result.valid and result.reason == "sustained_aligned_sla_overlap_hugging_road"
+        assert 55 <= result.sustained_overlap_metres < 60
+        assert result.closest_approach_metres <= 5
+
+    def test_rejected_short_run_on_a_parallel_road_19_m_away(self) -> None:
+        # 19 m is outside the 18 m corridor: it never aligns, whatever its length.
+        lat = ROAD_LAT + 0.000171
+        result = validate_sustained_major_road_entry(
+            route([(lat, 103.8040), (lat, 103.80451)]), ROAD, entry(103.8150)
+        )
+        assert not result.valid and result.reason == "no_sustained_sla_major_road_overlap"
+        assert result.closest_approach_metres > 18
+
+    def test_rejected_short_run_that_does_not_hug_the_road(self) -> None:
+        # ~57 m aligned but the route runs 12 m off the road: inside the corridor, not close enough.
+        lat = ROAD_LAT + 0.000108
+        result = validate_sustained_major_road_entry(
+            route([(lat, 103.8040), (lat, 103.80451)]), ROAD, entry(103.8150)
+        )
+        assert not result.valid
+        assert 5 < result.closest_approach_metres <= 18
 
     def test_rejected_crossing(self) -> None:
         result = validate_sustained_major_road_entry(
@@ -86,9 +114,9 @@ class TestValidator:
         assert result.closest_approach_metres is not None and result.closest_approach_metres > 18
 
     def test_rejected_when_shortfall_exceeds_the_maximum(self) -> None:
-        # ~55 m aligned (passes the trailing minimum) but the target is ~220 m further on.
+        # ~50 m aligned (passes the trailing minimum) but the target is ~220 m further on.
         result = validate_sustained_major_road_entry(
-            route([(1.3030, 103.8040), (ROAD_LAT, 103.8040), (ROAD_LAT, 103.80450)]), ROAD, entry(103.8065)
+            route([(1.3030, 103.8040), (ROAD_LAT, 103.8040), (ROAD_LAT, 103.80445)]), ROAD, entry(103.8065)
         )
         assert result.route_end_shortfall_metres > CONFIG.major_road_max_route_end_shortfall_m
         assert not result.valid
@@ -109,11 +137,11 @@ class TestValidator:
         ).valid
 
     def test_rejected_when_the_gap_to_the_target_leaves_the_road(self) -> None:
-        # Ends on the road after ~55 m but the target is ~100 m away at right angles to it.
+        # Ends on the road after ~50 m but the target is ~100 m away at right angles to it.
         result = validate_sustained_major_road_entry(
-            route([(1.3030, 103.8040), (ROAD_LAT, 103.8040), (ROAD_LAT, 103.80450)]),
+            route([(1.3030, 103.8040), (ROAD_LAT, 103.8040), (ROAD_LAT, 103.80445)]),
             ROAD,
-            entry(103.80450, target_lat=1.30090),
+            entry(103.80445, target_lat=1.30090),
         )
         assert result.route_end_shortfall_metres <= CONFIG.major_road_max_route_end_shortfall_m
         assert not result.valid

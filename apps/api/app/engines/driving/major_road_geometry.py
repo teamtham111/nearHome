@@ -16,6 +16,7 @@ from app.engines.transport_config import DRIVING_CONFIG, DrivingConfig
 from app.networks.route_overlap import decode_google_polyline
 
 _METRES_PER_DEGREE_LATITUDE = 111_320.0
+NEAR_ROAD_REASON = "sustained_aligned_sla_overlap_hugging_road"
 
 
 @dataclass(frozen=True)
@@ -87,6 +88,16 @@ def validate_sustained_major_road_entry(
         entry = best_run[0][0]
         return SustainedEntryValidation(
             True, "sustained_aligned_sla_overlap", sustained, entry[0], entry[1], **diagnostics()  # type: ignore[arg-type]
+        )
+    if (
+        best_run
+        and sustained >= config.major_road_near_sustained_overlap_m
+        and approach is not None
+        and approach <= config.major_road_near_max_closest_approach_m
+    ):
+        entry = best_run[0][0]
+        return SustainedEntryValidation(
+            True, NEAR_ROAD_REASON, sustained, entry[0], entry[1], **diagnostics()  # type: ignore[arg-type]
         )
     end_gap = _distance_to_road_metres(points[-1], road)
     if (
