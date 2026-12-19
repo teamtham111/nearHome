@@ -2151,3 +2151,46 @@ a.nh-prev:focus-visible { outline: 3px solid var(--pine); outline-offset: 3px; }
   .nh-demo2-mbar .nh-demo2-next { min-height: 44px; padding: 0 18px; }
   .nh-demo2-full { display: flex; justify-content: center; align-items: center; gap: 6px; min-height: 44px; border: 1.5px solid var(--ink); border-radius: 999px; color: var(--ink); font-weight: 700; font-size: 14px; }
 }
+
+/* How we compare flats: the full rules */
+.nh-hw-rules-title { margin: 72px 0 0; font-family: var(--font-editorial); font-size: 34px; font-weight: 400; color: var(--ink); }
+.nh-hw-table td small { display: block; margin-top: 4px; color: var(--muted); font-size: 12px; }
+.nh-hw-table td:last-child { width: 176px; vertical-align: middle; }
+.nh-hw-shape-text { color: var(--muted); font-size: 13px; }
+.nh-hw-curve { display: block; width: 160px; height: 66px; }
+.nh-hw-after { margin: 14px 0 0; color: var(--body); font-size: 15px; }
+.nh-hw-calc { margin-top: 4px; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: #ffffff; }
+.nh-hw-calc > div { display: grid; grid-template-columns: minmax(0, 1fr) auto 64px; align-items: center; gap: 12px; padding: 11px 14px; border-bottom: 1px solid var(--divider); font-size: 15px; }
+.nh-hw-calc > div > span { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; }
+.nh-hw-calc small { color: var(--muted); font-size: 13px; }
+.nh-hw-calc b { text-align: right; font-weight: 700; }
+.nh-hw-calc .nh-hw-calc-total { border-bottom: 0; background: var(--pine-dark); color: #ffffff; }
+.nh-hw-calc .nh-hw-calc-total small { color: #cfe0d8; }
+.nh-hw-strip { position: relative; height: 54px; margin: 0 0 8px; }
+.nh-hw-strip::before { content: ""; position: absolute; left: 0; right: 0; top: 10px; height: 10px; border-radius: 5px; background: linear-gradient(90deg, #f3d9d6, #e3e1da 50%, #d6e8da); }
+.nh-hw-strip i { position: absolute; top: 4px; width: 4px; height: 22px; margin-left: -2px; border-radius: 2px; background: var(--pine-dark); }
+.nh-hw-strip span { position: absolute; top: 32px; color: var(--muted); font-size: 13px; white-space: nowrap; }
+.nh-hw-strip .nh-hw-strip-l { left: 0; }
+.nh-hw-strip .nh-hw-strip-r { right: 0; }
+.nh-hw-strip .nh-hw-strip-m { transform: translateX(-50%); color: var(--pine-dark); font-weight: 600; }
+.nh-hw-sub { margin: 30px 0 12px; color: var(--pine-dark); font-size: 18px; font-weight: 600; }
+.nh-hw-terms { grid-template-columns: minmax(180px, 240px) minmax(0, 1fr); column-gap: 24px; row-gap: 12px; }
+.nh-hw-terms dd { margin: 0; }
+.nh-hw-plain { margin: 0; color: var(--body); font-size: 15px; }
+.nh-hw .nh-method-more > p { color: var(--body); font-size: 14px; line-height: 1.55; }
+.nh-hw-diagram { display: block; width: 100%; max-width: 560px; height: auto; }
+@media (max-width: 640px) {
+  .nh-hw-terms { grid-template-columns: minmax(0, 1fr); row-gap: 4px; }
+  .nh-hw-terms dd { margin-bottom: 10px; }
+  .nh-hw-table td:last-child { width: 130px; }
+  .nh-hw-curve { width: 130px; height: 54px; }
+  .nh-hw-strip .nh-hw-strip-l, .nh-hw-strip .nh-hw-strip-r { top: 54px; }
+  .nh-hw-strip { height: 76px; }
+}
+.nh-hw .nh-method-more .nh-method-svg { display: block; width: calc(100% - 36px); max-width: 640px; height: auto; }
+@media (max-width: 640px) {
+  .nh-hw-table thead { display: none; }
+  .nh-hw-table tr { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; padding: 12px 10px; border-bottom: 1px solid var(--divider); }
+  .nh-hw-table th, .nh-hw-table td { padding: 0; border-bottom: 0; }
+  .nh-hw-table td:last-child { width: auto; padding-top: 6px; }
+}
