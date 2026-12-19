@@ -132,7 +132,10 @@ class Settings(BaseSettings):
     # Block-level location features and benchmarks (docs/location-benchmarks.md).
     # Set BLOCK_FEATURE_REUSE_ENABLED=false to return to per-listing calculation.
     block_feature_reuse_enabled: bool = True
-    block_feature_max_age_days_public_transport: int = 30
+    # Stored block results are reused this long; after that the first listing
+    # in the block recalculates with OneMap (free). Long enough that the
+    # nationwide run only needs repeating every few months.
+    block_feature_max_age_days_public_transport: int = 90
     block_feature_max_age_days_driving: int = 7
     block_feature_max_age_days_driving_baseline: int = 90
     # A stored block result that is incomplete because routing requests failed
@@ -140,8 +143,10 @@ class Settings(BaseSettings):
     # total (the first calculation counts), then left as incomplete evidence.
     block_feature_max_incomplete_attempts: int = 3
     # Google route-flexibility and peak-delay evidence for shortlisted homes.
-    # false = those two components stay unavailable and no Google call is made.
-    google_driving_evidence_enabled: bool = True
+    # true = request them from Google for each block (cached 7 days).
+    # Off by default: listings read route flexibility (OSRM) and peak delay
+    # (Mapbox) precomputed per block, so no paid routing call is made.
+    google_driving_evidence_enabled: bool = False
     # off: no benchmark data in API responses; shadow: computed and returned
     # alongside the current scores but not displayed; on: displayed.
     location_benchmark_display: str = "shadow"
@@ -152,6 +157,48 @@ class Settings(BaseSettings):
 
     secret_key: str = "dev-secret-change-in-production"
     rate_limit_per_minute: int = 60
+    # Per-session daily caps on the two endpoints that start paid calls. They
+    # stop one visitor from using up the shared free allowance; the hard
+    # stop for each provider is the monthly/daily usage counter below.
+    smart_paste_daily_cap_per_session: int = 15
+    enrichment_daily_cap_per_session: int = 10
+
+    # Hard usage counters for metered providers (app/services/provider_usage.py).
+    # Each request is counted in the database *before* it is sent, and once a
+    # cap is reached the call is refused instead of being billed. Defaults sit
+    # at about 80% of each provider's free allowance (checked 2026-12-18):
+    #   Google Routes Compute Routes: 10,000 Essentials / 5,000 Pro a month.
+    #     Every request is counted against the smaller Pro allowance because a
+    #     request's SKU depends on options such as traffic awareness.
+    #   Google Compute Route Matrix: billed per element (origins x destinations).
+    #   Google Places: 10,000 Autocomplete / Place Details Essentials a month.
+    #   Gemini Flash free tier: about 20 requests a day. Raise this only when
+    #   the key is on a model or tier with a larger free allowance.
+    # A cap of 0 refuses every call to that provider; a negative cap counts
+    # requests (for /api/v1/provider-usage) without limiting them.
+    google_routes_monthly_request_cap: int = 4000
+    google_route_matrix_monthly_element_cap: int = 4000
+    google_places_monthly_request_cap: int = 8000
+    # Unlimited by default: the Gemini key is on prepaid credit, so spend is
+    # bounded by the balance. Set e.g. 16 to stay inside the Flash free tier.
+    llm_daily_request_cap: int = -1
+    # Mapbox gives 100,000 free requests a month across the account. The
+    # nationwide block run keeps its own cap (MAPBOX_MONTHLY_REQUEST_CAP and the
+    # per-task caps); saved-place drives get this share.
+    mapbox_journeys_monthly_request_cap: int = 30000
+    # The Places endpoints are not used by the web app (address search goes
+    # through OneMap), so they are switched off unless explicitly enabled.
+    places_endpoints_enabled: bool = False
+
+    # Saved-place journeys: "free" routes transit through OneMap and driving
+    # through Mapbox typical traffic; "google" uses the Google route matrix.
+    journey_routing_provider: str = "free"
+    # Saved-place journeys (personal important locations) are reused for the
+    # same home location, destination, mode and departure for this many days.
+    journey_cache_max_age_days: int = 14
+    # Smart Paste reuses the extraction of an identical listing text for this
+    # many days instead of calling the LLM again. 0 turns reuse off.
+    smart_paste_reuse_days: int = 30
 
     requirement_rule_version: str = "1.0.0"
     scoring_version: str = "2.0.0"

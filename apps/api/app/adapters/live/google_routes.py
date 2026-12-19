@@ -13,6 +13,7 @@ from app.adapters.provider_schemas.google_routes import GoogleRouteMatrixRow
 from app.adapters.routing.base import RoutingProviderError
 from app.core.config import settings
 from app.core.logging import get_logger
+from app.services import provider_usage
 
 logger = get_logger(__name__)
 _MATRIX_ROWS_ADAPTER = TypeAdapter(list[GoogleRouteMatrixRow])
@@ -77,6 +78,13 @@ class LiveGoogleRoutesAdapter:
         }
         if travel_mode == "DRIVE":
             body["routingPreference"] = "TRAFFIC_AWARE"
+        try:
+            # Route Matrix is billed per element: one per origin here.
+            provider_usage.reserve(provider_usage.GOOGLE_ROUTE_MATRIX, len(origins))
+        except provider_usage.UsageCapReached as exc:
+            raise RoutingProviderError(
+                str(exc), self.provider, retryable=False, error_code="usage_cap_reached"
+            ) from None
         try:
             with httpx.Client(timeout=30.0) as client:
                 resp = client.post(url, headers=headers, json=body)

@@ -5,7 +5,7 @@ from __future__ import annotations
 import time
 from collections.abc import Callable
 from dataclasses import replace
-from datetime import date
+from datetime import date, datetime, timedelta
 from uuid import UUID
 
 from sqlalchemy.orm import Session
@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session
 from app.adapters.factory import (
     get_free_routing_provider,
     get_geocoding_adapter,
-    get_routes_adapter,
+    get_journey_routes_adapter,
     get_routing_provider,
     get_transactions_adapter,
 )
@@ -37,6 +37,7 @@ from app.engines.driving.engine import (
     compute_driving_paid_evidence,
     paid_evidence_not_requested,
 )
+from app.engines.driving.stored_evidence import stored_peak_access_penalty, stored_route_connectivity
 from app.engines.fair_price import FairPriceEngine
 from app.engines.fair_price_comparables import (
     derive_lease_commencement_from_transactions,
@@ -49,9 +50,11 @@ from app.models.orm import ConfirmedListingORM
 from app.repositories.block_repository import BlockRepository
 from app.repositories.carpark_repository import CarparkRepository
 from app.repositories.enrichment_repository import EnrichmentRepository
+from app.repositories.journey_cache_repository import JourneyCacheRepository, location_key
 from app.repositories.mappers import confirmed_listing_from_orm
 from app.repositories.session_repository import SessionRepository
 from app.services.block_features import (
+    BlockFeatureOutcome,
     BlockFeatureService,
     BlockIdentity,
     payload_provenance,
@@ -119,6 +122,13 @@ def _component_from_dict(data: dict) -> ComponentResult:
         provenance=Provenance(data.get("provenance", "CALCULATED")),
         confidence=data.get("confidence", "unavailable"),
     )
+
+
+def _first_component(outcome: BlockFeatureOutcome | None) -> ComponentResult | None:
+    if outcome is None:
+        return None
+    components = (outcome.payload or {}).get("components") or []
+    return _component_from_dict(components[0]) if components else None
 
 
 def _rollup_provenance(rollup: ModelRollup) -> str:
@@ -246,13 +256,15 @@ class EnrichmentService:
         components = [_component_from_dict(c) for c in baseline.get("components") or []]
         major = next((c for c in components if c.name == "major_road_access"), None)
         anchor = ((major.value or {}).get("selected_entry") or {}).get("candidate_id") if major else None
-        if major is None or not settings.google_driving_evidence_enabled or paid_routing is None:
-            reason = (
-                "Google route-flexibility and peak-hour evidence is switched off."
-                if not settings.google_driving_evidence_enabled
-                else "Major-road access was not calculated."
-            )
-            paid = [c.to_dict() for c in paid_evidence_not_requested(reason)]
+        stored_meta = None
+        if not settings.google_driving_evidence_enabled:
+            # Route flexibility (OSRM) and peak-hour delay (Mapbox) are
+            # precomputed for every HDB block by the nationwide run, so a
+            # listing reads them from storage and makes no routing call.
+            paid, stored_meta = self._stored_driving_evidence(identity)
+            paid_meta = None
+        elif major is None or paid_routing is None:
+            paid = [c.to_dict() for c in paid_evidence_not_requested("Major-road access was not calculated.")]
             paid_meta = None
         else:
 
@@ -276,13 +288,39 @@ class EnrichmentService:
         field = _rollup_to_field(rollup)
         field["block_feature"] = baseline.get("block_feature")
         field["google_evidence"] = paid_meta
+        field["stored_driving_evidence"] = stored_meta
         field["routing_providers"] = {
             "baseline": baseline.get("routing_provider"),
             "flexibility_and_peak": getattr(paid_routing, "provider_name", None)
             if settings.google_driving_evidence_enabled
-            else None,
+            else "osrm+mapbox (precomputed per block)",
         }
         return field
+
+    def _stored_driving_evidence(self, identity: BlockIdentity | None) -> tuple[list[dict], dict | None]:
+        """Route flexibility and peak delay from the block's stored OSRM and Mapbox results."""
+        stored: dict[str, BlockFeatureOutcome | None] = {"driving_route_flexibility": None, "driving_peak_delay": None}
+        if identity is not None:
+            for feature_set in stored:
+                try:
+                    stored[feature_set] = self.block_features.cached(identity.block_key, feature_set)
+                except Exception as exc:  # a storage problem must not fail the listing
+                    logger.warning(
+                        "stored_driving_evidence_unavailable", feature_set=feature_set, error=type(exc).__name__
+                    )
+        components = [
+            stored_route_connectivity(_first_component(stored["driving_route_flexibility"])),
+            stored_peak_access_penalty(_first_component(stored["driving_peak_delay"])),
+        ]
+        meta = {
+            feature_set: (
+                {"computed_at": outcome.computed_at.isoformat(), "calculation_version": outcome.calculation_version}
+                if outcome is not None
+                else None
+            )
+            for feature_set, outcome in stored.items()
+        }
+        return [c.to_dict() for c in components], meta
 
     def plan_enrichments(self, session_id: UUID, profile: BuyerProfile | None) -> list[str]:
         """Return enrichment types needed for this session."""
@@ -771,9 +809,20 @@ class EnrichmentService:
     def _enrich_journeys(
         self, listings: list[ConfirmedListingORM], profile: BuyerProfile, simulate_delay: bool
     ) -> None:
-        routes = get_routes_adapter()
+        routes = get_journey_routes_adapter()
+        try:
+            self._enrich_journeys_with(routes, listings, profile, simulate_delay)
+        finally:
+            close = getattr(routes, "close", None)
+            if callable(close):
+                close()
+
+    def _enrich_journeys_with(
+        self, routes, listings: list[ConfirmedListingORM], profile: BuyerProfile, simulate_delay: bool
+    ) -> None:
         coords: list[tuple[float, float]] = []
         listing_ids: list[UUID] = []
+        cacheable: list[bool] = []
 
         for listing_orm in listings:
             listing = confirmed_listing_from_orm(listing_orm)
@@ -781,9 +830,12 @@ class EnrichmentService:
             if geo_field and geo_field.value_json:
                 coords.append((geo_field.value_json["latitude"], geo_field.value_json["longitude"]))
                 listing_ids.append(listing.listing_id)
+                cacheable.append(True)
             else:
                 coords.append((1.3521, 103.8498))
                 listing_ids.append(listing.listing_id)
+                # A placeholder location must never be stored as this home's journey.
+                cacheable.append(False)
 
         for loc in profile.important_locations:
             if not loc.is_complete or loc.latitude is None or loc.longitude is None:
@@ -811,11 +863,14 @@ class EnrichmentService:
                 if simulate_delay:
                     time.sleep(0.05)
 
-                try:
-                    with measure_stage("important_location_journey_matrix"):
-                        matrix = routes.route_matrix(coords, dest, mode, departure)
-                except Exception as exc:
-                    for lid in listing_ids:
+                outcomes = self._journey_durations(
+                    routes, coords, cacheable, dest, mode, loc.usual_day_type.value, loc.departure_time_local, departure
+                )
+                available = [o["duration_seconds"] for o in outcomes if o["duration_seconds"] is not None]
+                fastest = min(available) if available else None
+
+                for lid, outcome in zip(listing_ids, outcomes, strict=True):
+                    if outcome["failed"]:
                         # Keep a local, destination-scoped failure record so
                         # the UI can explain the journey failure without
                         # invalidating general transport/driving scores.
@@ -831,8 +886,8 @@ class EnrichmentService:
                             difference_from_fastest_seconds=None,
                             is_fastest=None,
                             status=DataStatus.TEMPORARILY_UNAVAILABLE.value,
-                            provider=getattr(routes, "provider_name", "ROUTE_PROVIDER"),
-                            provider_status=str(exc)[:100],
+                            provider=outcome["provider"],
+                            provider_status=outcome["provider_status"],
                         )
                         self.repo.upsert_run(
                             lid,
@@ -840,17 +895,8 @@ class EnrichmentService:
                             EnrichmentStatus.FAILED.value,
                             "Route provider unavailable",
                         )
-                    continue
-                durations: list[int | None] = []
-                for elem in matrix.elements:
-                    durations.append(elem.duration_seconds)
-
-                available = [d for d in durations if d is not None]
-                fastest = min(available) if available else None
-
-                for idx, lid in enumerate(listing_ids):
-                    elem = matrix.elements[idx] if idx < len(matrix.elements) else None
-                    dur = elem.duration_seconds if elem else None
+                        continue
+                    dur = outcome["duration_seconds"]
                     diff = (dur - fastest) if dur is not None and fastest is not None else None
                     is_fastest = dur == fastest if dur is not None else None
                     status = DataStatus.AVAILABLE.value if dur is not None else DataStatus.TEMPORARILY_UNAVAILABLE.value
@@ -862,15 +908,98 @@ class EnrichmentService:
                         requested_day_type=loc.usual_day_type.value,
                         requested_time_local=loc.departure_time_local,
                         timezone=loc.timezone,
-                        resolved_departure_at=matrix.resolved_departure_at,
+                        resolved_departure_at=outcome["resolved_departure_at"],
                         duration_seconds=dur,
                         difference_from_fastest_seconds=diff,
                         is_fastest=is_fastest,
                         status=status,
-                        provider=matrix.provider,
-                        provider_status=elem.provider_status if elem else None,
+                        provider=outcome["provider"],
+                        provider_status=outcome["provider_status"],
                     )
                     self.repo.upsert_run(lid, etype, EnrichmentStatus.SUCCEEDED.value)
+
+    def _journey_durations(
+        self,
+        routes,
+        coords: list[tuple[float, float]],
+        cacheable: list[bool],
+        dest: tuple[float, float],
+        mode: str,
+        day_type: str,
+        departure_time_local,
+        departure: datetime,
+    ) -> list[dict]:
+        """Journey time from each home to one saved place, reusing stored trips.
+
+        A home whose trip to this place (same mode, day type and departure
+        time) was calculated in the last ``journey_cache_max_age_days`` is
+        answered from storage; only the remaining homes go to the paid route
+        matrix, in a single request. Only successful times are stored, so a
+        failed or capped request is retried on a later run.
+        """
+        destination_key = location_key(*dest)
+        origin_keys = [location_key(*coord) for coord in coords]
+        cache = JourneyCacheRepository(self.db)
+        cached = cache.get_many(
+            [key for key, ok in zip(origin_keys, cacheable, strict=True) if ok],
+            destination_key,
+            mode,
+            day_type,
+            departure_time_local,
+            timedelta(days=settings.journey_cache_max_age_days),
+        )
+        outcomes: list[dict | None] = [None] * len(coords)
+        missing: list[int] = []
+        for idx, (key, ok) in enumerate(zip(origin_keys, cacheable, strict=True)):
+            row = cached.get(key) if ok else None
+            if row is None:
+                missing.append(idx)
+                continue
+            outcomes[idx] = {
+                "failed": False,
+                "duration_seconds": row.duration_seconds,
+                "provider": row.provider,
+                "provider_status": row.provider_status,
+                "resolved_departure_at": departure,
+            }
+        if missing:
+            try:
+                with measure_stage("important_location_journey_matrix"):
+                    matrix = routes.route_matrix([coords[i] for i in missing], dest, mode, departure)
+            except Exception as exc:
+                for idx in missing:
+                    outcomes[idx] = {
+                        "failed": True,
+                        "duration_seconds": None,
+                        "provider": getattr(routes, "provider_name", getattr(routes, "provider", "ROUTE_PROVIDER")),
+                        "provider_status": str(exc)[:100],
+                        "resolved_departure_at": departure,
+                    }
+            else:
+                by_origin = {elem.origin_index: elem for elem in matrix.elements}
+                for position, idx in enumerate(missing):
+                    elem = by_origin.get(position)
+                    dur = elem.duration_seconds if elem else None
+                    outcomes[idx] = {
+                        "failed": False,
+                        "duration_seconds": dur,
+                        "provider": matrix.provider,
+                        "provider_status": elem.provider_status if elem else None,
+                        "resolved_departure_at": matrix.resolved_departure_at,
+                    }
+                    if dur is not None and cacheable[idx]:
+                        cache.put(
+                            origin_key=origin_keys[idx],
+                            destination_key=destination_key,
+                            mode=mode,
+                            day_type=day_type,
+                            departure_time_local=departure_time_local,
+                            duration_seconds=dur,
+                            provider=matrix.provider,
+                            provider_status=elem.provider_status if elem else None,
+                            retrieved_at=matrix.retrieved_at,
+                        )
+        return [outcome for outcome in outcomes if outcome is not None]
 
     def get_status(self, session_id: UUID) -> list[dict]:
         session = self.session_repo.get_session(session_id)

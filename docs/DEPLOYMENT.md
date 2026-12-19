@@ -125,6 +125,7 @@ script environment variables):
 | `nearhome-onemap-email` | `ONEMAP_EMAIL` | Yes for live geocoding |
 | `nearhome-onemap-password` | `ONEMAP_PASSWORD` | Yes for live geocoding |
 | `nearhome-groq-api-key` | `GROQ_API_KEY` | Yes for live Smart Paste |
+| `nearhome-mapbox-access-token` | `MAPBOX_ACCESS_TOKEN` | Optional: saved-place driving journeys (see [cost-guards.md](cost-guards.md)) |
 
 Optional `LTA_ACCOUNT_KEY` and `DATA_GOV_SG_API_KEY` can be added later only
 if their live-source rate limits are needed. The data.gov.sg availability feed

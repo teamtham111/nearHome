@@ -211,9 +211,9 @@ function Independence() {
 
 function PeakPenalty() {
   return (
-    <Frame title="Peak penalty" desc="The same route takes 5 minutes at 10pm and 8 minutes at 8am. The 3 extra minutes are the peak penalty." height={190}>
+    <Frame title="Peak penalty" desc="The same route takes 5 minutes at 11am and 8 minutes at 8am. The 3 extra minutes are the peak penalty." height={190}>
       <text x="24" y="30" fontWeight="600">The same route, two times of day</text>
-      <text x="24" y="76">10pm</text>
+      <text x="24" y="76">11am</text>
       <rect x="84" y="58" width="250" height="26" rx="6" fill={soft} />
       <text x="344" y="76" fontWeight="600">5 min</text>
       <text x="24" y="126">8am</text>

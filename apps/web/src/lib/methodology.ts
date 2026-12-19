@@ -44,9 +44,9 @@ export const evaluationGuides: EvaluationGuide[] = [
     metrics: [["Road access", "Major roads nearby"], ["Regular journeys", "Compared by flat"], ["Travel time", "Estimate, not a guarantee"]],
     takeaway: "A nearby expressway is only part of the picture; compare the full route to where you go.",
     disclosures: [
-      { title: "What we measure", items: ["Major-road access — the confirmed driving time from the flat to a legal, pre-mapped entry point onto an SLA-designated major road. A road that merely looks close on the map does not count.", "Route flexibility — genuinely different practical ways to reach the main road network. Routes sharing 30% or less of their road names count as independent; routes sharing 31–70% count as partly independent. An alternative more than 15 minutes slower is not counted.", "Peak-hour reliability — the extra time for the same major-road entry at 8am compared with 10pm. This asks how much congestion changes access from home, not how long a particular work commute takes.", "Home parking convenience — the walked route to up to five official HDB carparks initially found within 500 metres. A carpark that takes more than 12 minutes to walk to is treated as impractical; a nearby HDB carpark does not guarantee a resident space.", "Personal journeys — destinations you add are shown separately. They help compare your own trips but do not change the neighbourhood driving score."] },
+      { title: "What we measure", items: ["Major-road access — the confirmed driving time from the flat to a legal, pre-mapped entry point onto an SLA-designated major road. A road that merely looks close on the map does not count.", "Route flexibility — genuinely different practical ways to reach the main road network. Routes sharing 30% or less of their road names count as independent; routes sharing 31–70% count as partly independent. An alternative more than 15 minutes slower is not counted.", "Peak-hour reliability — the extra time for the same major-road entry at 8am compared with 11am. This asks how much congestion changes access from home, not how long a particular work commute takes.", "Home parking convenience — the walked route to up to five official HDB carparks initially found within 500 metres. A carpark that takes more than 12 minutes to walk to is treated as impractical; a nearby HDB carpark does not guarantee a resident space.", "Personal journeys — destinations you add are shown separately. They help compare your own trips but do not change the neighbourhood driving score."] },
       { title: "How it’s scored", items: ["Overall weighting — Major-road access 30% · Route flexibility 25% · Peak-hour reliability 25% · Home parking 20%.", "Major-road access — a confirmed route of 4 minutes or less scores 95; ≤7 scores 85; ≤10 scores 72; ≤15 scores 58; ≤22 scores 42; longer routes score 25.", "Route flexibility — the score increases with up to three distinct major roads, up to four independent alternatives and up to four partly independent alternatives. It is capped at 95.", "Peak-hour reliability — 2 or fewer extra minutes scores 95; ≤5 scores 85; ≤10 scores 70; ≤15 scores 55; ≤25 scores 40; more than 25 extra minutes scores 25.", "A component can contribute only when the needed evidence exists. At least 60% of the total component weight must be available before driving can contribute to the overall priority fit."] },
-      { title: "Data and limits", items: ["Routes come from the routing provider, using the flat’s mapped coordinates and precomputed major-road entry points. They are estimates, not a promise of a future journey time.", "Traffic-aware routes are checked at the defined 8am and 10pm comparison times. Live traffic can still change after a result is calculated.", "Carpark location data and parking availability are separate. Missing or stale availability is marked unavailable rather than shown as current.", "If routing, coordinates or reference data is unavailable, NearHome shows the affected component as unavailable instead of making up a score."] },
+      { title: "Data and limits", items: ["Routes come from the routing provider, using the flat’s mapped coordinates and precomputed major-road entry points. They are estimates, not a promise of a future journey time.", "Traffic-aware routes are checked at the defined 8am and 11am comparison times. Live traffic can still change after a result is calculated.", "Carpark location data and parking availability are separate. Missing or stale availability is marked unavailable rather than shown as current.", "If routing, coordinates or reference data is unavailable, NearHome shows the affected component as unavailable instead of making up a score."] },
     ],
   },
   {
@@ -347,8 +347,8 @@ export const methodology: Methodology[] = [
         id: "peak-reliability",
         label: "Peak reliability",
         pct: 25,
-        measures: "How much congestion changes your access to the major road. It compares the same trip at 8am and at 10pm. It is about leaving home, not about a particular commute.",
-        oneLine: "Extra drive time at 8am compared with 10pm",
+        measures: "How much congestion changes your access to the major road. It compares the same trip at 8am and at 11am. It is about leaving home, not about a particular commute.",
+        oneLine: "Extra drive time at 8am compared with 11am",
         why: "Comparing the same trip at two times isolates congestion from distance, so a flat is not marked down just for being far.",
         groups: [{
           title: "Peak penalty bands",
@@ -357,7 +357,7 @@ export const methodology: Methodology[] = [
           bands: [{ label: "≤ 2 min extra", value: 95 }, { label: "≤ 5", value: 85 }, { label: "≤ 10", value: 70 }, { label: "≤ 15", value: 55 }, { label: "≤ 25", value: 40 }, { label: "> 25", value: 25 }],
         }],
         terms: [
-          { term: "Peak penalty", meaning: "The extra minutes the same route takes at 8am compared with 10pm." },
+          { term: "Peak penalty", meaning: "The extra minutes the same route takes at 8am compared with 11am." },
         ],
         diagrams: ["peak-penalty"],
         example: {
@@ -399,7 +399,7 @@ export const methodology: Methodology[] = [
     ],
     limits: [
       { ok: true, text: "Routes use the flat’s mapped coordinates and pre-mapped road entry points" },
-      { ok: true, text: "Peak delay compares the same trip at 8am and 10pm" },
+      { ok: true, text: "Peak delay compares the same trip at 8am and 11am" },
       { ok: false, text: "Live traffic can still change after a result is calculated" },
       { ok: false, text: "A nearby HDB carpark does not guarantee a resident space" },
     ],

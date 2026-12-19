@@ -551,8 +551,26 @@ def _job_start_response(job_id: UUID, session_id: UUID, job_status: str) -> Enri
     )
 
 
+def _require_places_endpoints() -> None:
+    """Google Places is metered and unused by the web app, so it is off unless enabled."""
+    if not settings.places_endpoints_enabled:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Not found")
+
+
+@router.get("/provider-usage")
+def provider_usage_summary() -> dict:
+    """How much of each metered provider's free-tier cap is used this period.
+
+    Contains only counts and caps: no keys, no listing data.
+    """
+    from app.services.provider_usage import usage_summary
+
+    return {"providers": usage_summary()}
+
+
 @router.get("/places/autocomplete", response_model=PlacesAutocompleteResponse)
 def places_autocomplete(q: str) -> PlacesAutocompleteResponse:
+    _require_places_endpoints()
     adapter = get_places_adapter()
     try:
         suggestions = adapter.autocomplete(q)
@@ -570,6 +588,7 @@ def places_autocomplete(q: str) -> PlacesAutocompleteResponse:
 
 @router.get("/places/{place_id}")
 def place_details(place_id: str) -> dict:
+    _require_places_endpoints()
     adapter = get_places_adapter()
     try:
         details = adapter.get_details(place_id)
@@ -618,6 +637,7 @@ def smart_paste(session_id: UUID, body: SmartPasteInput, db: Session = Depends(g
     except AdapterError as e:
         response_status = {
             "rate_limit": 429,
+            "usage_cap_reached": 429,
             "configuration": 503,
             "authentication": 502,
             "timeout": 504,

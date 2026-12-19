@@ -81,7 +81,7 @@ requests Google traffic-aware times at weekday 08:00 and 22:00 from the same
 block to the exact entry chosen by the baseline measurement; it never
 subtracts a OneMap time from a Google time. If either result is missing or
 not traffic-aware, the delay is unavailable — never zero. Controls:
-`GOOGLE_DRIVING_EVIDENCE_ENABLED` (true keeps today's workflow), reuse of a
+`GOOGLE_DRIVING_EVIDENCE_ENABLED` (false by default since the cost guards: listings then use the stored OSRM flexibility and Mapbox peak delay instead), reuse of a
 block's stored evidence for `BLOCK_FEATURE_MAX_AGE_DAYS_DRIVING` (7) days and
 only while it is anchored on the same baseline entry. Without this evidence
 the two components are unavailable and the driving rollup is shown as partial.
@@ -245,7 +245,8 @@ for Public Transport and about 15 for the driving baseline.
 | `LOCATION_BENCHMARK_DISPLAY=on` | Approved components show "Better than X% of HDB blocks in Singapore" and "…in [town]" with the raw measurement; flexibility, peak delay and parking are labelled evidence only; "/100" rings are hidden. |
 | `LOCATION_BENCHMARK_DISPLAY=off` | No benchmark data in responses. |
 | `BLOCK_FEATURE_REUSE_ENABLED=false` | No block association or reuse; every listing is calculated individually. |
-| `GOOGLE_DRIVING_EVIDENCE_ENABLED=false` | No Google calls for driving; flexibility and peak delay unavailable. |
+| `GOOGLE_DRIVING_EVIDENCE_ENABLED=false` (default) | No Google calls for driving; listings read route flexibility (OSRM) and peak delay (Mapbox) stored per block by the nationwide block run, and show them as not yet measured when a block has none. |
+| `GOOGLE_DRIVING_EVIDENCE_ENABLED=true` | Listings request flexibility and peak delay from Google per block, reused for 7 days. |
 | `alembic downgrade 010_session_feedback` | Drops only the new tables and `confirmed_listings.block_key`. |
 
 Enable `on` only after a published version covers enough blocks: until then

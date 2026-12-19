@@ -40,6 +40,7 @@ from app.adapters.routing.cache import (
 )
 from app.core.config import settings
 from app.core.logging import get_logger
+from app.services import provider_usage
 from app.services.enrichment_metrics import record_route_cache, record_route_request
 
 logger = get_logger(__name__)
@@ -154,6 +155,21 @@ class GoogleRoutingProvider(RoutingProvider):
             exc_info=exc_info,
         )
 
+    def _reserve_usage(self, endpoint: str, body: dict[str, Any]) -> None:
+        """Count the request on the free-tier counter, or refuse it before sending."""
+        if endpoint == _COMPUTE_ROUTE_MATRIX_URL:
+            budget = provider_usage.GOOGLE_ROUTE_MATRIX
+            units = len(body.get("origins") or []) * len(body.get("destinations") or [])
+        else:
+            budget = provider_usage.GOOGLE_ROUTES
+            units = 1
+        try:
+            provider_usage.reserve(budget, units)
+        except provider_usage.UsageCapReached as exc:
+            raise RoutingProviderError(
+                str(exc), self.provider_name, retryable=False, error_code="usage_cap_reached"
+            ) from None
+
     def _post_json(
         self,
         endpoint: str,
@@ -162,6 +178,7 @@ class GoogleRoutingProvider(RoutingProvider):
         timeout: float,
     ) -> httpx.Response:
         """POST JSON and preserve Google's complete error response for diagnosis."""
+        self._reserve_usage(endpoint, body)
         started = perf_counter()
         try:
             response = self._get_client(timeout).post(endpoint, headers=self._headers(field_mask), json=body)

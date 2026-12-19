@@ -862,7 +862,7 @@ function PublicTransportPanel({ listingIds, listingNames, byListing, benchmarks 
 const drivingFactorDefinitions = [
   ["Major-road access", "major_road_access", "How quickly can you reach a useful expressway or major road from the home?", "This is a baseline estimated driving time (OneMap) to a validated entry onto an official major road. It is not adjusted for peak-hour traffic."],
   ["Route flexibility", "route_connectivity", "Do you have alternative routes when one road is congested or disrupted?", "This considers the number of distinct major roads reached and whether the available routes meaningfully differ from one another."],
-  ["Estimated peak-hour delay", "peak_access_penalty", "How much longer might it take to reach the main road network at the morning peak?", "Google traffic-aware estimates to the same major-road entry at a weekday 8am and at 10pm, for shortlisted homes only. It is an estimate, not a reliability guarantee."],
+  ["Estimated peak-hour delay", "peak_access_penalty", "How much longer might it take to reach the main road network at the morning peak?", "Typical-traffic driving times (Mapbox) from the block to its selected major-road entry and to the CBD, on a Tuesday at 8am compared with 11am. Measured once for every HDB block. It is an estimate, not a reliability guarantee."],
   ["Parking convenience", "parking_convenience", "How easy is it to park near the home and walk back to the block?", "This considers walking distance to the likely nearby HDB carpark, nearby alternatives, shelter, parking restrictions and night-parking availability."],
 ] as const;
 

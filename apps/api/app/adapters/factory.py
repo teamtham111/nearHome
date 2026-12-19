@@ -60,6 +60,23 @@ def get_routes_adapter():
         return MockGoogleRoutesAdapter()
 
 
+def get_journey_routes_adapter():
+    """Route matrix for journeys to a buyer's saved places.
+
+    Free providers by default (OneMap transit, Mapbox driving); the Google
+    route matrix only when JOURNEY_ROUTING_PROVIDER=google.
+    """
+    if settings.demo_mode:
+        from app.adapters.mock.google_routes import MockGoogleRoutesAdapter
+
+        return MockGoogleRoutesAdapter()
+    if settings.journey_routing_provider.casefold() == "google":
+        return get_routes_adapter()
+    from app.adapters.live.free_journeys import FreeJourneyRoutesAdapter
+
+    return FreeJourneyRoutesAdapter()
+
+
 def get_routing_provider():
     """Shared RoutingProvider for the Public Transport / Driving engines.
 
