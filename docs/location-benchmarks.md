@@ -132,7 +132,7 @@ ordered by their nearest entry, entries interleaved across roads), kept in
 nearest-first order, so a block's nearest entries are never dropped for road
 diversity and a dense road cannot crowd out other roads. It holds at most 20
 entries (about 50% more requests than before on blocks with dense roads).
-Later batches (`drive-baseline-8`) take the remaining entries in plain nearest-first order, 10 at a time. If a batch ends with exactly one validated entry and more batches remain, one more batch is routed before stopping (`drive-baseline-7`), because a lone passing entry may not be the best; two or more passing entries stop at once.
+Later batches (`drive-baseline-9`) take the remaining entries in plain nearest-first order, 10 at a time. If a batch ends with exactly one validated entry and more batches remain, one more batch is routed before stopping (`drive-baseline-7`), because a lone passing entry may not be the best; two or more passing entries stop at once. From `drive-baseline-9` a route also validates when its sustained aligned run is 55–60 m and it comes within 5 m of the road (a short link or slip road that genuinely joins it); a parallel road never gets that close.
 The paid Google path keeps plain nearest-first and is unchanged.
 
 ## 3. Approved measurements
@@ -273,3 +273,5 @@ Neither runs by default: `measure --features driving_route_flexibility` and `mea
 [--max-requests N]` (both need the block's `driving_baseline` first; blocks without it are skipped, nothing is
 requested). Nationwide, about 10,800 blocks: OSRM 4 free local requests each; Mapbox 4 each (about 43,000 requests,
 which needs the cap raised deliberately and uses under half of the month's free tier).
+
+Six blocks (443A, 443C, 449, 450 and 452 in Bukit Panjang, and 108 Jalan Rajah) use a non-traffic Google Routes baseline because OneMap's routes could not reach the major road; they are ranked with the OneMap baselines (`measurements-v6`).

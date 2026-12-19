@@ -201,7 +201,8 @@ def main() -> int:
                 if len(buffer) >= CHUNK_BLOCKS:
                     flush()
                     print(
-                        f"task {task_index} {town}: {done_in_run} blocks, onemap={onemap.request_count} "
+                        f"task {task_index} {town}: {done_in_run} blocks, "
+                        f"onemap={onemap.request_count if onemap else 0} "
                         f"mapbox={mapbox.request_count}",
                         file=sys.stderr,
                         flush=True,

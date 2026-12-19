@@ -132,6 +132,10 @@ class DrivingConfig:
     # Sustained entry must be more than a crossing/touch of an SLA line.
     major_road_sustained_entry_buffer_m: float = 18.0
     major_road_min_sustained_overlap_m: float = 60.0
+    # A slightly shorter run is still a genuine join when the route hugs the road
+    # (a slip road or short link); a parallel road stays outside this closeness.
+    major_road_near_sustained_overlap_m: float = 55.0
+    major_road_near_max_closest_approach_m: float = 5.0
     major_road_entry_sample_spacing_m: float = 10.0
     # The routing provider snaps the destination to the nearest routable point,
     # so a route that genuinely reaches the road can end well short of the
