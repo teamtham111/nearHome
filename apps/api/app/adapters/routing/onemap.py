@@ -213,6 +213,12 @@ def parse_transit(payload: dict[str, Any], retrieved_at: datetime) -> RouteResul
     )
 
 
+TRANSIT_MAX_WALK_DISTANCE = "1000"
+TRANSIT_ITINERARIES = "3"
+# Part of every shared-journey cache key: a change to the transit request parameters never reuses old answers.
+TRANSIT_REQUEST_SIGNATURE = f"routeType=pt|mode=TRANSIT|maxWalk={TRANSIT_MAX_WALK_DISTANCE}|n={TRANSIT_ITINERARIES}"
+
+
 def _route_from_cache(cached: dict[str, Any]) -> RouteResult:
     data = dict(cached)
     data["route_steps"] = [RouteStep(**step) for step in data.get("route_steps", [])]
@@ -373,8 +379,8 @@ class OneMapRoutingProvider(RoutingProvider):
                     "date": local.strftime("%m-%d-%Y"),
                     "time": local.strftime("%H:%M:%S"),
                     "mode": "TRANSIT",
-                    "maxWalkDistance": "1000",
-                    "numItineraries": "3",
+                    "maxWalkDistance": TRANSIT_MAX_WALK_DISTANCE,
+                    "numItineraries": TRANSIT_ITINERARIES,
                 }
             )
             return parse_transit(payload, datetime.now(UTC))
