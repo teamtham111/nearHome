@@ -124,7 +124,8 @@ script environment variables):
 | `nearhome-google-maps-api-key` | `GOOGLE_MAPS_API_KEY` | Yes for live routes/places |
 | `nearhome-onemap-email` | `ONEMAP_EMAIL` | Yes for live geocoding |
 | `nearhome-onemap-password` | `ONEMAP_PASSWORD` | Yes for live geocoding |
-| `nearhome-groq-api-key` | `GROQ_API_KEY` | Yes for live Smart Paste |
+| `nearhome-gemini-api-key` | `LLM_API_KEY` | Yes for live Smart Paste (default `LLM_PROVIDER=gemini`) |
+| `nearhome-groq-api-key` | `LLM_API_KEY` | Only with `LLM_PROVIDER=groq` |
 | `nearhome-mapbox-access-token` | `MAPBOX_ACCESS_TOKEN` | Optional: saved-place driving journeys (see [cost-guards.md](cost-guards.md)) |
 
 Optional `LTA_ACCOUNT_KEY` and `DATA_GOV_SG_API_KEY` can be added later only
