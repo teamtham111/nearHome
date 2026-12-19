@@ -35,8 +35,13 @@ SECRET_KEY_SECRET_NAME="${SECRET_KEY_SECRET_NAME:-nearhome-secret-key}"
 GOOGLE_MAPS_API_KEY_SECRET_NAME="${GOOGLE_MAPS_API_KEY_SECRET_NAME:-nearhome-google-maps-api-key}"
 ONEMAP_EMAIL_SECRET_NAME="${ONEMAP_EMAIL_SECRET_NAME:-nearhome-onemap-email}"
 ONEMAP_PASSWORD_SECRET_NAME="${ONEMAP_PASSWORD_SECRET_NAME:-nearhome-onemap-password}"
-LLM_API_KEY_SECRET_NAME="${LLM_API_KEY_SECRET_NAME:-${GROQ_API_KEY_SECRET_NAME:-nearhome-groq-api-key}}"
-LLM_PROVIDER="${LLM_PROVIDER:-groq}"
+# Production runs Gemini; the key secret follows the provider unless set explicitly.
+LLM_PROVIDER="${LLM_PROVIDER:-gemini}"
+if [[ "$LLM_PROVIDER" == "gemini" ]]; then
+  LLM_API_KEY_SECRET_NAME="${LLM_API_KEY_SECRET_NAME:-${GEMINI_API_KEY_SECRET_NAME:-nearhome-gemini-api-key}}"
+else
+  LLM_API_KEY_SECRET_NAME="${LLM_API_KEY_SECRET_NAME:-${GROQ_API_KEY_SECRET_NAME:-nearhome-groq-api-key}}"
+fi
 LLM_MODEL="${LLM_MODEL:-}"
 if [[ -z "$LLM_MODEL" ]]; then
   if [[ "$LLM_PROVIDER" == "gemini" ]]; then
