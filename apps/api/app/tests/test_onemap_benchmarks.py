@@ -352,7 +352,12 @@ def test_google_am_peak_major_road_results_are_never_comparable() -> None:
     google_baseline["components"][0]["value"].update(
         {"measurement": BASELINE_MEASUREMENT, "traffic_aware": False, "baseline_duration_minutes": 6.0}
     )
+    # A non-traffic Google baseline (blocks OneMap cannot route to the road) is ranked ...
+    accepted = extract_measurements("driving_baseline", google_baseline)["drive_major_road_baseline_minutes"]
+    assert accepted["status"] == "measured" and accepted["value"] == 6.0
+    # ... but a traffic-aware (AM-peak) Google result never is.
+    peak = json.loads(json.dumps(google_baseline))
+    peak["components"][0]["value"]["traffic_aware"] = True
     assert (
-        extract_measurements("driving_baseline", google_baseline)["drive_major_road_baseline_minutes"]["status"]
-        == "unavailable"
+        extract_measurements("driving_baseline", peak)["drive_major_road_baseline_minutes"]["status"] == "unavailable"
     )

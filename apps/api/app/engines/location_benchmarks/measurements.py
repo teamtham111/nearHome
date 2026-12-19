@@ -24,11 +24,14 @@ FeatureSet = Literal["public_transport", "driving_baseline", "driving_route_flex
 
 # Bump when an extraction below changes meaning. Stored measurements carry the
 # feature-set calculation version; this version covers the extraction layer.
-MEASUREMENT_VERSION = "measurements-v5"
+MEASUREMENT_VERSION = "measurements-v6"
 
 BASELINE_MEASUREMENT = "baseline_estimated_driving_time"
 # Mock routing is only ever used in demo mode, which is never published.
-COMPARABLE_DRIVING_PROVIDERS = ("ONEMAP_ROUTING", "MOCK_ROUTING")
+# GOOGLE_ROUTES is accepted only for the non-traffic baseline: the few blocks OneMap cannot route to the
+# road use Google Routes with routingPreference TRAFFIC_UNAWARE. Traffic-aware (AM-peak) results are
+# still refused below, whatever the provider.
+COMPARABLE_DRIVING_PROVIDERS = ("ONEMAP_ROUTING", "MOCK_ROUTING", "GOOGLE_ROUTES")
 
 
 @dataclass(frozen=True)
@@ -220,7 +223,7 @@ def _mrt_stations_within_30(rollup: dict[str, Any]) -> MeasuredValue:
 
 
 def _baseline_major_road(rollup: dict[str, Any]) -> MeasuredValue:
-    """Only OneMap baseline results are comparable; AM-peak Google results never are."""
+    """Only non-traffic baselines are comparable (OneMap; Google where OneMap cannot route); AM-peak never is."""
     value, reason = _assessed_value(rollup, "major_road_access")
     if value is None:
         return MeasuredValue(None, "unavailable", reason)

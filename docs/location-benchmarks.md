@@ -272,3 +272,5 @@ Neither runs by default: `measure --features driving_route_flexibility` and `mea
 [--max-requests N]` (both need the block's `driving_baseline` first; blocks without it are skipped, nothing is
 requested). Nationwide, about 10,800 blocks: OSRM 4 free local requests each; Mapbox 4 each (about 43,000 requests,
 which needs the cap raised deliberately and uses under half of the month's free tier).
+
+Six blocks (443A, 443C, 449, 450 and 452 in Bukit Panjang, and 108 Jalan Rajah) use a non-traffic Google Routes baseline because OneMap's routes could not reach the major road; they are ranked with the OneMap baselines (`measurements-v6`).
