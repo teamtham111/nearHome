@@ -43,7 +43,7 @@ const PRIORITY_LABELS: Record<(typeof PRIORITY_VALUES)[number], string> = {
   AFFORDABILITY: "Price vs budget",
   SPACE: "Space",
   LEASE: "Lease left",
-  PUBLIC_TRANSPORT: "Bus and train",
+  PUBLIC_TRANSPORT: "Public transport",
   DRIVING: "Driving",
   SCHOOLS: "Schools",
   FAIR_PRICE: "Fair price",
@@ -201,6 +201,16 @@ export default function SessionPage() {
     queryKey: ["session", sessionId],
     queryFn: () => getSession(sessionId),
   });
+
+  useEffect(() => {
+    // Mark this tab as having come through the flats and priorities steps, so the
+    // results page doesn't greet it as a comparison reopened from a saved link.
+    try {
+      window.sessionStorage.setItem(`nearhome:visited:${sessionId}`, "1");
+    } catch {
+      /* storage blocked */
+    }
+  }, [sessionId]);
 
   useEffect(() => {
     // Stop the homepage offering "Continue your previous comparison" for a session that no longer exists.
@@ -780,7 +790,7 @@ export default function SessionPage() {
                 label="How do you usually get around?"
                 value={profileForm.watch("main_transport_mode")}
                 options={[
-                  { value: "MAINLY_PUBLIC_TRANSPORT", label: "Mostly bus and train" },
+                  { value: "MAINLY_PUBLIC_TRANSPORT", label: "Mostly public transport" },
                   { value: "MAINLY_DRIVING", label: "Mostly driving" },
                   { value: "BOTH", label: "Both" },
                 ]}
@@ -789,7 +799,7 @@ export default function SessionPage() {
                 onChange={(value) => profileForm.setValue("main_transport_mode", value, { shouldValidate: true })}
               />
             </div>
-            <p className="mt-2 text-sm text-slate-600">This only changes what we put first. You&apos;ll still see bus and train, and driving.</p>
+            <p className="mt-2 text-sm text-slate-600">This only changes what we put first. You&apos;ll still see public transport, and driving.</p>
           </section>
           <section className="nh-optional-section" aria-labelledby="regular-destination-heading">
             <div className="flex flex-wrap items-center gap-2">

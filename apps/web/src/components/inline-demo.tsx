@@ -6,7 +6,6 @@ import { DEMO_CHAPTERS, DEMO_STEPS, demoChapterIndex, demoChapterSteps } from "@
 
 const FIRST_STEP = Math.max(0, DEMO_STEPS.findIndex((step) => step.id === DEMO_CHAPTERS[0].first));
 const chapterStart = (chapter: number) => Math.max(0, DEMO_STEPS.findIndex((step) => step.id === DEMO_CHAPTERS[chapter].first));
-// The walkthrough opens on the homepage itself, so the sidebar starts at the first real step.
 const visibleSteps = (chapter: number) => demoChapterSteps(chapter).filter((index) => index >= FIRST_STEP);
 
 /** Scrolls to the demo and opens one of its four stages (0 to 3). */
@@ -118,7 +117,7 @@ export function InlineDemo() {
           {show ? (
             <iframe
               ref={frame}
-              src={`/?demo=1&demoStep=${FIRST_STEP}&demoEmbed=1`}
+              src={`${DEMO_STEPS[FIRST_STEP].route}?demo=1&demoStep=${FIRST_STEP}&demoEmbed=1`}
               title="Interactive NearHome walkthrough"
               loading="lazy"
               sandbox="allow-scripts allow-same-origin allow-forms"
@@ -127,6 +126,29 @@ export function InlineDemo() {
           ) : (
             <div className="nh-demo2-loading" aria-hidden="true" />
           )}
+        </div>
+        <div className="nh-demo2-mobile">
+          <div className="nh-demo2-mstep" aria-live="polite">
+            <small>{DEMO_CHAPTERS[chapter].name} · step {Math.max(1, steps.indexOf(step) + 1)} of {steps.length}</small>
+            <b>{DEMO_STEPS[step].caption}</b>
+            <p>{DEMO_STEPS[step].why}</p>
+            <details>
+              <summary>All steps in this stage</summary>
+              <ol>
+                {steps.map((index) => (
+                  <li key={DEMO_STEPS[index].id}><button type="button" onClick={() => go(index)} aria-current={index === step ? "step" : undefined}>{DEMO_STEPS[index].caption}</button></li>
+                ))}
+              </ol>
+            </details>
+          </div>
+          <div className="nh-demo2-mbar">
+            <button type="button" className="nh-back" onClick={() => go(step - 1)} disabled={step <= FIRST_STEP} aria-label="Previous step">←</button>
+            <button type="button" className="nh-demo2-play" onClick={togglePlay} aria-pressed={playing}>
+              <span aria-hidden="true">{playing ? "❚❚" : "▶"}</span> {playing ? "Pause" : "Autoplay"}
+            </button>
+            <button type="button" className="nh-demo2-next" onClick={() => go(step + 1)} disabled={step >= DEMO_STEPS.length - 1}>Next →</button>
+          </div>
+          <a className="nh-demo2-full" href={`${DEMO_STEPS[step].route}?demo=1&demoStep=${step}`}>Open full screen <span aria-hidden="true">⤢</span></a>
         </div>
       </div>
     </section>

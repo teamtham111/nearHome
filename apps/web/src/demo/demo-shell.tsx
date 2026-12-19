@@ -297,10 +297,6 @@ export function DemoShell({ children }: { children: React.ReactNode }) {
     if (!stillWanted()) return;
     (await findTarget("add-flat"))?.click();
     await findTarget("confirm-listing");
-    // Confirming comes after the flagged lease was typed in, so fill it in as well.
-    const lease = stepId === "confirm-flat-1" && stillWanted() ? await findTarget("flag-lease") : null;
-    const typedLease = DEMO_STEPS.find((demoStep) => demoStep.id === "review-flat-1")?.value;
-    if (lease instanceof HTMLInputElement && typedLease && !lease.value) setInputValue(lease, typedLease);
   }, [findTarget]);
 
   const advance = useCallback(async () => {
@@ -333,7 +329,7 @@ export function DemoShell({ children }: { children: React.ReactNode }) {
       const priorityStep = PRIORITY_STEPS[current.id];
       const flatCountBefore = (JSON.parse(localStorage.getItem("nearhome_interactive_demo_state") ?? "{}") as { listings?: unknown[] }).listings?.length ?? 0;
       if (priorityStep) targetId = priorityStep.option;
-      if (["review-flat-1", "confirm-flat-1"].includes(current.id)) await rebuildListingReview(current.id);
+      if (current.id === "confirm-flat-1") await rebuildListingReview(current.id);
       const target = progress === "extracted" || progress === "confirmed" || runNavigated ? null : await findTarget(targetId);
       const completedTargetAction = current.action === "paste" && ["extracted", "confirmed"].includes(progress ?? "");
       const loadingFinished = current.target === "enrichment-progress-bar" && !target && resultsShown();
@@ -481,7 +477,7 @@ export function DemoShell({ children }: { children: React.ReactNode }) {
           setKeys(["Ctrl + C"]);
           await delay(reducedMotion ? 50 : Math.round(450 / 0.75));
         }
-        selection?.removeAllRanges();
+        // Keep the page selected while the step pauses, so it's clear everything was copied.
       } else if (current.action === "paste") {
         const textarea = target instanceof HTMLTextAreaElement ? target : null;
         if (actionProgress.current[current.id] === "confirmed") {
@@ -537,9 +533,9 @@ export function DemoShell({ children }: { children: React.ReactNode }) {
           if (confirmButton) actionProgress.current[current.id] = "extracted";
           if (!playingRef.current) { textarea.classList.remove("nh-demo-highlight"); busy.current = false; return; }
           if (current.value === "1") {
-            // Flat one stops at the review form so the walkthrough can show a flagged field.
-            const flagged = await findTarget("flag-lease");
-            if (flagged && playingRef.current) await moveTo(flagged, true, true);
+            // Flat one stops at the review form so the next step can check the details and confirm.
+            const review = await findTarget("confirm-listing");
+            if (review && playingRef.current) await moveTo(review, true, true);
           } else if (confirmButton instanceof HTMLButtonElement) {
             for (let attempt = 0; confirmButton.disabled && attempt < 30; attempt += 1) await poll(100);
             if (!playingRef.current) { busy.current = false; return; }
@@ -622,7 +618,7 @@ export function DemoShell({ children }: { children: React.ReactNode }) {
     await poll(100);
     for (let attempt = 0; attempt < 50 && onStep() && window.location.pathname !== step.route; attempt += 1) await poll(100);
     if (!onStep()) return;
-    if (["review-flat-1", "confirm-flat-1"].includes(step.id)) await rebuildListingReview(step.id, onStep);
+    if (step.id === "confirm-flat-1") await rebuildListingReview(step.id, onStep);
     const target = pausedHere() ? await findTarget(step.target) : null;
     if (!target || !pausedHere()) return;
     if (target instanceof HTMLDetailsElement) target.open = true;

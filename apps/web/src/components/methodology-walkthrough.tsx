@@ -8,7 +8,7 @@ export const WALKTHROUGH_SECTIONS = [
   { id: "top-bottom", label: "Top and Bottom" },
   { id: "price-space", label: "Price and space" },
   { id: "fair-price-estimate", label: "Fair price" },
-  { id: "bus-train", label: "Bus and train" },
+  { id: "bus-train", label: "Public transport" },
   { id: "driving-parking", label: "Driving and parking" },
   { id: "schools-rings", label: "Schools" },
   { id: "your-trips", label: "Your trips" },
@@ -40,7 +40,7 @@ export function MethodologyWalkthrough() {
         <p className="nh-method-question">You pick up to three priorities. Your first counts {pct(PRIORITY_WEIGHTS_BY_RANK[0])}, the second {pct(PRIORITY_WEIGHTS_BY_RANK[1])} and the third {pct(PRIORITY_WEIGHTS_BY_RANK[2])}. Each flat gets a score from 0 to 100 on each priority, and the weighted total picks the best match.</p>
         <p>If two flats are within {TIE_THRESHOLD} points, we say &ldquo;Too close to call&rdquo; and point you to the lines where they differ. On the comparison page you can tap the priority chips to add or remove one, and the best match updates straight away.</p>
         <div className="nh-mw-example" aria-label="Example: three priorities and their weights">
-          {[["Price vs budget", 63, 100], ["Space", 87, 8], ["Bus and train", 68, 56]].map(([label, a, b], index) => (
+          {[["Price vs budget", 63, 100], ["Space", 87, 8], ["Public transport", 68, 56]].map(([label, a, b], index) => (
             <div key={String(label)} className="nh-mw-weight">
               <span className="nh-mw-chip"><b>{index + 1}</b>{label}</span>
               <span className="nh-mw-weight-pct">{pct(PRIORITY_WEIGHTS_BY_RANK[index])}</span>
@@ -89,8 +89,8 @@ export function MethodologyWalkthrough() {
       </section>
 
       <section id="bus-train" className="nh-method-section nh-mw" aria-labelledby="bus-train-heading">
-        <h2 id="bus-train-heading">Bus and train</h2>
-        <p className="nh-method-question">Each line is measured for every HDB block in Singapore and ranked on its own. The headline &ldquo;Top X%&rdquo; for bus and train is the average of the five.</p>
+        <h2 id="bus-train-heading">Public transport</h2>
+        <p className="nh-method-question">Each line is measured for every HDB block in Singapore and ranked on its own. The headline &ldquo;Top X%&rdquo; for public transport is the average of the five.</p>
         <MeasureTable rows={[
           ["Time to your first train or bus", "walk plus typical wait", "min", "Shorter is better"],
           ["Areas you can reach by direct bus", "different bus corridors", "count", "More is better"],
@@ -119,7 +119,7 @@ export function MethodologyWalkthrough() {
 
       <section id="your-trips" className="nh-method-section nh-mw" aria-labelledby="your-trips-heading">
         <h2 id="your-trips-heading">Your trips</h2>
-        <p className="nh-method-question">If you add a place you go often, we time the trip from each flat by bus and train at the day and time you chose. It shows under &ldquo;At a glance&rdquo; and is compared between your flats only.</p>
+        <p className="nh-method-question">If you add a place you go often, we time the trip from each flat by public transport at the day and time you chose. It shows under &ldquo;At a glance&rdquo; and is compared between your flats only.</p>
       </section>
 
       <section id="data-sources" className="nh-method-section nh-mw" aria-labelledby="data-sources-heading">
@@ -127,7 +127,7 @@ export function MethodologyWalkthrough() {
         <ul className="nh-method-facts">
           <li>Listings: the pages you paste.</li>
           <li>Prices: HDB resale transactions on data.gov.sg.</li>
-          <li>Bus and train: LTA and OneMap.</li>
+          <li>Public transport: LTA and OneMap.</li>
           <li>Roads: OneMap and OpenStreetMap, with Mapbox traffic for the peak-hour delay.</li>
           <li>Schools: the MOE school list.</li>
           <li>Car parks: HDB car park information.</li>

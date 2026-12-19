@@ -26,7 +26,7 @@ export type DemoListingNumber = keyof typeof DEMO_LISTING_PAGES;
 export function demoListingClipboardText(id: DemoListingNumber): string {
   const flat = DEMO_LISTING_PAGES[id];
   return [
-    "Property listing site",
+    "Sample Listings",
     `HDB RESALE · ${flat.town.toUpperCase()}`,
     flat.address,
     `${flat.town}, Singapore`,
