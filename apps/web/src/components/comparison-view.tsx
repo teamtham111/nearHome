@@ -114,7 +114,7 @@ const PRIORITY_NAMES: Record<string, string> = {
   AFFORDABILITY: "Price vs budget",
   SPACE: "Space",
   LEASE: "Lease left",
-  PUBLIC_TRANSPORT: "Bus and train",
+  PUBLIC_TRANSPORT: "Public transport",
   DRIVING: "Driving",
   SCHOOLS: "Schools",
   FAIR_PRICE: "Fair price",
@@ -1177,7 +1177,7 @@ export function ComparisonView({ data, session, editHref }: Props) {
   const glanceLines: Line[] = [
     {
       key: "transport",
-      label: <a href="#sec-transport">Bus and train</a>,
+      label: <a href="#sec-transport">Public transport</a>,
       values: transportPct.some((pct) => pct !== null) ? transportPct : listingIds.map(transportScore),
       higherIsBetter: true,
       show: (id, index) => topBottomLabel(transportPct[index]) ?? fallbackText(id, "transport"),
@@ -1215,7 +1215,7 @@ export function ComparisonView({ data, session, editHref }: Props) {
         values: listingIds.map(minutes),
         higherIsBetter: false,
         show: (id: string) => { const value = minutes(id); return value === null ? "Unavailable" : `${Math.round(value)} min`; },
-        note: () => "by bus and train",
+        note: () => "by public transport",
       }];
     }),
   ];
@@ -1230,7 +1230,7 @@ export function ComparisonView({ data, session, editHref }: Props) {
       key="transport"
       id="sec-transport"
       demoId="comparison-transport"
-      title="Bus and train"
+      title="Public transport"
       intro="How each block compares with every HDB block in Singapore on five measures. More filled blocks is better."
       flats={flats}
       benchmarks={bench}
@@ -1368,7 +1368,7 @@ export function ComparisonView({ data, session, editHref }: Props) {
         {drivingFirst ? [drivingCard, transportCard] : [transportCard, drivingCard]}
 
         {(hasJourneys || (data.regular_destination_journeys ?? []).length > 0) && (
-          <section id="sec-trips" className="nh-card nh-rc-card" aria-labelledby="journey-heading">
+          <section id="sec-trips" data-demo-id="comparison-trips" className="nh-card nh-rc-card" aria-labelledby="journey-heading">
             <h3 id="journey-heading" className="nh-rc-title">Your trips</h3>
             <p className="nh-rc-intro">Travel times to the places you go regularly, at the time you chose.</p>
             <div className="space-y-4">
@@ -1380,7 +1380,7 @@ export function ComparisonView({ data, session, editHref }: Props) {
                       <span className="font-medium">{session?.buyer_profile?.important_locations?.find((location) => location.important_location_id === j.important_location_id)?.label ?? "Important location"}</span>
                       {" · "}
                       <span className="font-medium">{listingNames[j.listing_id] ?? j.listing_id.slice(0, 8)}</span>
-                      {" · by bus and train · "}
+                      {" · by public transport · "}
                       {dayTimeLabel(j.requested_day_type, j.requested_time_local)}
                       {j.status === "AVAILABLE" && j.duration_minutes != null ? (
                         <span>

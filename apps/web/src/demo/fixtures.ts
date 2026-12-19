@@ -264,12 +264,10 @@ export function mockDemoApi<T>(path: string, init?: RequestInit): T | undefined 
     value = { saved: true };
   } else if (path.includes("/api/v1/sessions/demo-session/smart-paste")) {
     const listing = listings[state.listings.length] ?? listings[1];
-    // The first pasted listing leaves out its lease so the walkthrough can show a flagged field.
-    const flagLease = state.listings.length === 0;
-    const fields = { display_name: listing.display_name, address: listing.address, asking_price: listing.asking_price, floor_area_sqm: listing.floor_area_sqm, flat_type: listing.flat_type, flat_type_raw: listing.flat_type, flat_model: listing.flat_model, ...(flagLease ? {} : { remaining_lease_years: listing.remaining_lease_years }) };
+    const fields = { display_name: listing.display_name, address: listing.address, asking_price: listing.asking_price, floor_area_sqm: listing.floor_area_sqm, flat_type: listing.flat_type, flat_type_raw: listing.flat_type, flat_model: listing.flat_model, remaining_lease_years: listing.remaining_lease_years };
     state.pending_listing = fields;
     saveState(state);
-    value = { listing_input_id: `demo-input-${state.listings.length + 1}`, suggested_values: fields, candidates: {}, evidence_by_field: {}, field_sources: {}, extraction_warnings: flagLease ? ["We couldn't find the remaining lease in this listing. Please check it before confirming."] : [], agent_claims: [], sourceType: "text", sourceUrl: null };
+    value = { listing_input_id: `demo-input-${state.listings.length + 1}`, suggested_values: fields, candidates: {}, evidence_by_field: {}, field_sources: {}, extraction_warnings: [], agent_claims: [], sourceType: "text", sourceUrl: null };
   } else if (path.includes("/api/v1/sessions/demo-session/listings/confirm") && method === "POST") {
     const fields = state.pending_listing ?? body;
     const listing = listings[state.listings.length] ?? listings[1];
@@ -374,7 +372,7 @@ export function buildResultsPreview(transportMode: "MAINLY_PUBLIC_TRANSPORT" | "
     comparison: mockComparison(state),
     session: {
       listings: state.listings,
-      buyer_profile: { main_transport_mode: transportMode, schools_matter: true, named_schools: namedSchools, named_school: null, important_locations: importantLocations },
+      buyer_profile: { main_transport_mode: transportMode, max_budget: 750000, priorities: ["AFFORDABILITY", "SPACE", "PUBLIC_TRANSPORT"], schools_matter: true, named_schools: namedSchools, named_school: null, important_locations: importantLocations },
     },
   };
 }

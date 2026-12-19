@@ -7,7 +7,8 @@ export default async function DemoListingPage({ params }: { params: Promise<{ li
   const { listing: id } = await params;
   const flat = demos[id as keyof typeof demos] ?? demos["1"];
   return <main className="nh-demo-listing-page">
-    <div className="nh-demo-browser"><span>● ● ●</span><strong>Property listing site</strong><span>Owner-listed · Demo</span></div>
+    <div className="nh-demo-browser"><span>● ● ●</span><strong>listings.example/hdb/{flat.address.toLowerCase().replace(/^blk /, "").replace(/\s+/g, "-")}</strong><span>Sample listing site</span></div>
+    <div className="nh-demo-sitebar"><b>Sample Listings</b><span>Buy · Rent · Sold prices</span></div>
     <article className="nh-demo-listing" data-demo-id="mock-listing">
       <div className="nh-demo-listing-gallery" role="group" aria-label="Illustrative property photos">
         {flat.photos.map((photo, index) => <div className="nh-demo-listing-photo" key={photo.src}><Image src={photo.src} alt={photo.alt} fill priority={index === 0} sizes="(max-width: 767px) 100vw, 50vw" /></div>)}

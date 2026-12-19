@@ -5,6 +5,7 @@ import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { startTransition, useCallback, useEffect, useRef, useState } from "react";
 import { ComparisonView } from "@/components/comparison-view";
+import { ResultsTopBar } from "@/components/save-comparison";
 import { EnrichmentProgress } from "@/components/enrichment-progress";
 import { RatingPrompt } from "@/components/rating-prompt";
 import { WorkflowStepper } from "@/components/workflow-stepper";
@@ -30,6 +31,21 @@ export default function SessionComparisonPage() {
   const autoRunTriggered = useRef(false);
   const [activeEnrichmentJobId, setActiveEnrichmentJobId] = useState<string | null>(null);
   const [comparisonReady, setComparisonReady] = useState(!runRequested);
+  // True when this tab opened the comparison straight from a saved link,
+  // rather than arriving from the flats and priorities steps.
+  const [openedFromLink, setOpenedFromLink] = useState(false);
+
+  useEffect(() => {
+    if (isDemo) return;
+    const visitedKey = `nearhome:visited:${sessionId}`;
+    try {
+      if (!runRequested && !window.sessionStorage.getItem(visitedKey)) startTransition(() => setOpenedFromLink(true));
+      window.sessionStorage.setItem(visitedKey, "1");
+      window.localStorage.setItem("nearhome_session_id", sessionId);
+    } catch {
+      /* storage blocked: the page still works without the note */
+    }
+  }, [isDemo, runRequested, sessionId]);
 
   const sessionQuery = useQuery({
     queryKey: ["session", sessionId],
@@ -150,7 +166,14 @@ export default function SessionComparisonPage() {
   return (
     <div className="nh-workflow-grid space-y-7 py-8 sm:py-10">
       <div className="space-y-4">
-        <Link href={`/session/${sessionId}`} className="nh-back">{isEnriching ? "← Back to your flats" : "← Edit flats or priorities"}</Link>
+        {openedFromLink && !isEnriching && (
+          <p className="nh-saved-banner"><b>Your saved comparison</b>Your flats and priorities are as you left them.</p>
+        )}
+        <ResultsTopBar
+          sessionId={sessionId}
+          backLabel={isEnriching ? "← Back to your flats" : "← Edit flats or priorities"}
+          showSave={!isDemo && !isEnriching && session.listing_count >= 2 && Boolean(comparisonQuery.data)}
+        />
         <div className="mt-1">
           <p className="nh-section-kicker">Step 3 of 3</p>
           <h2 className="mt-1 text-3xl font-bold tracking-tight text-blue-950">
