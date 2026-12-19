@@ -7,7 +7,7 @@ import { useState } from "react";
 
 // One set of links on every page.
 const links = [
-  { href: "/how-flats-are-evaluated", label: "Methodology" },
+  { href: "/how-flats-are-evaluated", label: "How we compare flats" },
 ];
 
 export function SiteHeader({ demoMode = false }: { demoMode?: boolean }) {

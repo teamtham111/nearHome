@@ -177,12 +177,12 @@ export default function HomePage() {
           </div>
           <nav aria-label="Footer">
             <b>Product</b>
-            <Link href="/how-flats-are-evaluated">Methodology</Link>
+            <Link href="/how-flats-are-evaluated">How we compare flats</Link>
             <Link href="/how-it-works">Help and FAQ</Link>
           </nav>
           <nav aria-label="Data">
             <b>Data</b>
-            <Link href="/how-flats-are-evaluated">Data sources</Link>
+            <Link href="/how-flats-are-evaluated#data-sources">Where the data comes from</Link>
           </nav>
         </div>
       </footer>

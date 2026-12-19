@@ -76,7 +76,7 @@ export default function HelpPage() {
             <li>Listings can be wrong or out of date, so check every detail.</li>
             <li>Travel times are estimates, not promises.</li>
             <li>Fair price compares with past resale sales. It is not a valuation.</li>
-            <li>Every data source is listed on <Link href="/how-flats-are-evaluated">How flats are evaluated</Link>.</li>
+            <li>Every data source is listed on <Link href="/how-flats-are-evaluated#data-sources">How we compare flats</Link>.</li>
           </ul>
         </div>
       </section>
