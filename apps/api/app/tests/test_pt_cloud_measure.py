@@ -190,3 +190,28 @@ def test_task_cap_counts_requests_from_earlier_attempts() -> None:
     with pytest.raises(RequestCapExceeded):
         capped.get_walking_route(ORIGIN, DEST)
     assert inner.request_count == 1
+
+
+def test_pt_job_stops_when_every_block_fails(tmp_path, monkeypatch) -> None:
+    store = LocalStore(str(tmp_path))
+    registry = [
+        {"block_key": f"{i}|TEST ROAD", "town_code": "TP", "latitude": 1.33, "longitude": 103.85} for i in range(30)
+    ]
+    store.write("input/registry.jsonl.gz", gzip.compress("\n".join(json.dumps(r) for r in registry).encode()))
+    fake = FakeOneMap()
+    fake.close = lambda: None
+    calls = []
+
+    def broken(block, routing, prior):
+        calls.append(block["block_key"])
+        raise ModuleNotFoundError("numpy")
+
+    monkeypatch.setattr(cloud_measure, "OneMapRoutingProvider", lambda: fake)
+    monkeypatch.setattr(cloud_measure, "measure_pt_block", broken)
+    monkeypatch.setattr(cloud_measure, "open_store", lambda _target: store)
+    monkeypatch.setenv("STORE", str(tmp_path))
+    monkeypatch.setenv("MODE", "public_transport")
+
+    with pytest.raises(SystemExit, match="failed"):
+        cloud_measure.main()
+    assert len(calls) == cloud_measure.MAX_CONSECUTIVE_ERRORS

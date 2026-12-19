@@ -1,7 +1,8 @@
 # Cloud Run Job image for the Public Transport measurement run: OneMap only, no OSRM and no Mapbox.
 FROM python:3.12-slim-bookworm
 COPY requirements.txt /tmp/requirements.txt
-RUN pip install --no-cache-dir -r /tmp/requirements.txt
+# numpy and pandas: importing the shared rollup helper loads the fair-price module, which needs them.
+RUN pip install --no-cache-dir -r /tmp/requirements.txt numpy pandas
 COPY data_pipeline/ /app/data_pipeline/
 COPY apps/ /app/apps/
 COPY entrypoint-pt.sh /entrypoint.sh

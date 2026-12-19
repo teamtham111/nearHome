@@ -52,6 +52,8 @@ FEATURES = DRIVING_FEATURES + PT_FEATURES
 # Stop before a block when fewer than this many OneMap requests remain under the cap (a block uses about 37).
 PT_REQUESTS_PER_BLOCK_MAX = 60
 CACHE_FLUSH_EVERY_CHUNKS = 4
+# A task that fails this many blocks in a row has a systematic fault: it stops instead of working through the town.
+MAX_CONSECUTIVE_ERRORS = 10
 
 
 def versions(features: tuple[str, ...] = DRIVING_FEATURES) -> dict[str, dict[str, str]]:
@@ -235,6 +237,7 @@ def main_public_transport() -> int:
     done_in_run = 0
     stopped: str | None = None
     flushes = 0
+    consecutive_errors = 0
     chunk_no = int(datetime.now(UTC).timestamp())
     print(
         f"pt task {task_index}/{task_count} towns={towns} cap={cap} cache_loaded={cache.loaded}",
@@ -272,7 +275,13 @@ def main_public_transport() -> int:
                     if capped.capped:
                         stopped = "OneMap task cap reached"
                         break
+                    consecutive_errors += 1
+                    if consecutive_errors <= 3 or consecutive_errors == MAX_CONSECUTIVE_ERRORS:
+                        print(f"pt task {task_index} {block['block_key']}: {exc!r}", file=sys.stderr, flush=True)
+                    if consecutive_errors >= MAX_CONSECUTIVE_ERRORS:
+                        raise SystemExit(f"{consecutive_errors} blocks in a row failed; last error: {exc!r}") from exc
                     continue
+                consecutive_errors = 0
                 if capped.capped:  # the cap cut this block short; its record would be partial
                     stopped = "OneMap task cap reached"
                     break
