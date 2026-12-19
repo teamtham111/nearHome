@@ -179,3 +179,14 @@ def test_pt_job_writes_under_its_prefix_and_resumes(tmp_path, monkeypatch) -> No
     fake.request_count = 0
     assert cloud_measure.main() == 0  # a second run finds the block done and measures nothing
     assert fake.request_count == 0
+
+
+def test_task_cap_counts_requests_from_earlier_attempts() -> None:
+    inner = FakeOneMap()
+    capped = cloud_measure.CappedRouting(inner, cap=5, already_used=4)
+
+    capped.get_walking_route(ORIGIN, DEST)
+    assert capped.used == 5
+    with pytest.raises(RequestCapExceeded):
+        capped.get_walking_route(ORIGIN, DEST)
+    assert inner.request_count == 1

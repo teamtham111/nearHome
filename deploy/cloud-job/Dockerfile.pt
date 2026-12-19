@@ -1,0 +1,10 @@
+# Cloud Run Job image for the Public Transport measurement run: OneMap only, no OSRM and no Mapbox.
+FROM python:3.12-slim-bookworm
+COPY requirements.txt /tmp/requirements.txt
+RUN pip install --no-cache-dir -r /tmp/requirements.txt
+COPY data_pipeline/ /app/data_pipeline/
+COPY apps/ /app/apps/
+COPY entrypoint-pt.sh /entrypoint.sh
+WORKDIR /app/apps/api
+ENV PYTHONPATH=/app/apps/api PYTHONUNBUFFERED=1 DEMO_MODE=false APP_ENV=development MODE=public_transport
+ENTRYPOINT ["/bin/sh", "/entrypoint.sh"]

@@ -64,16 +64,21 @@ def versions(features: tuple[str, ...] = DRIVING_FEATURES) -> dict[str, dict[str
 class CappedRouting:
     """Refuses OneMap requests once the task's hard cap is reached; ``capped`` records that it happened."""
 
-    def __init__(self, inner: Any, cap: int) -> None:
+    def __init__(self, inner: Any, cap: int, already_used: int = 0) -> None:
         self._inner = inner
         self.cap = cap
+        self.already_used = already_used  # requests spent by earlier attempts of this task, kept in the store
         self.capped = False
+
+    @property
+    def used(self) -> int:
+        return self.already_used + self._inner.request_count
 
     def __getattr__(self, name: str) -> Any:
         return getattr(self._inner, name)
 
     def _check(self) -> None:
-        if self.cap and self._inner.request_count >= self.cap:
+        if self.cap and self.used >= self.cap:
             self.capped = True
             raise RequestCapExceeded(f"OneMap task cap of {self.cap} requests reached")
 
@@ -221,8 +226,10 @@ def main_public_transport() -> int:
         cache.load(store.read(name))
     cache_name = path(f"cache/journeys-task{task_index}.json.gz")
 
+    used_name = path(f"meta/onemap-used-task{task_index}.json")
+    saved_used = store.read(used_name)
     onemap = OneMapRoutingProvider()
-    capped = CappedRouting(onemap, cap)
+    capped = CappedRouting(onemap, cap, int(json.loads(saved_used)["used"]) if saved_used else 0)
     routing = CachingRoutingProvider(capped, cache)
     stats: Counter[str] = Counter()
     done_in_run = 0
@@ -248,13 +255,14 @@ def main_public_transport() -> int:
                     store.write(path(f"results/{town}/task{task_index}-{chunk_no}.jsonl.gz"), data)
                     buffer = []
                     flushes += 1
+                store.write(used_name, json.dumps({"used": capped.used}).encode())
                 if force_cache or (flushes and flushes % CACHE_FLUSH_EVERY_CHUNKS == 0):
                     store.write(cache_name, cache.dump())
 
             for block in blocks:
                 if limit and done_in_run >= limit:
                     break
-                if cap and cap - onemap.request_count < PT_REQUESTS_PER_BLOCK_MAX:
+                if cap and cap - capped.used < PT_REQUESTS_PER_BLOCK_MAX:
                     stopped = "OneMap task cap reached"
                     break
                 try:
@@ -285,6 +293,7 @@ def main_public_transport() -> int:
                 break
     finally:
         store.write(cache_name, cache.dump())
+        store.write(used_name, json.dumps({"used": capped.used}).encode())
         onemap.close()
     summary = {
         "task": task_index,
@@ -293,6 +302,7 @@ def main_public_transport() -> int:
         "blocks": done_in_run,
         "outcomes": dict(stats),
         "onemap_requests": onemap.request_count,
+        "onemap_requests_all_attempts": capped.used,
         "onemap_task_cap": cap,
         "journey_cache": {"hits": cache.hits, "misses": cache.misses, "entries": len(cache), "loaded": cache.loaded},
         "stopped": stopped,
