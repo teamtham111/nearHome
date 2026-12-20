@@ -33,6 +33,7 @@ PARTS = (
     ("baseline", "driving_baseline"),
     ("route_flexibility", "driving_route_flexibility"),
     ("peak_delay", "driving_peak_delay"),
+    ("public_transport", "public_transport"),
 )
 
 

@@ -4,6 +4,10 @@ Input  ``input/registry.jsonl.gz`` in the store (made by ``cloud_import export-r
 Output ``results/<town>/<task>-<n>.jsonl.gz`` chunks, one JSON record per block; ``meta/`` holds the
 calculation versions, source fingerprints and each task's Mapbox request count.
 
+Set MODE=public_transport for the Public Transport run: OneMap only (no OSRM, no Mapbox), every path under
+RUN_PREFIX (default ``pt``), a shared feeder-journey cache persisted under ``<prefix>/cache/``, and a hard
+ONEMAP_TASK_CAP on OneMap requests per task. The registry is still read from ``input/``.
+
 Environment: STORE (``gs://bucket`` or a directory), CLOUD_RUN_TASK_INDEX / CLOUD_RUN_TASK_COUNT (set by
 Cloud Run), ONLY_TOWNS (comma list, for tests), LIMIT (blocks per task, for tests), RETRY_INCOMPLETE=1
 (re-measure blocks whose last record is incomplete or errored), MAPBOX_TASK_CAP (hard Mapbox request cap for this
@@ -24,6 +28,7 @@ from pathlib import Path
 from typing import Any
 
 from app.adapters.routing.base import RoutingProviderError
+from app.adapters.routing.journey_cache import CachingRoutingProvider, JourneyCache
 from app.adapters.routing.mapbox import MapboxTrafficClient
 from app.adapters.routing.onemap import OneMapRoutingProvider
 from app.adapters.routing.osrm import OsrmRoutingProvider
@@ -32,6 +37,7 @@ from app.core.config import settings
 from app.engines.driving.major_road_access import compute_major_road_access
 from app.engines.driving.peak_delay_mapbox import REQUESTS_PER_BLOCK, compute_peak_delay_mapbox
 from app.engines.driving.route_flexibility_osm import compute_route_flexibility_osm
+from app.engines.public_transport.engine import compute_public_transport_model
 from app.jobs.cloud_store import open_store
 from app.services.block_features import (
     calculation_version,
@@ -40,14 +46,51 @@ from app.services.block_features import (
 )
 
 CHUNK_BLOCKS = 25
-FEATURES = ("driving_baseline", "driving_route_flexibility", "driving_peak_delay")
+DRIVING_FEATURES = ("driving_baseline", "driving_route_flexibility", "driving_peak_delay")
+PT_FEATURES = ("public_transport",)
+FEATURES = DRIVING_FEATURES + PT_FEATURES
+# Stop before a block when fewer than this many OneMap requests remain under the cap (a block uses about 37).
+PT_REQUESTS_PER_BLOCK_MAX = 60
+CACHE_FLUSH_EVERY_CHUNKS = 4
+# A task that fails this many blocks in a row has a systematic fault: it stops instead of working through the town.
+MAX_CONSECUTIVE_ERRORS = 10
 
 
-def versions() -> dict[str, dict[str, str]]:
+def versions(features: tuple[str, ...] = DRIVING_FEATURES) -> dict[str, dict[str, str]]:
     return {
         fs: {"calculation_version": calculation_version(fs), "source_fingerprint": source_fingerprint(fs)}
-        for fs in FEATURES
+        for fs in features
     }
+
+
+class CappedRouting:
+    """Refuses OneMap requests once the task's hard cap is reached; ``capped`` records that it happened."""
+
+    def __init__(self, inner: Any, cap: int, already_used: int = 0) -> None:
+        self._inner = inner
+        self.cap = cap
+        self.already_used = already_used  # requests spent by earlier attempts of this task, kept in the store
+        self.capped = False
+
+    @property
+    def used(self) -> int:
+        return self.already_used + self._inner.request_count
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(self._inner, name)
+
+    def _check(self) -> None:
+        if self.cap and self.used >= self.cap:
+            self.capped = True
+            raise RequestCapExceeded(f"OneMap task cap of {self.cap} requests reached")
+
+    def get_walking_route(self, *args: Any, **kwargs: Any) -> Any:
+        self._check()
+        return self._inner.get_walking_route(*args, **kwargs)
+
+    def get_transit_route(self, *args: Any, **kwargs: Any) -> Any:
+        self._check()
+        return self._inner.get_transit_route(*args, **kwargs)
 
 
 def assign_towns(registry: list[dict[str, Any]], task_count: int) -> list[list[str]]:
@@ -127,7 +170,172 @@ def measure_block(
     return record
 
 
+def measure_pt_block(block: dict[str, Any], routing: Any, prior: dict[str, Any] | None) -> dict[str, Any]:
+    from app.services.enrichment_service import _rollup_to_field
+
+    lat, lng = block["latitude"], block["longitude"]
+    record: dict[str, Any] = {
+        "block_key": block["block_key"],
+        "town_code": block["town_code"],
+        "latitude": lat,
+        "longitude": lng,
+        "computed_at": datetime.now(UTC).isoformat(),
+        "errors": [],
+        "incomplete": False,
+    }
+    attempts = int((prior or {}).get("attempts") or 0) + 1
+    record["attempts"] = attempts
+    before = routing.request_count
+    payload = {
+        **_rollup_to_field(compute_public_transport_model(lat, lng, routing, strict_incomplete=True)),
+        "routing_provider": routing.provider_name,
+    }
+    state = incomplete_routing_state("public_transport", payload)
+    if state is not None:
+        payload["benchmark_incomplete"] = {**state, "attempts": attempts, "last_attempt_at": record["computed_at"]}
+        record["incomplete"] = bool(state.get("retryable"))
+    record["public_transport"] = payload
+    record["onemap_requests"] = routing.request_count - before
+    return record
+
+
+def main_public_transport() -> int:
+    prefix = os.environ.get("RUN_PREFIX", "pt").strip("/")
+    store = open_store(os.environ["STORE"])
+    task_index = int(os.environ.get("CLOUD_RUN_TASK_INDEX", "0"))
+    task_count = int(os.environ.get("CLOUD_RUN_TASK_COUNT", "1"))
+    only = {t for t in os.environ.get("ONLY_TOWNS", "").split(",") if t}
+    limit = int(os.environ.get("LIMIT", "0"))
+    retry = os.environ.get("RETRY_INCOMPLETE") == "1"
+    cap = int(os.environ.get("ONEMAP_TASK_CAP", "0"))
+
+    def path(name: str) -> str:
+        return f"{prefix}/{name}" if prefix else name
+
+    raw = store.read("input/registry.jsonl.gz")
+    if raw is None:
+        raise SystemExit("input/registry.jsonl.gz is missing from the store")
+    registry = [json.loads(line) for line in gzip.decompress(raw).decode().splitlines()]
+    for row in registry:
+        row["town_code"] = row.get("town_code") or "NONE"
+    towns = assign_towns(registry, task_count)[task_index]
+    if only:
+        towns = [t for t in towns if t in only]
+    store.write(path("meta/versions.json"), json.dumps(versions(PT_FEATURES), indent=1).encode())
+
+    cache = JourneyCache()
+    for name in store.list(path("cache/")):
+        cache.load(store.read(name))
+    cache_name = path(f"cache/journeys-task{task_index}.json.gz")
+
+    used_name = path(f"meta/onemap-used-task{task_index}.json")
+    saved_used = store.read(used_name)
+    onemap = OneMapRoutingProvider()
+    capped = CappedRouting(onemap, cap, int(json.loads(saved_used)["used"]) if saved_used else 0)
+    routing = CachingRoutingProvider(capped, cache)
+    stats: Counter[str] = Counter()
+    done_in_run = 0
+    stopped: str | None = None
+    flushes = 0
+    consecutive_errors = 0
+    chunk_no = int(datetime.now(UTC).timestamp())
+    print(
+        f"pt task {task_index}/{task_count} towns={towns} cap={cap} cache_loaded={cache.loaded}",
+        file=sys.stderr,
+        flush=True,
+    )
+    try:
+        for town in towns:
+            existing = _read_prefixed(store, path(f"results/{town}/"))
+            blocks = [b for b in registry if b["town_code"] == town and needs_work(existing.get(b["block_key"]), retry)]
+            buffer: list[dict[str, Any]] = []
+
+            def flush(town: str = town, force_cache: bool = False) -> None:
+                nonlocal chunk_no, buffer, flushes
+                if buffer:
+                    data = gzip.compress("\n".join(json.dumps(r, default=str) for r in buffer).encode())
+                    chunk_no += 1
+                    store.write(path(f"results/{town}/task{task_index}-{chunk_no}.jsonl.gz"), data)
+                    buffer = []
+                    flushes += 1
+                store.write(used_name, json.dumps({"used": capped.used}).encode())
+                if force_cache or (flushes and flushes % CACHE_FLUSH_EVERY_CHUNKS == 0):
+                    store.write(cache_name, cache.dump())
+
+            for block in blocks:
+                if limit and done_in_run >= limit:
+                    break
+                if cap and cap - capped.used < PT_REQUESTS_PER_BLOCK_MAX:
+                    stopped = "OneMap task cap reached"
+                    break
+                try:
+                    record = measure_pt_block(block, routing, existing.get(block["block_key"]))
+                except Exception as exc:  # one block failing must not stop the town
+                    stats[f"error:{type(exc).__name__}"] += 1
+                    if capped.capped:
+                        stopped = "OneMap task cap reached"
+                        break
+                    consecutive_errors += 1
+                    if consecutive_errors <= 3 or consecutive_errors == MAX_CONSECUTIVE_ERRORS:
+                        print(f"pt task {task_index} {block['block_key']}: {exc!r}", file=sys.stderr, flush=True)
+                    if consecutive_errors >= MAX_CONSECUTIVE_ERRORS:
+                        raise SystemExit(f"{consecutive_errors} blocks in a row failed; last error: {exc!r}") from exc
+                    continue
+                consecutive_errors = 0
+                if capped.capped:  # the cap cut this block short; its record would be partial
+                    stopped = "OneMap task cap reached"
+                    break
+                buffer.append(record)
+                done_in_run += 1
+                stats["incomplete" if record["incomplete"] else "ok"] += 1
+                if len(buffer) >= CHUNK_BLOCKS:
+                    flush()
+                    print(
+                        f"pt task {task_index} {town}: {done_in_run} blocks, onemap={onemap.request_count} "
+                        f"cache_hits={cache.hits} misses={cache.misses} hit_rate={cache.hit_rate():.3f} "
+                        f"entries={len(cache)}",
+                        file=sys.stderr,
+                        flush=True,
+                    )
+            flush(force_cache=True)
+            if stopped or (limit and done_in_run >= limit):
+                break
+    finally:
+        store.write(cache_name, cache.dump())
+        store.write(used_name, json.dumps({"used": capped.used}).encode())
+        onemap.close()
+    summary = {
+        "task": task_index,
+        "mode": "public_transport",
+        "towns": towns,
+        "blocks": done_in_run,
+        "outcomes": dict(stats),
+        "onemap_requests": onemap.request_count,
+        "onemap_requests_all_attempts": capped.used,
+        "onemap_task_cap": cap,
+        "journey_cache": {"hits": cache.hits, "misses": cache.misses, "entries": len(cache), "loaded": cache.loaded},
+        "stopped": stopped,
+    }
+    store.write(
+        path(f"meta/summary-task{task_index}-{int(datetime.now(UTC).timestamp())}.json"), json.dumps(summary).encode()
+    )
+    print(json.dumps(summary), flush=True)
+    return 0
+
+
+def _read_prefixed(store: Any, prefix: str) -> dict[str, dict[str, Any]]:
+    latest: dict[str, dict[str, Any]] = {}
+    for name in store.list(prefix):
+        data = store.read(name)
+        for line in gzip.decompress(data).decode().splitlines() if data else []:
+            record = json.loads(line)
+            latest[record["block_key"]] = record
+    return latest
+
+
 def main() -> int:
+    if os.environ.get("MODE") == "public_transport":
+        return main_public_transport()
     store = open_store(os.environ["STORE"])
     task_index = int(os.environ.get("CLOUD_RUN_TASK_INDEX", "0"))
     task_count = int(os.environ.get("CLOUD_RUN_TASK_COUNT", "1"))

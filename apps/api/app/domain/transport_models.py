@@ -45,8 +45,11 @@ class ComponentResult:
             ComponentStatus.INSUFFICIENT_DATA,
         ):
             # Enforce at construction time so no call site can accidentally
-            # attach a fallback score to an unavailable component.
-            self.value = None
+            # attach a fallback score to an unavailable component. The one value kept is the
+            # "genuine nothing" marker (see ``not_assessed``): the data loaded and nothing is there, which
+            # the benchmark ranks last instead of dropping the block.
+            if not (isinstance(self.value, dict) and self.value.get("genuine_none")):
+                self.value = None
             self.score = None
 
     @property

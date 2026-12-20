@@ -273,13 +273,13 @@ class TestAccessComponent:
         assert not any("routing request(s) failed" in item for item in result.limitations)
         assert any("implausibly long" in item for item in result.limitations)
 
-    def test_default_policy_is_hybrid_and_a_flagged_station_alone_does_not_unrank(
+    def test_default_policy_is_hybrid_routed_and_a_flagged_station_alone_does_not_unrank(
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         from app.adapters.reference_data import ReferenceDataStore
 
         monkeypatch.setattr(ReferenceDataStore, "bus_stops", classmethod(lambda cls: []))
-        assert PublicTransportConfig().walking_detour_policy == "hybrid"
+        assert PublicTransportConfig().walking_detour_policy == "hybrid_routed"
         result = compute_access(
             1.30, 103.80, self._one_flagged_walk_routing(), rail_graph=self._TwoStationGraph(),  # type: ignore[arg-type]
             strict_incomplete=True,
@@ -1130,3 +1130,115 @@ class TestWalkingDetourPolicyInAccess:
         result = self._run(monkeypatch, {"S0", "S1", "S2", "S3"}, policy="drop_stop")
         assert result.status == ComponentStatus.CALCULATED
         assert result.value["detour_unrank_reason"] is None
+
+
+class _TransitNotFound(FixedDurationRoutingProvider):
+    """Walks normally; every transit journey is OneMap's permanent HTTP 404."""
+
+    def __init__(self, **kwargs) -> None:  # type: ignore[no-untyped-def]
+        super().__init__(**kwargs)
+        self.transit_requests = 0
+
+    def get_transit_route(self, origin, destination, departure_time):  # type: ignore[no-untyped-def]
+        from app.adapters.routing.base import RoutingProviderError
+
+        self.transit_requests += 1
+        raise RoutingProviderError("OneMap routing returned HTTP 404", "FIXED_STUB", http_status=404)
+
+
+class TestDetoursAreRankedAndPermanent404sAreNotFailures:
+    # Punggol Field: its nearest bus stop is a flagged detour in the nationwide run.
+    PUNGGOL = (1.397946, 103.905945)
+    # 160 m from Stevens station, whose entrance has bus stop 40081 8 m away.
+    NEAR_STEVENS = (1.3215, 103.8260)
+
+    def test_when_the_nearest_stops_are_flagged_hybrid_unranks_but_hybrid_routed_ranks_on_the_routed_walk(self) -> None:
+        long_walk = FixedDurationRoutingProvider(minutes=14.0, distance_metres=12000)
+        old = compute_access(
+            *self.PUNGGOL, long_walk, PublicTransportConfig(walking_detour_policy="hybrid"), strict_incomplete=True
+        )
+        new = compute_access(
+            *self.PUNGGOL, long_walk, PublicTransportConfig(walking_detour_policy="hybrid_routed"),
+            strict_incomplete=True,
+        )
+
+        assert old.status == ComponentStatus.PARTIALLY_ASSESSED
+        assert new.status == ComponentStatus.CALCULATED
+        assert new.value["detour_unrank_reason"] == "nearest_bus_stop_flagged"
+        assert new.value["routing_incomplete_requests"] == 0
+        assert new.value["walking_detours"] and all(
+            item["kept_routed_walk"] for item in new.value["walking_detours"] if item["kind"] == "bus_stop"
+        )
+        walks = [stop["walk_minutes"] for stop in new.value["walkable_bus_stops"]]
+        assert walks and set(walks) == {14.0}  # the routed time, longer than the 10 minute usual cap
+        assert new.value["selected_access_path"]["generalised_access_cost"] > 15
+
+    def test_a_block_that_hybrid_keeps_complete_is_unchanged_by_hybrid_routed(self) -> None:
+        normal = FixedDurationRoutingProvider(minutes=3.0, distance_metres=300)
+        a = compute_access(*self.NEAR_STEVENS, normal, PublicTransportConfig(walking_detour_policy="hybrid"))
+        b = compute_access(*self.NEAR_STEVENS, normal, PublicTransportConfig(walking_detour_policy="hybrid_routed"))
+        assert a.value["selected_access_path"] == b.value["selected_access_path"]
+        assert a.value["walkable_bus_stops"] == b.value["walkable_bus_stops"]
+
+    def test_a_404_for_a_stop_beside_the_station_becomes_a_walk_not_a_failed_block(self) -> None:
+        class FarStationWalk(_TransitNotFound):
+            """The direct walk to the station is too long to count; the bus stop beside it is a short walk."""
+
+            def get_walking_route(self, origin, destination):  # type: ignore[no-untyped-def]
+                route = super().get_walking_route(origin, destination)
+                if abs(destination[0] - 1.320066) < 1e-5 and abs(destination[1] - 103.826024) < 1e-5:
+                    route.duration_minutes = route.walking_minutes = 25.0
+                return route
+
+        routing = FarStationWalk(minutes=3.0, distance_metres=200)
+        result = compute_access(*self.NEAR_STEVENS, routing, strict_incomplete=True)
+
+        assert routing.transit_requests > 0
+        assert result.status == ComponentStatus.CALCULATED
+        assert result.value["routing_failed_requests"] == 0
+        assert result.value["retryable_failed_requests"] == 0
+        assert result.value["dropped_feeder_pairs"]
+        via = [e for e in result.value["practical_rail_entries"] if e.get("via_adjacent_stop_code") == "40081"]
+        assert via and via[0]["access_mode"] == "direct_walk" and via[0]["station_name"] == "Stevens"
+        assert via[0]["walk_minutes"] > 3.0  # the walk to the stop plus the few metres to the entrance
+
+    def test_a_404_for_a_distant_pair_is_dropped_without_failing_the_block(self) -> None:
+        routing = _TransitNotFound(minutes=3.0, distance_metres=300)
+        result = compute_access(1.3204, 103.9318, routing, strict_incomplete=True)  # Bedok
+
+        assert result.status == ComponentStatus.CALCULATED
+        assert result.value["routing_failed_requests"] == 0
+        assert result.value["dropped_feeder_pairs"]
+        assert all(pair["straight_line_metres"] >= 0 for pair in result.value["dropped_feeder_pairs"])
+        assert result.value["selected_access_path"] is not None
+
+    def test_other_transit_errors_still_fail_the_block(self) -> None:
+        from app.adapters.routing.base import RoutingProviderError
+
+        class Down(FixedDurationRoutingProvider):
+            def get_transit_route(self, origin, destination, departure_time):  # type: ignore[no-untyped-def]
+                raise RoutingProviderError(
+                    "OneMap routing returned HTTP 500", "FIXED_STUB", http_status=500, retryable=True
+                )
+
+        result = compute_access(1.3204, 103.9318, Down(minutes=3.0, distance_metres=300), strict_incomplete=True)
+        assert result.status == ComponentStatus.PARTIALLY_ASSESSED
+        assert result.value["routing_failed_requests"] > 0
+
+
+class TestGenuineNothingRanksLast:
+    def test_no_walkable_stop_keeps_the_marker_and_measures_zero_corridors(self) -> None:
+        from app.engines.location_benchmarks.measurements import extract_measurements
+
+        result = compute_bus_coverage([])
+        assert result.status == ComponentStatus.NOT_ASSESSED and result.score is None
+        assert result.value == {"genuine_none": True, "direct_corridors": 0, "one_transfer_new_corridors": 0}
+
+        measured = extract_measurements("public_transport", {"components": [result.to_dict()]})
+        assert measured["pt_direct_bus_corridors"]["status"] == "measured"
+        assert measured["pt_direct_bus_corridors"]["value"] == 0
+        assert measured["pt_one_transfer_bus_corridors"]["value"] == 0
+
+    def test_other_unavailable_components_still_carry_no_value(self) -> None:
+        result = not_assessed("x", 1.0, "no data")
+        assert result.value is None and result.score is None
