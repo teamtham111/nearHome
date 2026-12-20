@@ -1217,7 +1217,9 @@ class TestDetoursAreRankedAndPermanent404sAreNotFailures:
 
         class Down(FixedDurationRoutingProvider):
             def get_transit_route(self, origin, destination, departure_time):  # type: ignore[no-untyped-def]
-                raise RoutingProviderError("OneMap routing returned HTTP 500", "FIXED_STUB", http_status=500, retryable=True)
+                raise RoutingProviderError(
+                    "OneMap routing returned HTTP 500", "FIXED_STUB", http_status=500, retryable=True
+                )
 
         result = compute_access(1.3204, 103.9318, Down(minutes=3.0, distance_metres=300), strict_incomplete=True)
         assert result.status == ComponentStatus.PARTIALLY_ASSESSED
