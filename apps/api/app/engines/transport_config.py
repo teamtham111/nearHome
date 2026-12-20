@@ -50,7 +50,13 @@ class PublicTransportConfig:
     #   "unrank_block": any flagged walk makes the block incomplete.
     #   "drop_stop":    never; the result stays complete if no routing
     #                   request failed.
-    walking_detour_policy: str = "hybrid"
+    #   "hybrid_routed": the "hybrid" test, but the block is never unranked:
+    #                   where "hybrid" would unrank it, the flagged bus
+    #                   stops keep their routed walk time (default).
+    walking_detour_policy: str = "hybrid_routed"
+    # A feeder journey OneMap cannot route (HTTP 404) between a bus stop and a station closer than this is
+    # treated as a walk from the stop to the station entrance.
+    feeder_adjacent_max_metres: float = 50.0
     walking_detour_unrank_bus_share: float = 0.5
 
     max_access_points_evaluated: int = 8

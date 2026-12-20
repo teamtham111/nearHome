@@ -116,13 +116,31 @@ and never ranked. A validated entry, routes that returned but none validated,
 and a definitive "no route" answer are final.
 
 **Walking detours** (implausibly long routed walks; ratio 3.0 and a 600 m
-floor) are counted separately from failed requests. The flagged stop or
-station is always dropped; no walk is invented. `walking_detour_policy`
-decides whether the block is also incomplete and unranked: `hybrid` (default)
-does so only when the nearest candidate bus stop by straight line is flagged
-or half or more of the candidate bus stops are flagged; `drop_stop` never
-does; `unrank_block` does for any flagged walk. Flagged rail stations are only
-dropped.
+floor) are counted separately from failed requests. A flagged station is
+always dropped; no walk is invented for it. `walking_detour_policy` decides
+what a flagged bus-stop walk does: `hybrid_routed` (default, `pt-9`) applies
+the `hybrid` test (the nearest candidate bus stop by straight line is flagged,
+or half or more of the candidate bus stops are flagged) but never unranks the
+block: when the test is met, the flagged bus stops keep their routed walk
+time, however long, so the block ranks where its real walk puts it (usually
+near the bottom). Otherwise a flagged stop is dropped and the block is
+unchanged. The flag stays in the evidence (`walking_detours`, with
+`kept_routed_walk`). `hybrid` and `unrank_block` (which make the block
+incomplete and unranked) and `drop_stop` remain available.
+
+**Permanent 404 for a feeder pair** (`pt-9`). OneMap answers HTTP 404 for a
+journey it cannot route, for example between a bus stop and the station it
+stands beside. That is a permanent answer, not a failed request: the pair is
+dropped (listed in `dropped_feeder_pairs`) and does not make the block
+incomplete. If the stop is under `feeder_adjacent_max_metres` (50 m) from the
+station and the station is not already a direct walk, the block gets a direct
+walk entry to it: the routed walk to the stop plus the straight-line gap at the
+same walking pace.
+
+**Genuine nothing ranks last.** A block with no bus stop in the 400 m
+coverage catchment, or no qualifying rail entry, measures 0 corridors or 0
+stations rather than being unavailable (the marker is kept on the unassessed
+component; before `pt-9` the component constructor wrongly cleared it).
 
 **Nearest-plus-road-diverse first batch** (major-road drive time,
 `drive-baseline-6`). The free baseline routes entries in batches of 10,

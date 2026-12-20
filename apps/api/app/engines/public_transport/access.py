@@ -8,6 +8,7 @@ shortlisted geographically, then confirmed with routed results.
 
 from __future__ import annotations
 
+from dataclasses import replace
 from typing import Any
 
 from app.adapters.reference_data import ReferenceDataStore, haversine_m
@@ -73,9 +74,7 @@ def _frequency_for_corridors(
                 "scheduled_frequency_max_minutes": round(max_interval, 1),
                 "scheduled_frequency_midpoint_minutes": round(midpoint, 1),
                 "scheduled_wait_proxy_minutes": round(wait_proxy, 1),
-                "services": [
-                    {"service": key[0], "direction": key[1]} for key in sorted(keys)
-                ],
+                "services": [{"service": key[0], "direction": key[1]} for key in sorted(keys)],
             }
         )
     return sorted(results, key=lambda item: item["scheduled_wait_proxy_minutes"])
@@ -102,9 +101,7 @@ def _walk_entry(stop: Any, route: RouteResult, corridor: dict[str, Any]) -> dict
     }
 
 
-def _direct_rail_entry(
-    station: Any, route: RouteResult, config: PublicTransportConfig
-) -> dict[str, Any]:
+def _direct_rail_entry(station: Any, route: RouteResult, config: PublicTransportConfig) -> dict[str, Any]:
     walk = route.duration_minutes
     return {
         "physical_station_id": station.station_name,
@@ -201,7 +198,7 @@ def _feeder_entry(
     }
 
 
-DETOUR_POLICIES = ("hybrid", "drop_stop", "unrank_block")
+DETOUR_POLICIES = ("hybrid", "drop_stop", "unrank_block", "hybrid_routed")
 
 
 def detour_unrank_reason(
@@ -217,13 +214,17 @@ def detour_unrank_reason(
 
     * ``drop_stop``: never.
     * ``unrank_block``: any flagged walk.
-    * ``hybrid`` (default): only when the nearest candidate bus stop by
+    * ``hybrid``: only when the nearest candidate bus stop by
       straight line is flagged, or when at least ``unrank_share`` of the
       candidate bus stops are flagged. A flagged stop that is neither the
       nearest nor part of such a share is a far, replaceable option, so the
       remaining stops still describe the block; losing the nearest stop or
       most of them means the best entry may be missing. Flagged rail stations
       are dropped only.
+    * ``hybrid_routed`` (default): the same test as ``hybrid``, but the block
+      is never unranked. Where ``hybrid`` would unrank, the flagged bus stops
+      keep their routed walk (see ``keeps_detour_walks``), so the block ranks
+      where its real walk puts it. The reason is still returned for evidence.
     """
     if policy not in DETOUR_POLICIES:
         raise ValueError(f"Unknown walking_detour_policy {policy!r}; expected one of {DETOUR_POLICIES}")
@@ -239,6 +240,11 @@ def detour_unrank_reason(
     if len(flagged_bus) >= unrank_share * len(bus_candidates):
         return "half_or_more_bus_stops_flagged"
     return None
+
+
+def keeps_detour_walks(policy: str, detour_reason: str | None) -> bool:
+    """True when flagged bus-stop walks are used with their routed time instead of dropped."""
+    return policy == "hybrid_routed" and detour_reason is not None
 
 
 def _failed_component(weight: float, attempts: int, failures: int) -> ComponentResult | None:
@@ -307,6 +313,7 @@ def compute_access(
     network = get_bus_network(config.corridor_overlap_threshold)
 
     walk_routes: dict[str, RouteResult] = {}
+    flagged_bus_routes: dict[str, RouteResult] = {}
     walk_targets: list[tuple[str, Any]] = [("bus", stop) for stop in bus_candidates]
     walk_targets.extend(
         ("station", station)
@@ -351,23 +358,45 @@ def compute_access(
                     "code": getattr(target, "stop_code", None) or getattr(target, "station_name", None),
                     "straight_line_metres": round(straight),
                     "routed_walk_metres": route.distance_metres,
+                    "routed_walk_minutes": route.duration_minutes,
                     "ratio": round(route.distance_metres / max(straight, 1.0), 1),
                 }
             )
+            if kind == "bus":
+                flagged_bus_routes[target.stop_code] = route
             continue
         if kind == "bus":
             walk_routes[target.stop_code] = route
         elif route.duration_minutes <= config.max_practical_walk_minutes:
             direct_rail_entries.append(_direct_rail_entry(target, route, config))
 
+    # Whether flagged detours make the result incomplete depends on the
+    # walking-detour policy; a failed request always does.
+    detour_reason = detour_unrank_reason(
+        config.walking_detour_policy, bus_candidates, walking_detours, config.walking_detour_unrank_bus_share
+    )
+    kept_detour_stops: set[str] = set()
+    if keeps_detour_walks(config.walking_detour_policy, detour_reason):
+        # The block's nearest (or most) bus stops are flagged. Using only the rest would drop its real
+        # access, so the routed walks are kept, however long. A long walk gives a high access cost and
+        # the block ranks near the bottom, which is where its real access puts it.
+        walk_routes.update(flagged_bus_routes)
+        kept_detour_stops = set(flagged_bus_routes)
+        for item in walking_detours:
+            if item["kind"] == "bus_stop" and item["code"] in kept_detour_stops:
+                item["kept_routed_walk"] = True
+
+    def walkable(stop_code: str) -> bool:
+        route = walk_routes.get(stop_code)
+        if route is None:
+            return False
+        return stop_code in kept_detour_stops or route.duration_minutes <= config.max_bus_stop_access_walk_minutes
+
     usable_corridors_by_stop: dict[str, list[dict[str, Any]]] = {}
     if LtaBusDataStore.is_usable():
         for stop in bus_candidates:
             usable_corridors_by_stop[stop.stop_code] = _frequency_for_corridors(stop.stop_code, config, network)
-            if (
-                stop.stop_code in walk_routes
-                and walk_routes[stop.stop_code].duration_minutes <= config.max_bus_stop_access_walk_minutes
-            ):
+            if walkable(stop.stop_code):
                 walkable_stop_evidence.append(
                     {
                         "path_type": "walk_to_bus_stop",
@@ -389,15 +418,14 @@ def compute_access(
                 )
 
     rail_for_feeders = [
-        station
-        for station in station_candidates
-        if station.latitude is not None and station.longitude is not None
+        station for station in station_candidates if station.latitude is not None and station.longitude is not None
     ]
+    dropped_feeder_pairs: list[dict[str, Any]] = []
     feeder_pairs = 0
     feeder_targets: list[tuple[Any, Any, RouteResult, list[dict[str, Any]]]] = []
     for stop in bus_candidates:
         walk_route = walk_routes.get(stop.stop_code)
-        if walk_route is None or walk_route.duration_minutes > config.max_bus_stop_access_walk_minutes:
+        if walk_route is None or not walkable(stop.stop_code):
             continue
         corridors = usable_corridors_by_stop.get(stop.stop_code, [])
         if not corridors:
@@ -431,6 +459,39 @@ def compute_access(
         strict=True,
     ):
         if outcome.result is None:
+            if getattr(outcome.error, "http_status", None) == 404:
+                # OneMap answers 404 for a pair it cannot route (typically a stop beside the station). That is
+                # a permanent answer, not a failed request: the pair is dropped, and a stop at the station is
+                # a walk from the stop to the station entrance.
+                gap = haversine_m(stop.latitude, stop.longitude, station.latitude, station.longitude)
+                dropped_feeder_pairs.append(
+                    {
+                        "bus_stop_code": stop.stop_code,
+                        "station": station.station_name,
+                        "straight_line_metres": round(gap),
+                    }
+                )
+                if gap < config.feeder_adjacent_max_metres and station.station_name not in {
+                    entry["station_name"] for entry in direct_rail_entries
+                }:
+                    pace = (
+                        walk_route.distance_metres / walk_route.duration_minutes
+                        if walk_route.duration_minutes > 0 and walk_route.distance_metres > 0
+                        else 80.0
+                    )
+                    extra = gap / pace
+                    entry = _direct_rail_entry(
+                        station,
+                        replace(
+                            walk_route,
+                            duration_minutes=round(walk_route.duration_minutes + extra, 1),
+                            distance_metres=round(walk_route.distance_metres + gap),
+                        ),
+                        config,
+                    )
+                    entry["via_adjacent_stop_code"] = stop.stop_code
+                    direct_rail_entries.append(entry)
+                continue
             failures += 1
             retryable_failures += _is_retryable_error(outcome.error)
             continue
@@ -447,8 +508,7 @@ def compute_access(
         matching = [
             corridor
             for corridor in corridors
-            if not service_names
-            or any(service["service"] in service_names for service in corridor["services"])
+            if not service_names or any(service["service"] in service_names for service in corridor["services"])
         ]
         if not matching:
             continue
@@ -467,24 +527,22 @@ def compute_access(
         }
         return failure_result
 
-    # Whether a flagged detour makes the result incomplete depends on the
-    # walking-detour policy; a failed request always does.
-    detour_reason = detour_unrank_reason(
-        config.walking_detour_policy, bus_candidates, walking_detours, config.walking_detour_unrank_bus_share
-    )
-    detours_make_incomplete = detour_reason is not None
+    detours_make_incomplete = detour_reason is not None and config.walking_detour_policy != "hybrid_routed"
     incomplete_requests = failures + (len(walking_detours) if detours_make_incomplete else 0)
-    incomplete_note = (
-        f"Based on incomplete routing data: {failures} routing request(s) still failed after one retry."
-    )
+    incomplete_note = f"Based on incomplete routing data: {failures} routing request(s) still failed after one retry."
+    kept = sum(1 for item in walking_detours if item.get("kept_routed_walk"))
     detour_note = (
-        f"{len(walking_detours)} routed walk(s) were implausibly long for their straight-line distance "
-        "and were not used; those stops/stations are treated as unavailable, not given an invented walk time."
+        f"{len(walking_detours)} routed walk(s) were implausibly long for their straight-line distance; "
+        f"{len(walking_detours) - kept} were not used and are treated as unavailable, not given an invented walk time."
     )
+    if kept:
+        detour_note += (
+            f" {kept} flagged bus-stop walk(s) were kept at their routed time because the nearest or most "
+            "bus stops are flagged; the block ranks on that real walk."
+        )
     if detours_make_incomplete:
         detour_note += (
-            " The result is incomplete because of this and is not ranked "
-            f"({detour_reason.replace('_', ' ')})."
+            f" The result is incomplete because of this and is not ranked ({detour_reason.replace('_', ' ')})."
         )
     if incomplete_requests and (strict_incomplete or not all_paths):
         result_status = ComponentStatus.PARTIALLY_ASSESSED
@@ -528,9 +586,7 @@ def compute_access(
 
     best_bus = min(bus_entries, key=lambda item: item["generalised_access_cost"]) if bus_entries else None
     best_direct = (
-        min(direct_rail_entries, key=lambda item: item["generalised_access_cost"])
-        if direct_rail_entries
-        else None
+        min(direct_rail_entries, key=lambda item: item["generalised_access_cost"]) if direct_rail_entries else None
     )
     best_feeder = min(feeder_entries, key=lambda item: item["generalised_access_cost"]) if feeder_entries else None
     selected = min(all_paths, key=lambda item: item["generalised_access_cost"])
@@ -541,8 +597,7 @@ def compute_access(
         tie_candidates = [
             entry
             for entry in practical_rail
-            if entry["generalised_access_cost"]
-            <= best_rail_cost + config.access_station_tie_margin_generalised_minutes
+            if entry["generalised_access_cost"] <= best_rail_cost + config.access_station_tie_margin_generalised_minutes
         ]
         primary_rail = min(tie_candidates, key=lambda item: item["total_expected_minutes"])
         for entry in practical_rail:
@@ -564,15 +619,14 @@ def compute_access(
         "routing_incomplete_requests": incomplete_requests,
         "walking_detours": walking_detours,
         "detour_unrank_reason": detour_reason,
+        "dropped_feeder_pairs": dropped_feeder_pairs,
     }
     score = round(_score_access_cost(selected["generalised_access_cost"], config), 1)
     limitations: list[str] = []
     if not direct_rail_entries and not feeder_entries:
         limitations.append("No practical rail-entry path was confirmed; Access relies on bus entry.")
     if failures and strict_incomplete:
-        limitations.append(
-            f"{failures} routing request(s) failed; Access is incomplete and excluded from rankings."
-        )
+        limitations.append(f"{failures} routing request(s) failed; Access is incomplete and excluded from rankings.")
     elif failures:
         limitations.append(incomplete_note)
     if walking_detours:
