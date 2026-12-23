@@ -10,7 +10,7 @@ import {
   smartPaste,
   startEnrichment,
 } from "./api";
-import { buildSmartPasteRequest } from "./smart-paste";
+import { isOnlyLink } from "./smart-paste";
 
 function jsonResponse(body: unknown): Response {
   return {
@@ -62,19 +62,16 @@ describe("API request timeouts", () => {
     await expect(request).resolves.toMatchObject({ session_id: "session-1" });
   });
 
-  it.each([
-    ["pasted text", { sourceType: "text" as const, rawText: "4-room HDB flat" }],
-    ["listing URL", { sourceType: "url" as const, sourceUrl: "https://www.propertyguru.com.sg/listing/123" }],
-  ])("allows Smart Paste %s to run past the normal timeout", async (_kind, body) => {
+  it("allows Smart Paste to run past the normal timeout", async () => {
     const { fetchMock, resolveResponse } = pendingFetch();
-    const request = smartPaste("session-1", body);
+    const request = smartPaste("session-1", { sourceType: "text", rawText: "4-room HDB flat" });
     const signal = fetchMock.mock.calls[0][1]?.signal as AbortSignal;
 
     expect(window.setTimeout).toHaveBeenLastCalledWith(expect.any(Function), LONG_RUNNING_REQUEST_TIMEOUT_MS);
     await vi.advanceTimersByTimeAsync(DEFAULT_REQUEST_TIMEOUT_MS + 1);
     expect(signal.aborted).toBe(false);
 
-    resolveResponse(jsonResponse({ listing_input_id: "listing-1", candidates: {}, extraction_warnings: [], agent_claims: [], sourceType: body.sourceType, sourceUrl: null }));
+    resolveResponse(jsonResponse({ listing_input_id: "listing-1", candidates: {}, extraction_warnings: [], agent_claims: [], sourceType: "text" }));
     await expect(request).resolves.toMatchObject({ listing_input_id: "listing-1" });
   });
 
@@ -147,27 +144,16 @@ describe("ComparisonResponse shape", () => {
   });
 });
 
-describe("Smart Paste request classification", () => {
-  it("uses sourceUrl for a complete PropertyGuru URL", () => {
-    expect(buildSmartPasteRequest(" https://www.propertyguru.com.sg/listing/123 ")).toEqual({
-      sourceType: "url",
-      sourceUrl: "https://www.propertyguru.com.sg/listing/123",
-    });
-  });
+describe("Smart Paste link check", () => {
+  it.each([" https://www.propertyguru.com.sg/listing/123 ", "http://99.co/x", "www.99.co/singapore/sale/1"])(
+    "recognises %s as only a link",
+    (input) => expect(isOnlyLink(input)).toBe(true),
+  );
 
-  it("keeps ordinary copied text as rawText", () => {
-    expect(buildSmartPasteRequest("Asking Price: S$928,000\n4-room HDB flat")).toEqual({
-      sourceType: "text",
-      rawText: "Asking Price: S$928,000\n4-room HDB flat",
-    });
-  });
-
-  it("passes unsupported absolute URLs to the server for a clear validation error", () => {
-    expect(buildSmartPasteRequest("https://example.com/listing/123")).toEqual({
-      sourceType: "url",
-      sourceUrl: "https://example.com/listing/123",
-    });
-  });
+  it.each(["", "Asking Price: S$928,000\n4-room HDB flat", "https://www.99.co/1\n4-room HDB flat"])(
+    "accepts copied text: %s",
+    (input) => expect(isOnlyLink(input)).toBe(false),
+  );
 });
 
 describe("API error parsing", () => {

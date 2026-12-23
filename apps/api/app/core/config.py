@@ -60,20 +60,6 @@ class Settings(BaseSettings):
     max_enrichment_job_attempts: int = 3
     enrichment_job_stale_seconds: int = 660
 
-    enable_playwright_fallback: bool = True
-    playwright_timeout_seconds: int = 25
-    playwright_max_concurrency: int = 1
-    # System user for the browser process. Set in the API image, where the API
-    # runs as root; empty runs the browser as the current user.
-    playwright_run_as_user: str = ""
-    # Listing links fetched at the same time. Keep it below Cloud Run's
-    # concurrency so slow pages always leave room for other requests.
-    smart_paste_max_concurrent_url_fetches: int = 2
-    # Disabled by default. When explicitly enabled on a tagged test revision,
-    # this exposes only fixed, non-sensitive egress diagnostics behind a token.
-    enable_egress_diagnostics: bool = False
-    egress_diagnostics_token: str = ""
-
     google_maps_api_key: str = ""
     fair_price_model_artifact_path: str = ""
     onemap_email: str = ""
@@ -258,10 +244,6 @@ class Settings(BaseSettings):
             problems.append("MAX_CONCURRENT_ENRICHMENTS must be at least 1")
         if self.route_request_concurrency < 1:
             problems.append("ROUTE_REQUEST_CONCURRENCY must be at least 1")
-        if self.smart_paste_max_concurrent_url_fetches < 1:
-            problems.append("SMART_PASTE_MAX_CONCURRENT_URL_FETCHES must be at least 1")
-        if self.playwright_timeout_seconds < 1 or self.playwright_max_concurrency < 1:
-            problems.append("Playwright timeout and concurrency must both be at least 1")
         if not self.is_production:
             if problems:
                 raise RuntimeError("Invalid runtime configuration: " + "; ".join(problems))
@@ -306,11 +288,6 @@ class Settings(BaseSettings):
                 problems.append(f"{name} is required when APP_ENV=production")
         if self.enrichment_worker_url and not self.enrichment_worker_url.startswith("https://"):
             problems.append("ENRICHMENT_WORKER_URL must be an HTTPS URL")
-        if self.enable_egress_diagnostics and len(self.egress_diagnostics_token) < 32:
-            problems.append(
-                "EGRESS_DIAGNOSTICS_TOKEN must be a unique value of at least 32 characters when diagnostics are enabled"
-            )
-
         if problems:
             raise RuntimeError("Invalid production configuration: " + "; ".join(problems))
 

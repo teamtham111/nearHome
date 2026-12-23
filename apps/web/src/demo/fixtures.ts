@@ -267,7 +267,7 @@ export function mockDemoApi<T>(path: string, init?: RequestInit): T | undefined 
     const fields = { display_name: listing.display_name, address: listing.address, asking_price: listing.asking_price, floor_area_sqm: listing.floor_area_sqm, flat_type: listing.flat_type, flat_type_raw: listing.flat_type, flat_model: listing.flat_model, remaining_lease_years: listing.remaining_lease_years };
     state.pending_listing = fields;
     saveState(state);
-    value = { listing_input_id: `demo-input-${state.listings.length + 1}`, suggested_values: fields, candidates: {}, evidence_by_field: {}, field_sources: {}, extraction_warnings: [], agent_claims: [], sourceType: "text", sourceUrl: null };
+    value = { listing_input_id: `demo-input-${state.listings.length + 1}`, suggested_values: fields, candidates: {}, evidence_by_field: {}, field_sources: {}, extraction_warnings: [], agent_claims: [], sourceType: "text" };
   } else if (path.includes("/api/v1/sessions/demo-session/listings/confirm") && method === "POST") {
     const fields = state.pending_listing ?? body;
     const listing = listings[state.listings.length] ?? listings[1];

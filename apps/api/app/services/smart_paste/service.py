@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import copy
+import re
 from datetime import UTC, datetime, timedelta
 from uuid import UUID
 
@@ -16,10 +17,12 @@ from app.core.utils import content_hash
 from app.models.orm import ExtractionAttemptORM, ListingInputORM
 from app.repositories.mappers import listing_input_from_orm
 from app.services.smart_paste.preparation import prepare_paste_text
-from app.services.smart_paste.retrieval import retrieve_listing_content
 from app.services.smart_paste.validation import validate_extraction_candidates
 
 logger = get_logger(__name__)
+
+# The whole input is one web address, with nothing copied from the page.
+_LINK_ONLY = re.compile(r"(?:https?://|www\.)\S+", re.IGNORECASE)
 
 
 class SmartPasteService:
@@ -34,26 +37,18 @@ class SmartPasteService:
         session_id: UUID,
         text: str,
         source_label: str | None = None,
-        source_url: str | None = None,
-        source_type: str = "text",
     ):
         original_text = text.strip() if text else ""
-        if source_type == "url":
-            if not source_url or not source_url.strip():
-                raise ValueError("A listing URL is required")
-            if settings.app_env == "development":
-                logger.info("SMART_PASTE_INPUT_RECEIVED", source_type="url")
-            retrieved = retrieve_listing_content(source_url)
-            source_url = retrieved.source_url
-            original_text = source_url
-            text = retrieved.cleaned_text #final text
-        else:
-            if not text or not text.strip():
-                raise ValueError("Paste content cannot be empty")
-            if len(text) > self.MAX_LENGTH:
-                raise ValueError(f"Paste exceeds maximum length of {self.MAX_LENGTH}")
-            if settings.app_env == "development":
-                logger.info("SMART_PASTE_INPUT_RECEIVED", source_type="text", character_count=len(text))
+        if not original_text:
+            raise ValueError("Paste content cannot be empty")
+        if _LINK_ONLY.fullmatch(original_text):
+            raise ValueError(
+                "That is a link. Open the listing, select all, copy, and paste the whole page here instead."
+            )
+        if len(text) > self.MAX_LENGTH:
+            raise ValueError(f"Paste exceeds maximum length of {self.MAX_LENGTH}")
+        if settings.app_env == "development":
+            logger.info("SMART_PASTE_INPUT_RECEIVED", character_count=len(text))
 
         cleaned, prep_warnings = prepare_paste_text(text)
         if len(cleaned) < self.MIN_LENGTH:
@@ -66,7 +61,6 @@ class SmartPasteService:
             original_text=original_text,
             cleaned=cleaned,
             source_label=source_label,
-            source_url=source_url,
         )
         if reused is not None:
             return reused, False
@@ -76,7 +70,6 @@ class SmartPasteService:
             original_text=original_text,
             cleaned_text=cleaned,
             source_label=source_label,
-            source_url=source_url,
             character_count=len(original_text),
             content_hash=content_hash(original_text),
             cleaned_content_hash=cleaned_hash,
@@ -131,7 +124,6 @@ class SmartPasteService:
             extraction_warnings=all_warnings,
             agent_claims=llm_result.agent_claims,
             source_label=source_label,
-            source_url=source_url,
             property_category=llm_result.property_category,
             input_method="smart_paste",
             pipeline_version=settings.smart_paste_pipeline_version,
@@ -153,7 +145,6 @@ class SmartPasteService:
         original_text: str,
         cleaned: str,
         source_label: str | None,
-        source_url: str | None,
     ):
         """Copy a recent extraction of the identical cleaned text instead of calling the LLM again.
 
@@ -187,7 +178,6 @@ class SmartPasteService:
             original_text=original_text,
             cleaned_text=cleaned,
             source_label=source_label,
-            source_url=source_url,
             character_count=len(original_text),
             content_hash=content_hash(original_text),
             cleaned_content_hash=cleaned_hash,
@@ -208,7 +198,6 @@ class SmartPasteService:
             extraction_warnings=list(previous.extraction_warnings or []),
             agent_claims=copy.deepcopy(previous.agent_claims or []),
             source_label=source_label,
-            source_url=source_url,
             property_category=previous.property_category,
             input_method="smart_paste",
             pipeline_version=settings.smart_paste_pipeline_version,

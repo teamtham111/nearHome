@@ -41,8 +41,8 @@ Run **one command per line**. Do not paste `# comment` suffixes — zsh will bre
 If you see `Address already in use` on port 8000, an API instance is already running — open http://localhost:3000 instead of starting another.
 
 If Smart Paste shows `Load failed`, inspect the API terminal first. The API must be started
-from `apps/api/.venv` (as above), because live Smart Paste requires the installed `groq` and
-`playwright` packages. Restart the API after activating the environment; otherwise a system
+from `apps/api/.venv` (as above), because live Smart Paste requires the installed `groq`
+package. Restart the API after activating the environment; otherwise a system
 Python process can return a generic browser fetch error while logging `ModuleNotFoundError`.
 
 ### With Docker
@@ -191,17 +191,10 @@ LLM_API_KEY=<Gemini API key>
 
 For another OpenAI-compatible API, set `LLM_PROVIDER=openai_compatible` with its `LLM_API_KEY`, `LLM_MODEL`, and `LLM_BASE_URL`. Keep the key on the API server; never expose it through a `NEXT_PUBLIC_*` variable. Groq can continue using the legacy `GROQ_API_KEY` and `GROQ_MODEL` variables. To use Gemini on Cloud Run, set `LLM_PROVIDER=gemini` and point `LLM_API_KEY_SECRET_NAME` at the Secret Manager secret containing the Gemini API key before running both deployment scripts.
 
-Smart Paste also accepts PropertyGuru and 99.co Singapore listing URLs. NearHome retrieves and
-sanitises the public page on the API server before sending bounded listing evidence to the
-configured LLM provider. An
-access-denied, CAPTCHA or JavaScript-shell response triggers a bounded headless-browser retry when
-appropriate; an unusable page still returns a copy-and-paste fallback. Normal Cloudflare CSP
-references on a successfully rendered listing are not treated as a block, and no CAPTCHA or
-access-control bypass is attempted.
+Smart Paste reads copied listing text only. NearHome does not open listing links.
 
-The web app allows Smart Paste up to two minutes to complete because URL retrieval and a bounded
-headless-browser fallback can run before LLM extraction. Other interactive API calls keep their
-shorter timeout, so a slow Smart Paste request does not change ordinary form behaviour.
+The web app allows Smart Paste up to two minutes to complete because LLM extraction can be slow.
+Other interactive API calls keep their shorter timeout.
 
 If a provider rejects a generated object for omitting required JSON-schema fields, NearHome makes
 one bounded retry with an explicit schema-repair instruction. In development, any remaining

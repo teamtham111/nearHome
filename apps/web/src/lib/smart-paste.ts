@@ -1,16 +1,4 @@
-export type SmartPasteRequest =
-  | { sourceType: "url"; sourceUrl: string }
-  | { sourceType: "text"; rawText: string };
-
-export function buildSmartPasteRequest(input: string): SmartPasteRequest {
-  const trimmed = input.trim();
-  try {
-    const url = new URL(trimmed);
-    if (url.protocol === "http:" || url.protocol === "https:") {
-      return { sourceType: "url", sourceUrl: trimmed };
-    }
-  } catch {
-    // Ordinary copied listing text is expected to be non-URL input.
-  }
-  return { sourceType: "text", rawText: input };
+/** Whether the input is just a web address, with nothing copied from the page. */
+export function isOnlyLink(input: string): boolean {
+  return /^(?:https?:\/\/|www\.)\S+$/i.test(input.trim());
 }

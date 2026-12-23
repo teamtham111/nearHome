@@ -533,3 +533,26 @@ def test_groq_extract_sends_reasoning_effort_and_completion_cap(monkeypatch):
     assert completions.kwargs["reasoning_effort"] == groq_module.GROQ_REASONING_EFFORT
     assert completions.kwargs["max_completion_tokens"] == groq_module.GROQ_MAX_COMPLETION_TOKENS
     assert len(completions.kwargs["messages"][1]["content"]) == groq_module.MAX_LLM_CONTENT_CHARS
+
+
+@pytest.mark.parametrize(
+    "link", ["https://www.propertyguru.com.sg/listing/hdb-for-sale-12345678", " www.99.co/singapore/sale/hdb-1234567 "]
+)
+def test_pasted_link_is_refused_without_calling_the_llm(monkeypatch, link):
+    from uuid import uuid4
+
+    from app.services.smart_paste import service
+
+    monkeypatch.setattr(service, "get_llm_adapter", lambda: pytest.fail("the LLM must not be called for a link"))
+    with pytest.raises(ValueError, match="paste the whole page"):
+        service.SmartPasteService(None).extract(uuid4(), link)
+
+
+def test_api_no_longer_accepts_listing_urls():
+    from pydantic import ValidationError
+
+    from app.schemas.comparison import SmartPasteInput
+
+    with pytest.raises(ValidationError):
+        SmartPasteInput.model_validate({"sourceType": "url", "sourceUrl": "https://www.99.co/1"})
+    assert SmartPasteInput.model_validate({"sourceType": "text", "rawText": "Copied page"}).raw_text == "Copied page"

@@ -336,8 +336,7 @@ product demo video exists yet; replace it with a compressed, controlled WebM/MP4
 same public directory. It must not autoplay sound and must preserve a useful static fallback.
 
 Supported listing inputs are intentionally limited to what the implementation confirms: copied
-PropertyGuru/99.co text, complete PropertyGuru/99.co Singapore URLs where retrieval is permitted,
-and manual entry. The comparison categories shown are price/affordability, space/property, lease
+PropertyGuru/99.co text, and manual entry. The comparison categories shown are price/affordability, space/property, lease
 and storey, important-location journeys, public transport, driving, schools, fair-price evidence
 and user observations. The page does not claim a standalone amenities assessment.
 
@@ -933,8 +932,7 @@ Example request:
 ```json
 {
   "rawText": "...complete pasted listing text...",
-  "sourceLabel": "PropertyGuru",
-  "sourceUrl": "https://..."
+  "sourceLabel": "PropertyGuru"
 }
 ```
 

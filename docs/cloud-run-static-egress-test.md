@@ -1,5 +1,8 @@
 # Cloud Run static-egress experiment
 
+> **Historical.** Smart Paste no longer fetches listing links, and the diagnostic endpoint and
+> settings described here have been removed.
+
 This is a reversible diagnostic experiment for Smart Paste URL retrieval. It
 routes only the public `nearhome-api` service—the component that performs the
 initial HTTP request and Playwright fallback—through a dedicated Direct VPC

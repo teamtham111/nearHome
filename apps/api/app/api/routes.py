@@ -1,11 +1,10 @@
 """API route handlers."""
 
 from datetime import UTC, datetime, timedelta
-from hmac import compare_digest
 from uuid import UUID, uuid4
 
 import httpx
-from fastapi import APIRouter, Depends, Header, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse
 from redis import Redis
@@ -49,7 +48,6 @@ from app.schemas.enrichment_jobs import EnrichmentJobStartResponse, EnrichmentJo
 from app.services.comparison_service import ComparisonService
 from app.services.enrichment_service import EnrichmentService
 from app.services.observation_service import ObservationService
-from app.services.smart_paste.retrieval import ListingRetrievalError, run_egress_diagnostic
 from app.services.smart_paste.service import SmartPasteService
 
 router = APIRouter(prefix="/api/v1")
@@ -63,22 +61,6 @@ def health() -> HealthResponse:
     return HealthResponse(
         status="ok", demo_mode=settings.demo_mode, git_sha=settings.release_sha, checks={"api": "ok"}
     )
-
-
-@router.get("/internal/egress-diagnostics", include_in_schema=False)
-def egress_diagnostics(x_nearhome_diagnostic_token: str | None = Header(default=None)) -> dict:
-    """Protected, fixed-target egress experiment diagnostics.
-
-    It is absent unless enabled on an explicitly tagged test revision and cannot
-    fetch arbitrary URLs or expose retrieved listing content.
-    """
-    if not settings.enable_egress_diagnostics:
-        raise HTTPException(status_code=404, detail="Not found")
-    if not x_nearhome_diagnostic_token or not compare_digest(
-        x_nearhome_diagnostic_token, settings.egress_diagnostics_token
-    ):
-        raise HTTPException(status_code=401, detail="Unauthorized")
-    return run_egress_diagnostic()
 
 
 @router.get("/ready", response_model=HealthResponse)
@@ -611,27 +593,13 @@ def smart_paste(session_id: UUID, body: SmartPasteInput, db: Session = Depends(g
     if not SessionRepository(db).get_session(session_id):
         raise HTTPException(status_code=404, detail="Session not found")
     service = SmartPasteService(db)
-    source_type = body.source_type or ("url" if body.source_url else "text")
     source_text = body.raw_text or body.text or ""
     try:
         listing_input, used_fallback = service.extract(
             session_id,
             source_text,
             body.source_label,
-            body.source_url,
-            source_type,
         )
-    except ListingRetrievalError as exc:
-        logger.warning(
-            "SMART_PASTE_FAILURE",
-            stage="page_retrieval",
-            error_code=exc.code,
-            provider_status=exc.status_code,
-        )
-        raise HTTPException(
-            status_code=exc.status_code,
-            detail={"code": exc.code, "message": str(exc)},
-        ) from exc
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e)) from e
     except AdapterError as e:
@@ -761,9 +729,9 @@ def smart_paste(session_id: UUID, body: SmartPasteInput, db: Session = Depends(g
         field_evidence = evidence.get(field, [])
         section = field_evidence[0].get("source_section") if field_evidence else None
         field_sources[field] = (
-            flat_type_source(source_type, section)
+            flat_type_source("text", section)
             if field != "raw_listing_subtype"
-            else (flat_type_source(source_type, section) if section else "listing_text")
+            else (flat_type_source("text", section) if section else "listing_text")
         )
     if "flat_model" in suggested:
         model_evidence = evidence.get("flat_model", [])
@@ -774,7 +742,7 @@ def smart_paste(session_id: UUID, body: SmartPasteInput, db: Session = Depends(g
         )
 
     if settings.app_env == "development":
-        logger.info("SMART_PASTE_RESPONSE_RETURNED", source_type=source_type, field_count=len(suggested))
+        logger.info("SMART_PASTE_RESPONSE_RETURNED", field_count=len(suggested))
 
     return {
         "listing_input_id": str(listing_input.listing_input_id),
@@ -800,8 +768,7 @@ def smart_paste(session_id: UUID, body: SmartPasteInput, db: Session = Depends(g
         "extraction_warnings": listing_input.extraction_warnings + reconcile_warnings,
         "agent_claims": listing_input.agent_claims,
         "property_category": listing_input.property_category.value,
-        "sourceType": source_type,
-        "sourceUrl": listing_input.source_url,
+        "sourceType": "text",
     }
 
 

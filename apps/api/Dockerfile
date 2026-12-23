@@ -30,14 +30,6 @@ RUN mkdir -p /app/model-artifacts/fair-price && \
     FAIR_PRICE_MODEL_ARTIFACT_PATH=/app/model-artifacts/fair-price \
     python -m app.engines.fair_price_catboost train --artifact-dir /app/model-artifacts/fair-price
 ENV FAIR_PRICE_MODEL_ARTIFACT_PATH=/app/model-artifacts/fair-price
-# Smart Paste's headless-browser fallback (for pages that block plain HTTP fetches).
-# Installed outside /root so the unprivileged browser user can run it.
-ENV PLAYWRIGHT_BROWSERS_PATH=/opt/playwright-browsers
-RUN playwright install --with-deps chromium
-# The browser opens pages chosen by visitors, so it runs as its own user, which
-# cannot read the API process's environment (and the keys in it).
-RUN useradd --system --user-group --no-create-home --shell /usr/sbin/nologin nearhome-browser
-ENV PLAYWRIGHT_RUN_AS_USER=nearhome-browser
 RUN chmod +x /app/scripts/start-api.sh
 ENV TMPDIR=/tmp
 
