@@ -9,7 +9,7 @@ raising a cap.
 
 | Provider | What calls it | Free allowance | Guard |
 | --- | --- | --- | --- |
-| Gemini (Smart Paste) | 1 call per paste (a schema retry can add a second for Groq-style providers) | Paid from prepaid credit (the Flash free tier is about 20 a day) | Counted, not capped, by default (`LLM_DAILY_REQUEST_CAP=-1`; set 16 to stay in the free tier); identical text reused for `SMART_PASTE_REUSE_DAYS` (30); `SMART_PASTE_DAILY_CAP_PER_SESSION` (15) |
+| Gemini (Smart Paste) | 1 call per paste (a schema retry can add a second for Groq-style providers) | Paid from prepaid credit (the Flash free tier is about 20 a day) | Counted, not capped, by default (`LLM_DAILY_REQUEST_CAP=-1`; set 16 to stay in the free tier); identical text reused for `SMART_PASTE_REUSE_DAYS` (30); `SMART_PASTE_DAILY_CAP_PER_SESSION` (15) and `SMART_PASTE_DAILY_CAP_PER_CLIENT` (60 per network address, across comparisons) |
 | Mapbox `driving-traffic` | Saved-place drives (1 per home and place); the nationwide block run (separate cap) | 100,000 a month per account | `MAPBOX_JOURNEYS_MONTHLY_REQUEST_CAP` (30,000) on the shared counter; journeys reused for `JOURNEY_CACHE_MAX_AGE_DAYS` (14) |
 | Google Routes | Only if `GOOGLE_DRIVING_EVIDENCE_ENABLED=true` or `JOURNEY_ROUTING_PROVIDER=google` | Compute Routes 10,000 Essentials / 5,000 Pro a month; Route Matrix the same, per element | `GOOGLE_ROUTES_MONTHLY_REQUEST_CAP` (4,000), `GOOGLE_ROUTE_MATRIX_MONTHLY_ELEMENT_CAP` (4,000) |
 | Google Places | Only if `PLACES_ENDPOINTS_ENABLED=true` (the web app does not use it) | 10,000 a month | `GOOGLE_PLACES_MONTHLY_REQUEST_CAP` (8,000) |

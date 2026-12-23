@@ -180,8 +180,10 @@ CORS_ORIGINS=https://<your-project>.vercel.app \
 ```
 
 The service uses request-based CPU allocation, `min-instances=0`,
-`max-instances=1`, `concurrency=1`, `1` CPU, `2Gi` memory, and a 600-second
-request timeout. Cloud Run injects `PORT`; the container listens on
+`max-instances=1`, `concurrency=4`, `1` CPU, `2Gi` memory, and a 600-second
+request timeout. At most two listing links are fetched at once
+(`SMART_PASTE_MAX_CONCURRENT_URL_FETCHES=2`), so slow pages cannot take every
+request slot. Cloud Run injects `PORT`; the container listens on
 `0.0.0.0:${PORT:-8080}` with one Uvicorn worker, as required by the [Cloud Run
 container contract](https://cloud.google.com/run/docs/container-contract).
 
@@ -310,8 +312,8 @@ Then use an incognito window for this controlled-beta checklist:
 `ENRICHMENT_JOB_STALE_SECONDS=660`,
 `MAX_CONCURRENT_ENRICHMENTS=1`,
 `ENABLE_PLAYWRIGHT_FALLBACK=true`, `PLAYWRIGHT_TIMEOUT_SECONDS=25`,
-`PLAYWRIGHT_MAX_CONCURRENCY=1`, `DATABASE_POOL_SIZE=3`,
-`DATABASE_MAX_OVERFLOW=2`, and `DATABASE_POOL_RECYCLE_SECONDS=300`.
+`PLAYWRIGHT_MAX_CONCURRENCY=1`, `SMART_PASTE_MAX_CONCURRENT_URL_FETCHES=2`,
+`DATABASE_POOL_SIZE=3`, `DATABASE_MAX_OVERFLOW=5` (2 on the worker), and `DATABASE_POOL_RECYCLE_SECONDS=300`.
 
 ### Google Secret Manager values
 

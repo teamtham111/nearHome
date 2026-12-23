@@ -103,13 +103,13 @@ def test_url_orchestration_retrieves_content_before_calling_grok(monkeypatch):
 
 
 def _mock_client(monkeypatch, handler):
-    real_client = httpx.Client
+    real_client = httpx.AsyncClient
 
     def factory(*args, **kwargs):
         kwargs["transport"] = httpx.MockTransport(handler)
         return real_client(*args, **kwargs)
 
-    monkeypatch.setattr(retrieval.httpx, "Client", factory)
+    monkeypatch.setattr(retrieval.httpx, "AsyncClient", factory)
 
 
 def test_valid_listing_page_extracts_metadata_and_visible_listing_text(monkeypatch):
@@ -171,6 +171,14 @@ def test_any_public_listing_site_url_is_accepted(url):
         ("http://10.0.0.5/listing/123", "UNSUPPORTED_LISTING_URL"),
         ("http://[::1]/listing/123", "UNSUPPORTED_LISTING_URL"),
         ("http://service.internal/listing/123", "UNSUPPORTED_LISTING_URL"),
+        # Other spellings of private IPv4 addresses that resolvers accept.
+        ("http://127.1/", "UNSUPPORTED_LISTING_URL"),
+        ("http://2130706433/", "UNSUPPORTED_LISTING_URL"),
+        ("http://0x7f000001/", "UNSUPPORTED_LISTING_URL"),
+        ("http://2852039166/", "UNSUPPORTED_LISTING_URL"),
+        ("http://100.100.100.200/", "UNSUPPORTED_LISTING_URL"),
+        ("http://[::ffff:10.0.0.1]/", "UNSUPPORTED_LISTING_URL"),
+        ("http://metadata/", "UNSUPPORTED_LISTING_URL"),
     ],
 )
 def test_invalid_or_unsafe_urls_are_rejected(url, code):
@@ -318,61 +326,12 @@ def test_original_http_error_surfaces_when_headless_fallback_also_fails(monkeypa
     assert "could not access this listing page" in str(exc_info.value)
 
 
-class _FakePlaywrightPage:
-    def __init__(self, html: str, url: str, status: int):
-        self._html = html
-        self.url = url
-        self._status = status
-
-    def goto(self, _url, timeout=None, wait_until=None):  # noqa: ARG002
-        return type("Response", (), {"status": self._status})()
-
-    def wait_for_timeout(self, _ms):
-        return None
-
-    def content(self):
-        return self._html
-
-
-class _FakePlaywrightContext:
-    def __init__(self, page: _FakePlaywrightPage):
-        self._page = page
-
-    def new_page(self):
-        return self._page
-
-    def close(self):
-        return None
-
-
-class _FakePlaywrightBrowser:
-    def __init__(self, context: _FakePlaywrightContext):
-        self._context = context
-
-    def new_context(self, **_kwargs):
-        return self._context
-
-    def close(self):
-        return None
-
-
-class _FakeChromium:
-    def __init__(self, browser: _FakePlaywrightBrowser):
-        self._browser = browser
-
-    def launch(self, **_kwargs):
-        return self._browser
-
-
-class _FakeSyncPlaywright:
-    def __init__(self, chromium: _FakeChromium):
-        self.chromium = chromium
-
-    def __enter__(self):
-        return self
-
-    def __exit__(self, *_args):
-        return False
+def _mock_browser(monkeypatch, html: str, url: str = VALID_URL, status: int = 200):
+    monkeypatch.setattr(
+        retrieval,
+        "_run_browser_process",
+        lambda _url: {"url": url, "status": status, "too_large": False, "html": html},
+    )
 
 
 def test_headless_browser_fetch_extracts_rendered_listing_content(monkeypatch):
@@ -380,12 +339,7 @@ def test_headless_browser_fetch_extracts_rendered_listing_content(monkeypatch):
         "<html><head><title>4-room HDB for sale</title></head>"
         "<body><h1>217 Bishan Street 23</h1><p>S$928,000</p><p>1,108 sqft · 4-room HDB</p></body></html>"
     )
-    page = _FakePlaywrightPage(html, url=VALID_URL, status=200)
-    chromium = _FakeChromium(_FakePlaywrightBrowser(_FakePlaywrightContext(page)))
-    monkeypatch.setattr(
-        "playwright.sync_api.sync_playwright",
-        lambda: _FakeSyncPlaywright(chromium),
-    )
+    _mock_browser(monkeypatch, html, url=VALID_URL)
 
     result = retrieval._fetch_via_headless_browser(VALID_URL)
 
@@ -404,14 +358,9 @@ def test_headless_browser_allows_listing_with_normal_cloudflare_csp(monkeypatch)
         "<p>S$670,000</p><p>1,184 sqft · HDB 4 Rooms · 99-year leasehold</p>"
         "</body></html>"
     )
-    page = _FakePlaywrightPage(html, url="https://www.99.co/singapore/sale/529", status=200)
-    chromium = _FakeChromium(_FakePlaywrightBrowser(_FakePlaywrightContext(page)))
-    monkeypatch.setattr(
-        "playwright.sync_api.sync_playwright",
-        lambda: _FakeSyncPlaywright(chromium),
-    )
+    _mock_browser(monkeypatch, html, url="https://www.99.co/singapore/sale/529")
 
-    result = retrieval._fetch_via_headless_browser(page.url)
+    result = retrieval._fetch_via_headless_browser("https://www.99.co/singapore/sale/529")
 
     assert "529 Serangoon North Avenue 4" in result.cleaned_text
     assert "S$670,000" in result.cleaned_text
@@ -419,12 +368,7 @@ def test_headless_browser_allows_listing_with_normal_cloudflare_csp(monkeypatch)
 
 def test_headless_browser_fetch_rejects_blocked_page(monkeypatch):
     html = "<html><head><title>Just a moment...</title></head><body>Checking your browser, cloudflare</body></html>"
-    page = _FakePlaywrightPage(html, url=VALID_URL, status=200)
-    chromium = _FakeChromium(_FakePlaywrightBrowser(_FakePlaywrightContext(page)))
-    monkeypatch.setattr(
-        "playwright.sync_api.sync_playwright",
-        lambda: _FakeSyncPlaywright(chromium),
-    )
+    _mock_browser(monkeypatch, html, url=VALID_URL)
 
     with pytest.raises(retrieval.ListingRetrievalError) as exc_info:
         retrieval._fetch_via_headless_browser(VALID_URL)
