@@ -1,8 +1,8 @@
 """Safe server-side retrieval and content reduction for public property listing pages.
 
 Supports any public listing site (PropertyGuru, 99.co, EdgeProp, etc.) — there is no
-per-domain allowlist. Requests are still bounded (size, redirects, timeout) and blocked
-from targeting loopback/private/link-local network destinations to avoid the server being
+per-domain allowlist. Requests are still bounded (size, redirects, total time) and can
+only reach public internet addresses (``public_network.py``), so the server cannot be
 used to reach internal services (SSRF).
 
 Fetching is a two-step strategy: a fast, lightweight `httpx` GET is tried first, and a
@@ -13,19 +13,31 @@ HTTP client can never pass since it never executes page JavaScript).
 
 from __future__ import annotations
 
-import ipaddress
+import asyncio
 import json
+import os
 import re
+import signal
+import subprocess
+import sys
+import tempfile
 import threading
 import time
+from contextlib import suppress
 from dataclasses import dataclass
 from html.parser import HTMLParser
+from pathlib import Path
 from urllib.parse import urljoin, urlsplit
 
 import httpx
 
 from app.core.config import settings
 from app.core.logging import get_logger
+from app.services.smart_paste.public_network import (
+    BlockedDestinationError,
+    PublicOnlyTransport,
+    is_blocked_hostname,
+)
 
 logger = get_logger(__name__)
 
@@ -33,6 +45,10 @@ MAX_URL_LENGTH = 2_048
 MAX_RESPONSE_BYTES = 2_000_000
 MAX_REDIRECTS = 3
 REQUEST_TIMEOUT_SECONDS = 10.0
+# Limit for the whole plain fetch: DNS, every redirect and the full body. The
+# timeout above restarts with every received byte, so it cannot stop a server
+# that answers very slowly on purpose.
+TOTAL_FETCH_DEADLINE_SECONDS = 20.0
 MAX_CONTENT_LENGTH = 50_000
 # Framework hydration payloads (e.g. Next.js `__NEXT_DATA__`) can be huge and are
 # mostly page chrome (nav menus, footers, feature flags) unrelated to the listing.
@@ -40,9 +56,6 @@ MAX_CONTENT_LENGTH = 50_000
 # dropped rather than truncated, since a truncated JSON blob would just fail to
 # parse anyway (see `_parse_structured_scripts`).
 MAX_STRUCTURED_SCRIPT_LENGTH = 20_000
-
-_BLOCKED_HOSTNAME_SUFFIXES = (".local", ".localhost", ".internal")
-_BLOCKED_HOSTNAMES = {"localhost", "localhost.localdomain"}
 
 # This deliberately fixed URL is used only by the protected egress experiment.
 # It is not accepted from callers and therefore cannot turn the endpoint into a
@@ -163,29 +176,20 @@ class _ListingHTMLParser(HTMLParser):
         self._line_buffer = []
 
 
-def _is_blocked_hostname(hostname: str) -> bool:
-    """Reject obvious loopback/private/link-local destinations to prevent SSRF.
+def _unsupported_destination() -> ListingRetrievalError:
+    return ListingRetrievalError(
+        "That listing URL points to an unsupported destination. Copy and paste the listing text instead.",
+        code="UNSUPPORTED_LISTING_URL",
+        status_code=400,
+    )
 
-    This is a lightweight, dependency-free check: literal IP addresses are parsed
-    directly (no network access required), and a short list of well-known local
-    hostnames/suffixes is blocked. It does not perform DNS resolution, so it will
-    not catch DNS-rebinding attacks — an acceptable trade-off for this feature.
-    """
 
-    host = hostname.lower().rstrip(".")
-    if host in _BLOCKED_HOSTNAMES or host.endswith(_BLOCKED_HOSTNAME_SUFFIXES):
-        return True
-    try:
-        ip = ipaddress.ip_address(host)
-    except ValueError:
-        return False
-    return bool(
-        ip.is_private
-        or ip.is_loopback
-        or ip.is_link_local
-        or ip.is_multicast
-        or ip.is_reserved
-        or ip.is_unspecified
+def _fetch_timed_out() -> ListingRetrievalError:
+    return ListingRetrievalError(
+        "NearHome timed out while retrieving this listing page. Copy the listing "
+        "details and paste the text instead.",
+        code="LISTING_PAGE_TIMEOUT",
+        status_code=504,
     )
 
 
@@ -223,12 +227,8 @@ def validate_listing_url(value: str) -> str:
             code="INVALID_LISTING_URL",
             status_code=400,
         )
-    if _is_blocked_hostname(hostname):
-        raise ListingRetrievalError(
-            "That listing URL points to an unsupported destination. Copy and paste the listing text instead.",
-            code="UNSUPPORTED_LISTING_URL",
-            status_code=400,
-        )
+    if is_blocked_hostname(hostname):
+        raise _unsupported_destination()
     return candidate
 
 
@@ -340,7 +340,21 @@ def extract_listing_content(html: str, source_url: str) -> str:
 
 
 def _fetch_via_http(source_url: str) -> RetrievedListingContent:
-    """Fetch a public property listing page with bounded redirects and response size."""
+    """Fetch a public property listing page with bounded redirects, size and total time."""
+
+    async def fetch() -> RetrievedListingContent:
+        async with asyncio.timeout(TOTAL_FETCH_DEADLINE_SECONDS):
+            return await _fetch_page(source_url)
+
+    try:
+        return asyncio.run(fetch())
+    except TimeoutError as exc:
+        raise _fetch_timed_out() from exc
+    except BlockedDestinationError as exc:
+        raise _unsupported_destination() from exc
+
+
+async def _fetch_page(source_url: str) -> RetrievedListingContent:
 
     current_url = validate_listing_url(source_url)
     if settings.app_env == "development":
@@ -354,9 +368,15 @@ def _fetch_via_http(source_url: str) -> RetrievedListingContent:
     redirect_count = 0
 
     try:
-        with httpx.Client(timeout=timeout, follow_redirects=False, headers=headers) as client:
+        async with httpx.AsyncClient(
+            timeout=timeout,
+            follow_redirects=False,
+            headers=headers,
+            transport=PublicOnlyTransport(),
+            trust_env=False,
+        ) as client:
             while True:
-                with client.stream("GET", current_url) as response:
+                async with client.stream("GET", current_url) as response:
                     if 300 <= response.status_code < 400:
                         location = response.headers.get("location")
                         if not location or redirect_count >= MAX_REDIRECTS:
@@ -390,7 +410,7 @@ def _fetch_via_http(source_url: str) -> RetrievedListingContent:
 
                     chunks: list[bytes] = []
                     content_bytes = 0
-                    for chunk in response.iter_bytes():
+                    async for chunk in response.aiter_bytes():
                         content_bytes += len(chunk)
                         if content_bytes > MAX_RESPONSE_BYTES:
                             raise ListingRetrievalError(
@@ -405,12 +425,7 @@ def _fetch_via_http(source_url: str) -> RetrievedListingContent:
     except ListingRetrievalError:
         raise
     except httpx.TimeoutException as exc:
-        raise ListingRetrievalError(
-            "NearHome timed out while retrieving this listing page. Copy the listing "
-            "details and paste the text instead.",
-            code="LISTING_PAGE_TIMEOUT",
-            status_code=504,
-        ) from exc
+        raise _fetch_timed_out() from exc
     except httpx.RequestError as exc:
         raise ListingRetrievalError(
             "NearHome could not reach this listing page. Copy the listing details and paste the text instead.",
@@ -435,17 +450,58 @@ def _fetch_via_http(source_url: str) -> RetrievedListingContent:
 # too large, are not retried since a browser fetch would not change that outcome.
 _HEADLESS_FALLBACK_CODES = {"LISTING_PAGE_UNAVAILABLE", "LISTING_PAGE_TIMEOUT"}
 
-HEADLESS_NAVIGATION_TIMEOUT_MS = 15_000
-HEADLESS_SETTLE_MS = 1_500
-HEADLESS_USER_AGENT = (
-    "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 "
-    "(KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
-)
+# Time for the browser process to start, settle and exit on top of navigation.
+BROWSER_PROCESS_OVERHEAD_SECONDS = 10
+# Environment the browser process may see. Everything else, including every
+# API key and the database URL, stays with the API.
+_BROWSER_ENV_NAMES = ("PATH", "LANG", "PLAYWRIGHT_BROWSERS_PATH")
+_API_ROOT = Path(__file__).resolve().parents[3]
 _playwright_slots = threading.BoundedSemaphore(value=settings.playwright_max_concurrency)
+_url_fetch_slots = threading.BoundedSemaphore(value=settings.smart_paste_max_concurrent_url_fetches)
 
 
-def _playwright_timeout_ms() -> int:
-    return settings.playwright_timeout_seconds * 1_000
+def _run_browser_process(source_url: str) -> dict[str, object]:
+    """Render a page in a separate process with a hard deadline and no secrets."""
+
+    request = json.dumps(
+        {
+            "url": source_url,
+            "timeout_ms": settings.playwright_timeout_seconds * 1_000,
+            "max_bytes": MAX_RESPONSE_BYTES,
+        }
+    )
+    # A different system user cannot read the API's own environment either.
+    run_as = settings.playwright_run_as_user or None
+    identity: dict[str, object] = {"user": run_as, "group": run_as, "extra_groups": []} if run_as else {}
+    with tempfile.TemporaryDirectory(prefix="nearhome-browser-", ignore_cleanup_errors=True) as home:
+        if run_as:
+            os.chmod(home, 0o777)  # noqa: S103 - private to one render, removed afterwards
+        env = {name: os.environ[name] for name in _BROWSER_ENV_NAMES if name in os.environ}
+        process = subprocess.Popen(
+            [sys.executable, "-m", "app.services.smart_paste.browser_render"],
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+            text=True,
+            encoding="utf-8",
+            cwd=_API_ROOT,
+            env={**env, "HOME": home, "TMPDIR": home, "PYTHONPATH": str(_API_ROOT)},
+            start_new_session=True,
+            **identity,  # type: ignore[call-overload]
+        )
+        try:
+            output, _ = process.communicate(
+                request, timeout=settings.playwright_timeout_seconds + BROWSER_PROCESS_OVERHEAD_SECONDS
+            )
+        finally:
+            # Also ends Chromium helpers that outlive the main process.
+            with suppress(ProcessLookupError, PermissionError):
+                os.killpg(process.pid, signal.SIGKILL)
+            process.wait()
+    result = json.loads(output)
+    if not isinstance(result, dict):
+        raise ValueError("Unexpected browser output")
+    return result
 
 
 def _fetch_via_headless_browser(source_url: str) -> RetrievedListingContent:
@@ -456,9 +512,6 @@ def _fetch_via_headless_browser(source_url: str) -> RetrievedListingContent:
     This is slower and heavier than `_fetch_via_http`, so it is only attempted
     after that fetch fails with a bot-detection-shaped error.
     """
-    from playwright.sync_api import Error as PlaywrightError
-    from playwright.sync_api import sync_playwright
-
     if not _playwright_slots.acquire(timeout=settings.playwright_timeout_seconds):
         raise ListingRetrievalError(
             "NearHome is already checking another listing page. Copy the listing details and paste the text instead.",
@@ -466,66 +519,37 @@ def _fetch_via_headless_browser(source_url: str) -> RetrievedListingContent:
             status_code=503,
         )
 
+    error_type: str | None = None
+    page: dict[str, object] = {}
     try:
-        with sync_playwright() as playwright:
-            browser = playwright.chromium.launch(
-                headless=True,
-                downloads_path="/tmp",
-                # Cloud Run's container sandbox requires this Chromium flag.
-                # URL validation still runs before browser navigation.
-                args=["--no-sandbox", "--disable-dev-shm-usage"],
-            )
-            context = None
-            try:
-                context = browser.new_context(
-                    user_agent=HEADLESS_USER_AGENT,
-                    viewport={"width": 1366, "height": 900},
-                )
-                if hasattr(context, "route"):
-                    context.route(
-                        "**/*",
-                        lambda route: route.abort()
-                        if route.request.resource_type in {"image", "media", "font"}
-                        else route.continue_(),
-                    )
-                page = context.new_page()
-                response = page.goto(
-                    source_url,
-                    timeout=_playwright_timeout_ms(),
-                    wait_until="domcontentloaded",
-                )
-                # Give a short grace period for a client-side challenge/redirect to settle.
-                page.wait_for_timeout(HEADLESS_SETTLE_MS)
-                final_url = validate_listing_url(page.url)
-                html = page.content()
-                status_code = response.status if response else None
-            finally:
-                if context is not None and hasattr(context, "close"):
-                    context.close()
-                browser.close()
-    except PlaywrightError as exc:
-        logger.warning(
-            "smart_paste_headless_failed",
-            error_category="browser",
-            error_type=type(exc).__name__,
-        )
-        raise ListingRetrievalError(
-            "NearHome could not render this listing page. Copy the listing details and paste the text instead.",
-        ) from exc
+        page = _run_browser_process(source_url)
+        if page.get("error"):
+            error_type = str(page["error"])
+    except (OSError, ValueError, LookupError, subprocess.SubprocessError) as exc:
+        error_type = type(exc).__name__
     finally:
         _playwright_slots.release()
 
-    if status_code is not None and status_code >= 400 and status_code not in {401, 403, 429}:
+    if error_type is not None:
+        logger.warning("smart_paste_headless_failed", error_category="browser", error_type=error_type)
+        raise ListingRetrievalError(
+            "NearHome could not render this listing page. Copy the listing details and paste the text instead.",
+        )
+
+    final_url = validate_listing_url(str(page["url"]))
+    status_code = page["status"]
+    if isinstance(status_code, int) and status_code >= 400 and status_code not in {401, 403, 429}:
         raise ListingRetrievalError(
             "NearHome could not retrieve this listing page. Copy the listing details and paste the text instead.",
         )
-    if len(html.encode("utf-8", errors="ignore")) > MAX_RESPONSE_BYTES:
+    if page["too_large"]:
         raise ListingRetrievalError(
             "This listing page is too large to process. Copy the listing details and paste the text instead.",
             code="LISTING_PAGE_TOO_LARGE",
             status_code=422,
         )
 
+    html = str(page["html"])
     cleaned_text = extract_listing_content(html, final_url)
     if settings.app_env == "development":
         logger.info("SMART_PASTE_HEADLESS_FETCH_SUCCEEDED", character_count=len(cleaned_text))
@@ -539,8 +563,24 @@ def retrieve_listing_content(source_url: str) -> RetrievedListingContent:
     like bot detection (or times out), automatically retries once with a headless
     browser, which can pass basic JS-based challenges that a plain HTTP client
     never can.
+
+    Only a few links are fetched at once, so slow pages cannot take every
+    request slot of the server.
     """
 
+    if not _url_fetch_slots.acquire(blocking=False):
+        raise ListingRetrievalError(
+            "NearHome is busy checking other listing pages. Try again shortly, or paste the listing text instead.",
+            code="LISTING_FETCH_BUSY",
+            status_code=503,
+        )
+    try:
+        return _retrieve_with_fallback(source_url)
+    finally:
+        _url_fetch_slots.release()
+
+
+def _retrieve_with_fallback(source_url: str) -> RetrievedListingContent:
     try:
         return _fetch_via_http(source_url)
     except ListingRetrievalError as http_error:

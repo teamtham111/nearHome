@@ -63,6 +63,12 @@ class Settings(BaseSettings):
     enable_playwright_fallback: bool = True
     playwright_timeout_seconds: int = 25
     playwright_max_concurrency: int = 1
+    # System user for the browser process. Set in the API image, where the API
+    # runs as root; empty runs the browser as the current user.
+    playwright_run_as_user: str = ""
+    # Listing links fetched at the same time. Keep it below Cloud Run's
+    # concurrency so slow pages always leave room for other requests.
+    smart_paste_max_concurrent_url_fetches: int = 2
     # Disabled by default. When explicitly enabled on a tagged test revision,
     # this exposes only fixed, non-sensitive egress diagnostics behind a token.
     enable_egress_diagnostics: bool = False
@@ -162,6 +168,11 @@ class Settings(BaseSettings):
     # stop for each provider is the monthly/daily usage counter below.
     smart_paste_daily_cap_per_session: int = 15
     enrichment_daily_cap_per_session: int = 10
+    # The same limits per network address, across all of its comparisons, so
+    # starting new comparisons does not reset them. Higher than the session
+    # caps because homes and mobile networks share one address.
+    smart_paste_daily_cap_per_client: int = 60
+    enrichment_daily_cap_per_client: int = 40
 
     # Hard usage counters for metered providers (app/services/provider_usage.py).
     # Each request is counted in the database *before* it is sent, and once a
@@ -247,6 +258,8 @@ class Settings(BaseSettings):
             problems.append("MAX_CONCURRENT_ENRICHMENTS must be at least 1")
         if self.route_request_concurrency < 1:
             problems.append("ROUTE_REQUEST_CONCURRENCY must be at least 1")
+        if self.smart_paste_max_concurrent_url_fetches < 1:
+            problems.append("SMART_PASTE_MAX_CONCURRENT_URL_FETCHES must be at least 1")
         if self.playwright_timeout_seconds < 1 or self.playwright_max_concurrency < 1:
             problems.append("Playwright timeout and concurrency must both be at least 1")
         if not self.is_production:

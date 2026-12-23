@@ -1,19 +1,23 @@
 """Simple in-memory rate limiting for expensive endpoints.
 
-Two limits apply to the endpoints that start paid provider calls:
+Three limits apply to the endpoints that start paid provider calls:
 
 * a per-client limit per minute, against bursts;
-* a per-session limit per Singapore day, so one visitor cannot use up the
-  shared free allowance (``smart_paste_daily_cap_per_session`` and
-  ``enrichment_daily_cap_per_session``).
+* a per-session limit per Singapore day (``smart_paste_daily_cap_per_session``
+  and ``enrichment_daily_cap_per_session``);
+* a per-client limit per Singapore day, so starting new sessions does not reset
+  the previous one (``smart_paste_daily_cap_per_client`` and
+  ``enrichment_daily_cap_per_client``).
 
-Both are kept in memory, so they reset when the container restarts. The hard
-stop that holds across restarts is the provider usage counter
+A client is a network address, see ``client_key``. All limits are kept in
+memory, so they reset when the container restarts. The hard stop that holds
+across restarts is the provider usage counter
 (``app/services/provider_usage.py``).
 """
 
 from __future__ import annotations
 
+import ipaddress
 import re
 import time
 from collections import defaultdict
@@ -25,9 +29,9 @@ from starlette.middleware.base import BaseHTTPMiddleware, RequestResponseEndpoin
 from app.core.config import settings
 from app.engines.time_utils import SINGAPORE_TZ
 
-# session_id or client IP -> list of timestamps
+# client key -> list of timestamps
 _buckets: dict[str, list[float]] = defaultdict(list)
-# (endpoint kind, session id, Singapore date) -> requests that day
+# (endpoint kind, session id or client key, Singapore date) -> requests that day
 _daily_counts: dict[tuple[str, str, str], int] = defaultdict(int)
 _daily_counts_day: list[str] = [""]
 
@@ -38,6 +42,34 @@ RATE_LIMITED_SUFFIXES = (
 )
 
 _SESSION_PATH = re.compile(r"/api/v1/sessions/(?P<session_id>[^/]+)/(?P<rest>.+)$")
+
+
+def client_key(request: Request) -> str:
+    """The caller's address, in a form the caller cannot choose.
+
+    Cloud Run appends the real address as the last ``X-Forwarded-For`` entry.
+    Earlier entries, and ``request.client`` (which uvicorn fills from the first
+    entry), are whatever the caller sent. IPv6 callers usually control a whole
+    /64, so those addresses share one key.
+    """
+    forwarded = ",".join(request.headers.getlist("x-forwarded-for"))
+    address = forwarded.rsplit(",", 1)[-1].strip()
+    if not address:
+        address = request.client.host if request.client else ""
+    try:
+        ip = ipaddress.ip_address(address)
+    except ValueError:
+        return "unknown"
+    if isinstance(ip, ipaddress.IPv6Address):
+        if ip.ipv4_mapped is not None:
+            return str(ip.ipv4_mapped)
+        return str(ipaddress.ip_network((ip, 64), strict=False))
+    return str(ip)
+
+
+def _drop_idle_buckets(window_start: float) -> None:
+    for key in [key for key, hits in _buckets.items() if not hits or hits[-1] < window_start]:
+        del _buckets[key]
 
 
 def _too_many(detail: str) -> Response:
@@ -64,10 +96,11 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
     async def dispatch(self, request: Request, call_next: RequestResponseEndpoint) -> Response:
         path = request.url.path
         if request.method == "POST" and self._should_limit(path):
-            key = request.client.host if request.client else "unknown"
+            key = client_key(request)
             now = time.time()
             window_start = now - self.window_seconds
-            hits = [t for t in _buckets[key] if t >= window_start]
+            _drop_idle_buckets(window_start)
+            hits = [t for t in _buckets.get(key, []) if t >= window_start]
             if len(hits) >= self.max_requests:
                 return _too_many("Rate limit exceeded — try again shortly")
             daily = self._daily_key(path)
@@ -79,7 +112,20 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
                         if kind == "smart_paste"
                         else "Daily limit for this comparison reached — try again tomorrow"
                     )
+                client_cap = (
+                    settings.smart_paste_daily_cap_per_client
+                    if kind == "smart_paste"
+                    else settings.enrichment_daily_cap_per_client
+                )
+                client_daily = (f"{kind}_client", key, daily[2][2])
+                if _daily_counts[client_daily] >= client_cap:
+                    return _too_many(
+                        "Daily limit for your network reached — enter details manually or try again tomorrow"
+                        if kind == "smart_paste"
+                        else "Daily limit for your network reached — try again tomorrow"
+                    )
                 _daily_counts[daily[2]] += 1
+                _daily_counts[client_daily] += 1
             hits.append(now)
             _buckets[key] = hits
 
