@@ -851,6 +851,8 @@ def save_session_feedback(session_id: UUID, body: SessionFeedbackInput, db: Sess
     values = {"session_id": session_id, "rating": body.rating}
     if body.comment is not None:
         values["comment"] = body.comment
+    if body.email is not None:
+        values["email"] = body.email
     statement = pg_insert(SessionFeedbackORM).values(**values)
     statement = statement.on_conflict_do_update(
         index_elements=[SessionFeedbackORM.session_id],
@@ -858,6 +860,7 @@ def save_session_feedback(session_id: UUID, body: SessionFeedbackInput, db: Sess
     ).returning(SessionFeedbackORM.rating, SessionFeedbackORM.comment)
     rating, comment = db.execute(statement).one()
     db.commit()
+    # The email is never returned: anyone with the comparison link can call this.
     return {"rating": rating, "comment": comment}
 
 

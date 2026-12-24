@@ -7,6 +7,7 @@ import { saveSessionFeedback } from "@/lib/api";
 
 export const RATING_PROMPT_STORAGE_KEY = "nearhome:rating-prompt-shown";
 const STARS = [1, 2, 3, 4, 5] as const;
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const STAR_LABELS = ["Poor", "Fair", "Good", "Very good", "Excellent"];
 
 function alreadyPrompted() {
@@ -25,7 +26,7 @@ function markPrompted() {
   }
 }
 
-/** A small corner popup asking for a 1–5 star rating, shown once per browser. */
+/** A small corner popup asking for a 1–5 star rating, then an optional comment and reply email. Shown once per browser. */
 export function RatingPrompt({
   sessionId,
   delayMs = 8000,
@@ -39,10 +40,12 @@ export function RatingPrompt({
   const [rating, setRating] = useState<number | null>(null);
   const [hovered, setHovered] = useState<number | null>(null);
   const [comment, setComment] = useState("");
+  const [email, setEmail] = useState("");
+  const [emailInvalid, setEmailInvalid] = useState(false);
   const [step, setStep] = useState<"rate" | "comment" | "thanks">("rate");
 
   const save = useMutation({
-    mutationFn: (body: { rating: number; comment?: string }) => onSave(sessionId, body),
+    mutationFn: (body: { rating: number; comment?: string; email?: string }) => onSave(sessionId, body),
   });
 
   useEffect(() => {
@@ -80,14 +83,23 @@ export function RatingPrompt({
     save.mutate({ rating: value });
   }
 
-  function sendComment() {
+  function sendDetails() {
     if (rating === null) return;
-    const trimmed = comment.trim();
-    if (!trimmed) {
+    const trimmedComment = comment.trim();
+    const trimmedEmail = email.trim();
+    if (trimmedEmail && !EMAIL_PATTERN.test(trimmedEmail)) {
+      setEmailInvalid(true);
+      document.getElementById("rating-prompt-email")?.focus();
+      return;
+    }
+    if (!trimmedComment && !trimmedEmail) {
       setStep("thanks");
       return;
     }
-    save.mutate({ rating, comment: trimmed }, { onSuccess: () => setStep("thanks") });
+    save.mutate(
+      { rating, ...(trimmedComment && { comment: trimmedComment }), ...(trimmedEmail && { email: trimmedEmail }) },
+      { onSuccess: () => setStep("thanks") },
+    );
   }
 
   return (
@@ -143,9 +155,22 @@ export function RatingPrompt({
                 onChange={(event) => setComment(event.target.value)}
                 className="w-full rounded-lg border border-slate-300 bg-white p-2 text-sm focus:border-teal-600 focus:outline-none focus:ring-1 focus:ring-teal-600"
               />
+              <label htmlFor="rating-prompt-email" className="block text-xs text-slate-600">Your email, if you&apos;d like a reply (optional)</label>
+              <input
+                id="rating-prompt-email"
+                type="email"
+                autoComplete="email"
+                maxLength={254}
+                value={email}
+                aria-invalid={emailInvalid}
+                aria-describedby={emailInvalid ? "rating-prompt-email-error" : undefined}
+                onChange={(event) => { setEmail(event.target.value); setEmailInvalid(false); }}
+                className={`w-full rounded-lg border bg-white p-2 text-sm focus:outline-none focus:ring-1 ${emailInvalid ? "border-red-700 focus:ring-red-700" : "border-slate-300 focus:border-teal-600 focus:ring-teal-600"}`}
+              />
+              {emailInvalid && <p id="rating-prompt-email-error" className="text-xs text-red-700" role="alert">Check the email address, or leave it empty.</p>}
               <div className="flex justify-end gap-2">
                 <button type="button" className="px-3 py-1.5 text-sm text-slate-600 hover:text-slate-900" onClick={() => setStep("thanks")}>Skip</button>
-                <button type="button" className="nh-primary px-3 py-1.5 text-sm" disabled={save.isPending} onClick={sendComment}>
+                <button type="button" className="nh-primary px-3 py-1.5 text-sm" disabled={save.isPending} onClick={sendDetails}>
                   {save.isPending ? "Sending…" : "Send"}
                 </button>
               </div>
