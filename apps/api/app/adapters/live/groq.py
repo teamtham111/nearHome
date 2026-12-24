@@ -402,6 +402,45 @@ def _build_remaining_lease_candidate(extraction: SmartPasteExtractionSchema) -> 
     return None
 
 
+SQM_PER_SQFT = 0.092903
+_AREA_NUMBER = r"(\d[\d,]*(?:\.\d+)?)\s*"
+_SQFT_UNIT = r"(?:sq\.?\s*ft|square\s+f(?:ee|oo)t)\b"
+_SQM_UNIT = r"(?:sq\.?\s*m(?:et(?:er|re)s?)?\b|square\s+met(?:er|re)s?\b|m²|m2\b)"
+
+
+def _floor_area_in_sqm(value: Any, raw_text: str | None) -> float | None:
+    """Return the area in sqm, converting only a number that is in square feet.
+
+    Listings often state both units ("904 sqft (84 sqm)"), so a mention of sqft
+    alone does not say which unit the extracted number is in.
+    """
+
+    area = _extract_leading_number(value)
+    if area is None:
+        return None
+    # A unit written in the value itself settles it, ahead of the surrounding text.
+    for text in (str(value), raw_text or ""):
+        sqft = _areas_with_unit(text, _SQFT_UNIT)
+        sqm = _areas_with_unit(text, _SQM_UNIT)
+        if any(abs(area - stated) < 0.05 for stated in sqm):
+            return round(area, 1)
+        if any(abs(area - stated) < 0.05 for stated in sqft):
+            return round(area * SQM_PER_SQFT, 1)
+        # The model may have converted (and rounded) a sqft figure itself.
+        if any(abs(area - stated * SQM_PER_SQFT) <= 1 for stated in sqft):
+            return round(area, 1)
+    if re.search(_SQFT_UNIT, raw_text or "", flags=re.IGNORECASE) and not re.search(
+        _SQM_UNIT, raw_text or "", flags=re.IGNORECASE
+    ):
+        area *= SQM_PER_SQFT
+    return round(area, 1)
+
+
+def _areas_with_unit(text: str, unit: str) -> list[float]:
+    matches = re.findall(_AREA_NUMBER + unit, text, flags=re.IGNORECASE)
+    return [float(number.replace(",", "")) for number in matches]
+
+
 def _normalise_field_value(field: str, value: Any, raw_text: str | None) -> Any:
     if field == "asking_price":
         try:
@@ -410,13 +449,7 @@ def _normalise_field_value(field: str, value: Any, raw_text: str | None) -> Any:
             return None
         return int(number) if number.is_integer() else number
     if field == "floor_area_sqm":
-        area = _extract_leading_number(value)
-        if area is None:
-            return None
-        evidence = (raw_text or "").lower()
-        if re.search(r"\bsq\.?\s*ft\b|\bsqft\b|\bsquare feet?\b", evidence):
-            area *= 0.092903
-        return round(area, 1)
+        return _floor_area_in_sqm(value, raw_text)
     if isinstance(value, str):
         value = re.sub(r"\s+", " ", value).strip()
     if field == "flat_type" and isinstance(value, str):

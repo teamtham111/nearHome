@@ -556,3 +556,21 @@ def test_api_no_longer_accepts_listing_urls():
     with pytest.raises(ValidationError):
         SmartPasteInput.model_validate({"sourceType": "url", "sourceUrl": "https://www.99.co/1"})
     assert SmartPasteInput.model_validate({"sourceType": "text", "rawText": "Copied page"}).raw_text == "Copied page"
+
+
+@pytest.mark.parametrize(
+    ("value", "raw_text", "expected"),
+    [
+        (84, "904 sqft (84 sqm)", 84.0),
+        (84.0, "84 sqm / 904 sqft", 84.0),
+        (904, "904 sqft (84 sqm)", 84.0),
+        ("84 sqm", "904 sqft", 84.0),
+        (84, "904 sqft", 84.0),
+        (122, "1,313 sq ft (122.0 m²)", 122.0),
+        (1313, "1,313 square feet", 122.0),
+        (93, "93 sqm", 93.0),
+        (93, None, 93.0),
+    ],
+)
+def test_floor_area_is_converted_only_when_it_is_in_square_feet(value, raw_text, expected):
+    assert groq_module._normalise_field_value("floor_area_sqm", value, raw_text) == expected
