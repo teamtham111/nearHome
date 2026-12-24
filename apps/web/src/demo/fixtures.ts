@@ -130,7 +130,6 @@ function illustrativeDriving(index: number) {
     scoreComponent("major_road_access", bishops ? 72 : 86, {}, "The sample drive reaches a major road in a short time.", [{ selected: true, expressway: bishops ? "PIE" : "AYE", name: "Sample road entry", peak_duration_minutes: bishops ? 8 : 6, off_peak_duration_minutes: bishops ? 5 : 4 }]),
     scoreComponent("route_connectivity", bishops ? 80 : 84, { distinct_expressways_reached: bishops ? 3 : 4, independent_alternatives: bishops ? 2 : 3, partially_independent_alternatives: 1 }, "Several alternative road corridors are available in this sample assessment."),
     scoreComponent("peak_access_penalty", bishops ? 66 : 78, { penalty_minutes: bishops ? 3 : 2 }, "The sample has a modest peak-hour increase in road access time.", [{ selected: true, peak_duration_minutes: bishops ? 8 : 6, off_peak_duration_minutes: bishops ? 5 : 4, penalty_minutes: bishops ? 3 : 2 }]),
-    scoreComponent("parking_convenience", bishops ? 78 : 88, { primary_carpark: { address: bishops ? "Sample nearby carpark · Bishan" : "Sample nearby carpark · Queenstown", walk_minutes: bishops ? 4 : 3, gantry_height_m: 2.1, short_term_parking: "UNKNOWN", availability: {} }, reasonable_carparks_within_500m: bishops ? 2 : 3, reasonable_carparks_within_250m: 1 }, "A sample nearby carpark is within a short walk."),
   ]);
 }
 

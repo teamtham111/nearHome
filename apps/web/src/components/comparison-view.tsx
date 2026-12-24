@@ -56,15 +56,12 @@ import {
   transferCoverageLabel,
 } from "@/lib/public-transport";
 import {
-  availabilitySnapshot,
   drivingComponent,
   drivingExplanation,
   drivingHeadline,
   drivingStatus,
   displayDrivingScore,
   formatDrivingScore,
-  parkingFacts,
-  parkingPrimary,
   peakResult,
   roadResult,
   routeResult,
@@ -75,7 +72,6 @@ import {
   BenchmarkCard,
   DRIVING_MEASURES,
   FairPriceCard,
-  ParkingRow,
   SchoolRings,
   TRANSPORT_MEASURES,
   groupPct,
@@ -596,10 +592,6 @@ function ComparableTable({ comparables, listing }: { comparables: FairPriceCompa
   );
 }
 
-function asRecord(value: unknown): Record<string, unknown> | null {
-  return value !== null && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>) : null;
-}
-
 function recordValue(value: unknown): Record<string, unknown> {
   return value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : {};
 }
@@ -735,7 +727,7 @@ function LocationBenchmarkList({ benchmarks, featureSet }: { benchmarks: Locatio
       ) : (
         <ul className="mt-2 space-y-3">{measurements.map((measurement) => <li key={measurement.key}><BenchmarkLines measurement={measurement} /></li>)}</ul>
       )}
-      <p className="mt-2 text-xs text-slate-500">Each home is compared with other HDB residential blocks, counting each block once. Equal results share the same comparison.{featureSet === "driving_baseline" ? " Route flexibility, peak-hour delay and parking are shown as evidence only and are not ranked." : ""}</p>
+      <p className="mt-2 text-xs text-slate-500">Each home is compared with other HDB residential blocks, counting each block once. Equal results share the same comparison.</p>
     </section>
   );
 }
@@ -865,58 +857,16 @@ const drivingFactorDefinitions = [
   ["Major-road access", "major_road_access", "How quickly can you reach a useful expressway or major road from the home?", "This is a baseline estimated driving time (OneMap) to a validated entry onto an official major road. It is not adjusted for peak-hour traffic."],
   ["Route flexibility", "route_connectivity", "Do you have alternative routes when one road is congested or disrupted?", "This considers the number of distinct major roads reached and whether the available routes meaningfully differ from one another."],
   ["Estimated peak-hour delay", "peak_access_penalty", "How much longer might it take to reach the main road network at the morning peak?", "Typical-traffic driving times (Mapbox) from the block to its selected major-road entry and to the CBD, on a Tuesday at 8am compared with 11am. Measured once for every HDB block. It is an estimate, not a reliability guarantee."],
-  ["Parking convenience", "parking_convenience", "How easy is it to park near the home and walk back to the block?", "This considers walking distance to the likely nearby HDB carpark, nearby alternatives, shelter, parking restrictions and night-parking availability."],
 ] as const;
-
-function DrivingParkingCard({ component, idSuffix }: { component: ComponentResultData | null; idSuffix: string }) {
-  const primary = parkingPrimary(component);
-  if (!primary) return <p className="text-sm text-slate-600">No likely nearby official HDB carpark was confirmed.</p>;
-  const availability = asRecord(primary.availability);
-  const snapshot = availabilitySnapshot(availability);
-  const facts = parkingFacts(component);
-  const value = asRecord(component?.value);
-  const alternatives250 = typeof value?.reasonable_carparks_within_250m === "number" ? value.reasonable_carparks_within_250m : null;
-  const gantry = typeof primary.gantry_height_m === "number" ? primary.gantry_height_m : null;
-  const shortTerm = String(primary.short_term_parking ?? "").toUpperCase();
-  return (
-    <section className="rounded-lg border border-slate-200 bg-white p-3" aria-labelledby={`parking-card-heading-${idSuffix}`}>
-      <h5 id={`parking-card-heading-${idSuffix}`} className="font-medium">Parking</h5>
-      <p className="mt-2 text-sm font-medium">Likely nearby carpark</p>
-      <p className="mt-1 break-words text-sm">{String(primary.address ?? "Official HDB carpark")}</p>
-      <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm text-slate-700">
-        {facts.filter((fact) => !fact.includes("nearby carpark option")).map((fact) => <li key={fact}>{fact}</li>)}
-      </ul>
-      {alternatives250 != null && <p className="mt-1 text-sm text-slate-700">{alternatives250} practical alternative{alternatives250 === 1 ? "" : "s"} within 250 metres</p>}
-      {gantry != null && <p className="mt-1 text-sm text-slate-700">Gantry height: {gantry} m</p>}
-      {shortTerm && shortTerm !== "UNKNOWN" && <p className="mt-1 text-sm text-slate-700">Short-term parking: {String(primary.short_term_parking)}</p>}
-      <div className="mt-4 border-t border-slate-100 pt-3" aria-labelledby={`availability-heading-${idSuffix}`}>
-        <h6 id={`availability-heading-${idSuffix}`} className="font-medium">Current availability snapshot</h6>
-        {snapshot.countText ? <p className="mt-1 text-sm">{snapshot.countText}</p> : null}
-        <p className={`mt-1 text-sm font-medium ${snapshot.state === "stale" || snapshot.state === "unavailable" ? "text-amber-800" : "text-slate-800"}`}>{snapshot.label}</p>
-        {snapshot.reportedAt && <p className="mt-1 text-xs text-slate-600">Last reported: {snapshot.reportedAt}</p>}
-        <p className="mt-1 text-xs text-slate-600">{snapshot.explanation}</p>
-      </div>
-    </section>
-  );
-}
 
 function drivingComponentResult(component: ComponentResultData | null): string | null {
   if (component?.name === "major_road_access") return roadResult(component);
   if (component?.name === "route_connectivity") return routeResult(component);
   if (component?.name === "peak_access_penalty") return peakResult(component);
-  if (component?.name === "parking_convenience") {
-    const primary = parkingPrimary(component);
-    const value = asRecord(component.value) ?? {};
-    const walk = primary?.walk_minutes;
-    const alternatives = value.reasonable_carparks_within_500m;
-    return primary && typeof walk === "number"
-      ? `The likely nearby carpark is approximately ${Math.max(1, Math.round(walk))} minute${Math.round(walk) === 1 ? "" : "s"} away on foot${typeof alternatives === "number" ? `, with ${alternatives} practical alternative${alternatives === 1 ? "" : "s"} within 500 metres` : ""}.`
-      : null;
-  }
   return null;
 }
 
-function DrivingFactorRow({ name, component, idSuffix, benchmark = false }: { name: string; component: ComponentResultData | null; idSuffix: string; benchmark?: RowBenchmark }) {
+function DrivingFactorRow({ name, component, benchmark = false }: { name: string; component: ComponentResultData | null; benchmark?: RowBenchmark }) {
   const definition = drivingFactorDefinitions.find((item) => item[1] === name);
   if (!definition) return null;
   const [title, , question, explanation] = definition;
@@ -937,22 +887,18 @@ function DrivingFactorRow({ name, component, idSuffix, benchmark = false }: { na
       <section>
         <h6 className="text-sm font-medium">Supporting details</h6>
         <p className="mt-1 text-xs text-slate-500">{source} · {component?.confidence ? `${humanizeLabel(component.confidence)} confidence` : "Confidence unavailable"}</p>
-        {component?.name === "parking_convenience" && <>
-          <p className="mt-1 text-xs text-slate-500">Live available-lot data is a current snapshot and does not affect this score until sufficient historical observations are available.</p>
-          <div className="mt-3"><DrivingParkingCard component={component} idSuffix={idSuffix} /></div>
-        </>}
       </section>
     </ExpandableScoreRow>
   );
 }
 
-function DrivingBreakdown({ rollup, idSuffix, benchmarks, useBenchmarks = false }: { rollup: ModelRollupData; idSuffix: string; benchmarks?: LocationBenchmarks; useBenchmarks?: boolean }) {
+function DrivingBreakdown({ rollup, benchmarks, useBenchmarks = false }: { rollup: ModelRollupData; benchmarks?: LocationBenchmarks; useBenchmarks?: boolean }) {
   const headingId = useId();
   return (
     <section className="mt-4 rounded-lg border border-slate-200 bg-slate-50" aria-labelledby={headingId}>
       <h5 id={headingId} className="border-b border-slate-200 p-3 font-medium text-teal-800">Driving breakdown</h5>
       <div className="space-y-3 p-3">
-        {drivingFactorDefinitions.map(([, name]) => <DrivingFactorRow key={name} name={name} idSuffix={idSuffix} component={drivingComponent(rollup, name)} benchmark={rowBenchmark(benchmarks, useBenchmarks, name)} />)}
+        {drivingFactorDefinitions.map(([, name]) => <DrivingFactorRow key={name} name={name} component={drivingComponent(rollup, name)} benchmark={rowBenchmark(benchmarks, useBenchmarks, name)} />)}
       </div>
     </section>
   );
@@ -964,7 +910,6 @@ function DrivingConnectivityComparison({ listingIds, listingNames, byListing }: 
     ["Major-road access", (rollup) => drivingComponent(rollup, "major_road_access")?.score ?? null],
     ["Route flexibility", (rollup) => drivingComponent(rollup, "route_connectivity")?.score ?? null],
     ["Estimated peak-hour delay", (rollup) => drivingComponent(rollup, "peak_access_penalty")?.score ?? null],
-    ["Parking convenience", (rollup) => drivingComponent(rollup, "parking_convenience")?.score ?? null],
   ];
   return <ShortlistedHomesComparison headingId="driving-comparison-heading" listingIds={listingIds} listingNames={listingNames} byListing={byListing} factors={factors} />;
 }
@@ -983,7 +928,7 @@ function DrivingPanel({ listingIds, listingNames, byListing, hasDestination, ben
       <p className="mt-1 text-sm font-medium text-slate-800">{drivingHeadline(rollup)}</p>
       <p className="mt-2 text-sm text-slate-600">{drivingExplanation(rollup)}</p>
       {useBenchmarks && <LocationBenchmarkList benchmarks={benchmarks[id]} featureSet="driving_baseline" />}
-      <DrivingBreakdown rollup={rollup} idSuffix={id} benchmarks={benchmarks[id]} useBenchmarks={useBenchmarks} />
+      <DrivingBreakdown rollup={rollup} benchmarks={benchmarks[id]} useBenchmarks={useBenchmarks} />
       {status === "Provisional" && !useBenchmarks && <div className="mt-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900"><p className="font-medium">Why the score is provisional</p><p className="mt-1">{unavailableDrivingComponentNames(rollup).map((name) => { const component = drivingComponent(rollup, name); return `${name.replace(/_/g, " ")} normally contributes ${Math.round((component?.weight ?? 0) * 100)}%`; }).join("; ")} is unavailable. NearHome calculated the displayed score using the available components and temporarily reweighted them for comparison.</p></div>}
       {!hasDestination && <a className="text-sm font-medium text-teal-700 underline" href="#buyer-profile">Add a regular destination to compare journey times</a>}
     </article>;
@@ -1207,13 +1152,12 @@ export function ComparisonView({ data, session, editHref }: Props) {
       key="driving"
       id="sec-driving"
       demoId="comparison-driving"
-      title="Driving, parking and road access"
-      intro="Road access compared with every HDB block in Singapore. Parking is shown as plain numbers."
+      title="Driving and road access"
+      intro="How quickly you reach a major road, how much longer it takes at peak hour, and your backup route. Each is compared with every HDB block in Singapore."
       flats={flats}
       benchmarks={bench}
       measures={DRIVING_MEASURES}
       sideFor={sideForDriving(data.driving_by_listing)}
-      extraRows={<ParkingRow flats={flats} driving={data.driving_by_listing} />}
       details={<DrivingPanel listingIds={listingIds} listingNames={listingNames} byListing={data.driving_by_listing} hasDestination={hasDrivingDestination} benchmarks={locationBenchmarks} useBenchmarks={useBenchmarks} />}
       fallback={<DrivingPanel listingIds={listingIds} listingNames={listingNames} byListing={data.driving_by_listing} hasDestination={hasDrivingDestination} benchmarks={locationBenchmarks} useBenchmarks={useBenchmarks} />}
     />

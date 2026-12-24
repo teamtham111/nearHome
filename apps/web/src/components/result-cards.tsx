@@ -13,7 +13,7 @@ import type {
 } from "@/lib/api";
 import { formatMeasurementValue, measurementFor } from "@/lib/location-benchmarks";
 import { comparableDate, displayedComparables, formatValuationDifference, resolveAskingPrice } from "@/lib/fair-price";
-import { drivingComponent, parkingPrimary } from "@/lib/driving";
+import { drivingComponent } from "@/lib/driving";
 
 export { topBottomLabel, tonesFor, fairPriceVerdict } from "@/lib/percentile-labels";
 import { topBottomLabel, tonesFor, fairPriceVerdict, type Tone } from "@/lib/percentile-labels";
@@ -114,7 +114,6 @@ export function BenchmarkCard({
   benchmarks,
   measures,
   sideFor,
-  extraRows,
   details,
   fallback,
 }: {
@@ -127,7 +126,6 @@ export function BenchmarkCard({
   measures: Array<{ key: string; label: string }>;
   /** Something to show beside a flat's value on one measure (e.g. an expressway sign). */
   sideFor?: (key: string, listingId: string) => ReactNode;
-  extraRows?: ReactNode;
   details: ReactNode;
   /** Shown instead of the ranked rows when no flat has a published block comparison. */
   fallback: ReactNode;
@@ -172,7 +170,6 @@ export function BenchmarkCard({
                 </div>
               );
             })}
-            {extraRows}
           </div>
         </>
       ) : (
@@ -185,32 +182,6 @@ export function BenchmarkCard({
         </details>
       )}
     </section>
-  );
-}
-
-/** Parking is not ranked: plain numbers only. */
-export function ParkingRow({ flats, driving }: { flats: ListingRef[]; driving: ComparisonResponse["driving_by_listing"] }) {
-  const facts = flats.map((flat) => {
-    const component = drivingComponent(driving[flat.id], "parking_convenience");
-    const primary = parkingPrimary(component);
-    return {
-      walk: finite(primary?.walk_minutes),
-      within500: finite(record(component?.value).reasonable_carparks_within_500m),
-    };
-  });
-  if (facts.every((fact) => fact.walk === null && fact.within500 === null)) return null;
-  return (
-    <div className="nh-rc-row">
-      <p className="nh-rc-row-label">Parking</p>
-      <div className="nh-rc-row-values" style={{ gridTemplateColumns: `repeat(${flats.length}, minmax(0, 1fr))` }}>
-        {flats.map((flat, index) => (
-          <div key={flat.id} className="nh-rc-cell nh-rc-parking">
-            <span className="nh-rc-cell-value">{facts[index].walk === null ? "Walk not known" : `${Math.round(facts[index].walk as number)} min walk to the nearest car park`}</span>
-            <small>{facts[index].within500 === null ? "" : `${facts[index].within500} car park${facts[index].within500 === 1 ? "" : "s"} within 500 m`}</small>
-          </div>
-        ))}
-      </div>
-    </div>
   );
 }
 

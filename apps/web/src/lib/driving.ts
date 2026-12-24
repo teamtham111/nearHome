@@ -73,23 +73,24 @@ export function drivingHeadline(rollup: ModelRollupData): string {
   if (status === "Unavailable") return "Driving connectivity could not be assessed from the available evidence.";
   const road = displayDrivingScore(drivingComponent(rollup, "major_road_access")?.score).rating;
   const routes = displayDrivingScore(drivingComponent(rollup, "route_connectivity")?.score).rating;
-  const parking = displayDrivingScore(drivingComponent(rollup, "parking_convenience")?.score).rating;
-  if (road === "Excellent" && routes && ["Excellent", "Good"].includes(routes) && parking && ["Excellent", "Good"].includes(parking)) {
-    return "Strong general driving connectivity, with several route options and convenient nearby parking.";
+  if (road === "Excellent" && routes && ["Excellent", "Good"].includes(routes)) {
+    return "Strong general driving connectivity, with several route options.";
   }
   if (routes === "Excellent" || routes === "Good") {
     return "Several route options are available, although some parts of the driving assessment are less convenient.";
   }
   if (road === "Excellent" || road === "Good") {
-    return "Convenient access to the major-road network, although route flexibility or parking is more limited.";
+    return "Convenient access to the major-road network, although there are fewer alternative routes.";
   }
   return "Driving connectivity is available, but reaching and using the wider road network may be less convenient.";
 }
 
 export function drivingExplanation(rollup: ModelRollupData): string {
   const status = drivingStatus(rollup);
-  if (status === "Unavailable") return "There is not enough confirmed routing or parking evidence to calculate a meaningful driving result.";
-  return "This is a general neighbourhood driving result based on baseline major-road access, route flexibility, estimated peak-hour delay and parking convenience. It does not depend on a personal destination.";
+  if (status === "Unavailable") return "There is not enough confirmed routing evidence to calculate a meaningful driving result.";
+  const base = "This is a general result for the neighbourhood, based on major-road access, route flexibility and estimated peak-hour delay. It does not depend on a personal destination.";
+  // Parking has no row of its own, but the API still counts it in the overall score when it could be assessed.
+  return drivingComponent(rollup, "parking_convenience")?.score == null ? base : `${base} The overall score also counts nearby parking.`;
 }
 
 export function roadResult(component: ComponentResultData | null): string | null {

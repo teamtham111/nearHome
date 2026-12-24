@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import type { ModelRollupData } from "./api";
 import {
   availabilitySnapshot,
+  drivingExplanation,
+  drivingHeadline,
   drivingStatus,
   parkingFacts,
   ratingForDrivingScore,
@@ -53,6 +55,13 @@ describe("driving presentation", () => {
     expect(ratingForDrivingScore(55)).toBe("Fair");
     expect(ratingForDrivingScore(40)).toBe("Limited");
     expect(ratingForDrivingScore(39.99)).toBe("Very limited");
+  });
+
+  it("mentions parking only when it counts towards the overall score", () => {
+    const withoutParking = rollup({}, ["parking_convenience"]);
+    expect(drivingHeadline(withoutParking)).toBe("Strong general driving connectivity, with several route options.");
+    expect(drivingExplanation(withoutParking)).not.toMatch(/parking/i);
+    expect(drivingExplanation(rollup())).toContain("The overall score also counts nearby parking.");
   });
 
   it("marks all assessed components as complete", () => {

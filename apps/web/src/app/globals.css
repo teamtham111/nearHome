@@ -1946,7 +1946,6 @@ body[data-demo-embedded="true"] .nh-landing-why { display: none; }
 .nh-rc-cell-value { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-weight: 600; font-size: 14px; }
 .nh-rc-cell.nh-rc-better .nh-rc-cell-value { color: var(--better); }
 .nh-rc-cell.nh-rc-worse .nh-rc-cell-value { color: var(--worse); }
-.nh-rc-parking .nh-rc-cell-value { font-weight: 500; }
 .nh-rc-blocks { display: inline-flex; gap: 3px; color: var(--pine); }
 .nh-rc-blocks.nh-rc-better { color: var(--better); }
 .nh-rc-blocks.nh-rc-worse { color: var(--worse); }
