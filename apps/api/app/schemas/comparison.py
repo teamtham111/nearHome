@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from datetime import datetime, time
 from typing import Any, Literal
 from uuid import UUID
@@ -287,11 +288,19 @@ class HealthResponse(BaseModel):
 class SessionFeedbackInput(BaseModel):
     rating: int = Field(ge=1, le=5)
     comment: str | None = Field(default=None, max_length=2000)
+    email: str | None = Field(default=None, max_length=254)
 
-    @field_validator("comment")
+    @field_validator("comment", "email")
     @classmethod
-    def blank_comment_is_none(cls, value: str | None) -> str | None:
+    def blank_is_none(cls, value: str | None) -> str | None:
         return value.strip() or None if value is not None else None
+
+    @field_validator("email")
+    @classmethod
+    def email_looks_valid(cls, value: str | None) -> str | None:
+        if value is not None and not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", value):
+            raise ValueError("Enter a valid email address")
+        return value
 
 
 class ObservationCreate(BaseModel):
