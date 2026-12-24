@@ -680,9 +680,6 @@ test.describe("NearHome manual comparison (no external API)", () => {
     const textPasteTab = page.getByRole("tab", { name: "Paste listing text" });
     await textPasteTab.click();
     await expect(textPasteTab).toHaveAttribute("aria-selected", "true");
-    const urlTab = page.getByRole("tab", { name: "Paste listing URL" });
-    await urlTab.click();
-    await expect(urlTab).toHaveAttribute("aria-selected", "true");
     await manualTab.click();
     await expect(manualTab).toHaveAttribute("aria-selected", "true");
 

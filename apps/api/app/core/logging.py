@@ -15,6 +15,9 @@ from app.core.config import settings
 
 def configure_logging() -> None:
     logging.basicConfig(format="%(message)s", stream=sys.stdout, level=settings.log_level)
+    # httpx logs every request address at INFO. Some providers (Mapbox) take the
+    # access token there, and routing addresses contain users' saved places.
+    logging.getLogger("httpx").setLevel(logging.WARNING)
     structlog.configure(
         processors=[
             structlog.contextvars.merge_contextvars,

@@ -490,7 +490,7 @@ export function getEnrichmentStatus(sessionId: string) {
 
 export function smartPaste(
   sessionId: string,
-  body: { sourceType: "url"; sourceUrl: string } | { sourceType: "text"; rawText: string },
+  body: { sourceType: "text"; rawText: string },
 ) {
   return apiFetch<{
     listing_input_id: string;
@@ -501,8 +501,7 @@ export function smartPaste(
     candidates: Record<string, Array<{ value: unknown; final_confidence: string; status: string }>>;
     extraction_warnings: string[];
     agent_claims: Array<{ claim: string; text: string }>;
-    sourceType: "url" | "text";
-    sourceUrl: string | null;
+    sourceType: "text";
   }>(`/api/v1/sessions/${sessionId}/smart-paste`, {
     method: "POST",
     body: JSON.stringify(body),

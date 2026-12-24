@@ -7,7 +7,7 @@ NearHome is **not** a property search portal, grant calculator, mortgage adviser
 ## Product purpose
 
 1. Create a buyer decision profile (budget, up to three priorities, supported hard requirements and optional named schools).
-2. Add listings through one shared **Add a flat** panel with Manual entry or LLM-first Smart Paste confirmation. Smart Paste accepts copied listing text or a PropertyGuru or 99.co Singapore listing URL; URL pages are retrieved server-side before Groq extraction.
+2. Add listings through one shared **Add a flat** panel with Manual entry or LLM-first Smart Paste confirmation. Smart Paste accepts the copied text of a listing page, not a link to it.
 3. Remove any confirmed flat from the shortlist using its stable listing ID; listing-specific evidence is removed while the buyer profile and other flats remain.
 4. See immediate factual comparison after two confirmed listings.
 4. Progressively enrich with official and provider data.
@@ -71,8 +71,8 @@ Browser -> Vercel / Next.js -> public Cloud Run API -> Cloud Tasks -> private en
 
 Production enrichment is dispatched through Google Cloud Tasks; the public API
 returns a job ID immediately and never runs long provider work inline. Local
-development can retain inline mode. The worker image packages Playwright Chromium
-and the reference fixtures required by Smart Paste and enrichment. Follow the
+development can retain inline mode. The worker image packages
+the reference fixtures required by enrichment. Follow the
 [production deployment guide](docs/DEPLOYMENT.md) for Secret Manager,
 Supabase migrations, Cloud Tasks/IAM setup, Cloud Run deployment, Vercel
 configuration, and smoke tests.
@@ -118,29 +118,11 @@ read-only production smoke test.
 
 When `DEMO_MODE=true`, adapters use clearly labelled mock data with a visible **Demo data** badge. Mock values are never stored as official evidence.
 
-## Smart Paste URL imports
+## Smart Paste
 
-Paste a complete PropertyGuru or 99.co Singapore listing URL, or copied listing text, into Smart
-Paste. URL imports use `/api/v1/sessions/{session_id}/smart-paste`; the browser never calls the
-listing site or Groq directly. The API validates the hostname, follows only approved redirects,
-applies timeout and response-size limits, extracts metadata/JSON-LD/visible listing text, and
-sends bounded evidence to the server-side Groq adapter.
-
-If a listing site returns an access-denied, CAPTCHA, JavaScript-shell or otherwise unusable page,
-NearHome uses a bounded headless-browser retry where appropriate, then shows a copy-and-paste
-fallback instead of opening an empty review form. Normal Cloudflare CSP references on an otherwise
-rendered listing page are not treated as a block. Live URL imports require `DEMO_MODE=false` and
-`GROQ_API_KEY`.
-
-For copied listing text, the recommended input tab now places a **How to paste listing text**
-button directly above the textarea. Its accessible four-step dialog illustrates selecting the
-whole listing page, copying it, pasting messy content into NearHome, and reviewing the neatly
-formatted extracted fields; it supports keyboard navigation,
-responsive mobile presentation, focus restoration and a **View the complete guide →** link to
-`/how-it-works#copy-and-paste`. Opening or closing it preserves unsubmitted listing text. The guide uses local browser screenshots:
-a sanitized representative listing for selection/copy and the actual NearHome form for paste. See the
-[Smart Paste specification](docs/nearhome-spec.md#contextual-paste-guide) for the implemented UI,
-assets and test coverage.
+Open a PropertyGuru or 99.co listing, copy the whole page and paste it into Smart Paste. NearHome
+does not open listing links itself. The API sends bounded text to the configured LLM provider and
+shows the result for review before anything is saved.
 
 ## How NearHome Works experience
 

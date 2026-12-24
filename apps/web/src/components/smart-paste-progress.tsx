@@ -1,17 +1,13 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import {
-  getSmartPasteProgress,
-  type SmartPasteSourceType,
-} from "@/lib/smart-paste-progress";
+import { getSmartPasteProgress } from "@/lib/smart-paste-progress";
 
 type SmartPasteProgressProps = {
   active: boolean;
-  sourceType: SmartPasteSourceType;
 };
 
-export function SmartPasteProgress({ active, sourceType }: SmartPasteProgressProps) {
+export function SmartPasteProgress({ active }: SmartPasteProgressProps) {
   const [percent, setPercent] = useState(0);
   const [label, setLabel] = useState("");
   const startTimeRef = useRef<number | null>(null);
@@ -33,7 +29,6 @@ export function SmartPasteProgress({ active, sourceType }: SmartPasteProgressPro
       const startedAt = startTimeRef.current ?? now;
       const { percent: nextPercent, label: nextLabel } = getSmartPasteProgress(
         now - startedAt,
-        sourceType,
         true,
       );
       setPercent(nextPercent);
@@ -49,7 +44,7 @@ export function SmartPasteProgress({ active, sourceType }: SmartPasteProgressPro
         frameRef.current = null;
       }
     };
-  }, [active, sourceType]);
+  }, [active]);
 
   if (!active) return null;
 

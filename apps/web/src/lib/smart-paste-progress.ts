@@ -1,5 +1,3 @@
-export type SmartPasteSourceType = "url" | "text";
-
 export type ProgressStage = {
   label: string;
   startMs: number;
@@ -8,39 +6,8 @@ export type ProgressStage = {
   endPercent: number;
 };
 
-/** Stages mirror the backend pipeline: retrieve → prepare → LLM extract → validate. */
-export const URL_PROGRESS_STAGES: ProgressStage[] = [
-  {
-    label: "Retrieving listing page…",
-    startMs: 0,
-    endMs: 14_000,
-    startPercent: 0,
-    endPercent: 38,
-  },
-  {
-    label: "Preparing content…",
-    startMs: 14_000,
-    endMs: 16_000,
-    startPercent: 38,
-    endPercent: 48,
-  },
-  {
-    label: "Extracting property information…",
-    startMs: 16_000,
-    endMs: 40_000,
-    startPercent: 48,
-    endPercent: 88,
-  },
-  {
-    label: "Validating extracted fields…",
-    startMs: 40_000,
-    endMs: Number.POSITIVE_INFINITY,
-    startPercent: 88,
-    endPercent: 94,
-  },
-];
-
-export const TEXT_PROGRESS_STAGES: ProgressStage[] = [
+/** Stages mirror the backend pipeline: prepare → LLM extract → validate. */
+export const PROGRESS_STAGES: ProgressStage[] = [
   {
     label: "Preparing content…",
     startMs: 0,
@@ -88,10 +55,9 @@ function interpolateStage(elapsedMs: number, stage: ProgressStage): number {
 
 export function getSmartPasteProgress(
   elapsedMs: number,
-  sourceType: SmartPasteSourceType,
   pending: boolean,
 ): { percent: number; label: string } {
-  const stages = sourceType === "url" ? URL_PROGRESS_STAGES : TEXT_PROGRESS_STAGES;
+  const stages = PROGRESS_STAGES;
   const activeStage =
     stages.find((stage) => elapsedMs >= stage.startMs && elapsedMs < stage.endMs) ??
     stages[stages.length - 1];

@@ -21,7 +21,7 @@ import {
 } from "@/lib/api";
 import type { GeocodeSuggestion, SessionListing } from "@/lib/api";
 import { canonicalFloorAreaSqm, convertFloorArea, type FloorAreaUnit } from "@/lib/floor-area";
-import { buildSmartPasteRequest } from "@/lib/smart-paste";
+import { isOnlyLink } from "@/lib/smart-paste";
 import { SmartPasteProgress } from "@/components/smart-paste-progress";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { PasteHelpDialog } from "@/components/paste-help-dialog";
@@ -153,12 +153,10 @@ export default function SessionPage() {
   const sessionId = params.sessionId;
   const qc = useQueryClient();
   const [inputMode, setInputMode] = useState<"manual" | "paste">("paste");
-  const [pasteVariant, setPasteVariant] = useState<"text" | "url">("text");
   const [pasteText, setPasteText] = useState("");
   const [listingInputId, setListingInputId] = useState<string | null>(null);
   const [pasteEvidence, setPasteEvidence] = useState<Record<string, Array<{ value: unknown; source_snippet?: string }>>>({});
   const [pasteError, setPasteError] = useState<string | null>(null);
-  const [pasteSourceUrl, setPasteSourceUrl] = useState<string | null>(null);
   const pasteInputRef = useRef<HTMLTextAreaElement>(null);
   const pasteHelpButtonRef = useRef<HTMLButtonElement>(null);
   const [pasteHelpOpen, setPasteHelpOpen] = useState(false);
@@ -338,8 +336,7 @@ export default function SessionPage() {
   const orderedPriorities = selectedPriorities.filter(
     (value): value is (typeof PRIORITY_VALUES)[number] => Boolean(value),
   );
-  const pasteRequest = pasteText.trim() ? buildSmartPasteRequest(pasteText) : null;
-  const urlReadyForExtraction = pasteVariant === "url" && pasteRequest?.sourceType === "url";
+  const pastedOnlyLink = isOnlyLink(pasteText);
 
   function setOrderedPriorities(priorities: Array<(typeof PRIORITY_VALUES)[number]>) {
     profileForm.setValue("priority_1", (priorities[0] ?? "") as ProfileForm["priority_1"], { shouldValidate: true });
@@ -409,7 +406,7 @@ export default function SessionPage() {
   });
 
   const pasteExtract = useMutation({
-    mutationFn: () => smartPaste(sessionId, buildSmartPasteRequest(pasteText)),
+    mutationFn: () => smartPaste(sessionId, { sourceType: "text", rawText: pasteText }),
     onMutate: () => {
       setPasteError(null);
       return { generation: pasteGenerationRef.current };
@@ -417,7 +414,6 @@ export default function SessionPage() {
     onSuccess: (data, _variables, context) => {
       if (context?.generation !== pasteGenerationRef.current) return;
       setListingInputId(data.listing_input_id);
-      setPasteSourceUrl(data.sourceUrl ?? null);
       setPasteWarnings(data.extraction_warnings ?? []);
       setPasteFieldSources(data.field_sources ?? {});
       const fields: Record<string, unknown> = data.suggested_values ?? {};
@@ -458,7 +454,6 @@ export default function SessionPage() {
     setPasteFieldSources({});
     setPasteInitialCanonical({});
     setPasteError(null);
-    setPasteSourceUrl(null);
     listingForm.reset({ flat_type: "4 ROOM", storey_range: "" });
     setFloorAreaUnit("sqm");
     pasteExtract.reset();
@@ -471,7 +466,6 @@ export default function SessionPage() {
     mutationFn: (values: ListingForm) =>
       confirmListing(sessionId, {
         listing_input_id: listingInputId,
-        source_url: pasteSourceUrl,
         raw_listing_subtype: values.listing_flat_subtype || undefined,
         flat_type_source: values.flat_type !== pasteInitialCanonical.flat_type
           ? "user_confirmed"
@@ -976,53 +970,43 @@ export default function SessionPage() {
           <h3 ref={addFlatHeadingRef} tabIndex={-1} id="add-flat-heading" className="text-lg font-semibold text-blue-950">
             {listingCount === 0 ? "Add your first flat" : "Add another flat"}
           </h3>
-          <div className="mt-4 grid overflow-hidden rounded-xl border border-blue-100 bg-slate-50 sm:grid-cols-3" role="tablist" aria-label="How to add a flat">
-            <button ref={smartPasteTabRef} type="button" role="tab" aria-selected={inputMode === "paste" && pasteVariant === "text"} aria-controls="smart-paste-panel" id="smart-paste-text-tab" className={`nh-tab justify-center rounded-none border-b sm:border-b-0 sm:border-r ${inputMode === "paste" && pasteVariant === "text" ? "nh-tab-active" : ""}`} onClick={() => { setPasteVariant("text"); selectInputMode("paste"); }}>Paste the page <span className="ml-2 rounded-full bg-teal-50 px-2 py-0.5 text-[10px] font-semibold text-teal-800">Recommended</span></button>
-            <button type="button" role="tab" aria-selected={inputMode === "paste" && pasteVariant === "url"} aria-controls="smart-paste-panel" id="smart-paste-url-tab" className={`nh-tab justify-center rounded-none border-b sm:border-b-0 sm:border-r ${inputMode === "paste" && pasteVariant === "url" ? "nh-tab-active" : ""}`} onClick={() => { setPasteVariant("url"); selectInputMode("paste"); }}>Paste a link</button>
+          <div className="mt-4 grid overflow-hidden rounded-xl border border-blue-100 bg-slate-50 sm:grid-cols-2" role="tablist" aria-label="How to add a flat">
+            <button ref={smartPasteTabRef} type="button" role="tab" aria-selected={inputMode === "paste"} aria-controls="smart-paste-panel" id="smart-paste-text-tab" className={`nh-tab justify-center rounded-none border-b sm:border-b-0 sm:border-r ${inputMode === "paste" ? "nh-tab-active" : ""}`} onClick={() => selectInputMode("paste")}>Paste the page <span className="ml-2 rounded-full bg-teal-50 px-2 py-0.5 text-[10px] font-semibold text-teal-800">Recommended</span></button>
             <button ref={manualEntryTabRef} type="button" role="tab" aria-selected={inputMode === "manual"} aria-controls="manual-listing-form" id="manual-entry-tab" className={`nh-tab justify-center rounded-none ${inputMode === "manual" ? "nh-tab-active" : ""}`} onClick={() => selectInputMode("manual")}>Type it in</button>
           </div>
 
           {inputMode === "paste" && !listingInputId && (
-            <div id="smart-paste-panel" role="tabpanel" aria-labelledby={pasteVariant === "url" ? "smart-paste-url-tab" : "smart-paste-text-tab"} className="mt-5 max-w-3xl space-y-3">
-              {pasteVariant === "text" ? (
-                <div>
-                  <p className="text-sm text-slate-700">Open the listing, select all, copy, and paste it here. Messy is fine.</p>
-                  <button
-                    ref={pasteHelpButtonRef}
-                    type="button"
-                    className="mt-1 inline-flex items-center gap-1.5 text-sm font-semibold text-teal-700 hover:underline"
-                    onClick={() => setPasteHelpOpen(true)}
-                  >
-                    <CircleHelp size={16} aria-hidden="true" />
-                    Show me how, in 4 steps
-                  </button>
-                </div>
-              ) : (
-                <p className="text-sm text-slate-600">Paste a listing URL. Some listing websites restrict automated URL access, so copied listing text is the more reliable option.</p>
-              )}
+            <div id="smart-paste-panel" role="tabpanel" aria-labelledby="smart-paste-text-tab" className="mt-5 max-w-3xl space-y-3">
+              <div>
+                <p className="text-sm text-slate-700">Open the listing, select all, copy, and paste it here. Messy is fine.</p>
+                <button
+                  ref={pasteHelpButtonRef}
+                  type="button"
+                  className="mt-1 inline-flex items-center gap-1.5 text-sm font-semibold text-teal-700 hover:underline"
+                  onClick={() => setPasteHelpOpen(true)}
+                >
+                  <CircleHelp size={16} aria-hidden="true" />
+                  Show me how, in 4 steps
+                </button>
+              </div>
               <textarea
                 ref={pasteInputRef}
                 data-demo-id="listing-text"
-                aria-label={pasteVariant === "text" ? "Listing text" : "Listing URL"}
+                aria-label="Listing text"
                 className="nh-textarea h-40 font-mono"
                 value={pasteText}
                 onChange={(e) => setPasteText(e.target.value)}
-                placeholder={pasteVariant === "text" ? "Paste the full listing page here…" : "Paste a PropertyGuru, 99.co or other listing URL here…"}
+                placeholder="Paste the full listing page here…"
               />
-              {pasteVariant === "url" && (
-                <p className="text-sm text-slate-600" aria-live="polite">
-                  {urlReadyForExtraction
-                    ? "Link recognised. Select Read this listing, then check the details we find."
-                    : "Paste a full link that starts with https://. Some sites block this, so pasting the page works more often."}
+              {pastedOnlyLink && (
+                <p className="text-sm text-amber-900" role="status">
+                  That is only a link. Open the listing, select all, copy, and paste the whole page here instead.
                 </p>
               )}
-              <button type="button" data-demo-id="add-flat" className="nh-primary" onClick={() => pasteExtract.mutate()} disabled={pasteExtract.isPending || !pasteText.trim()}>
+              <button type="button" data-demo-id="add-flat" className="nh-primary" onClick={() => pasteExtract.mutate()} disabled={pasteExtract.isPending || !pasteText.trim() || pastedOnlyLink}>
                 {pasteExtract.isPending ? "Reading…" : "Read this listing"}
               </button>
-              <SmartPasteProgress
-                active={pasteExtract.isPending}
-                sourceType={buildSmartPasteRequest(pasteText).sourceType}
-              />
+              <SmartPasteProgress active={pasteExtract.isPending} />
               {pasteError && (
                 <p className="text-sm text-red-600" role="alert">{pasteError}</p>
               )}

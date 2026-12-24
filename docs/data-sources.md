@@ -27,9 +27,9 @@ and are never presented as official evidence.
 ### 2. Public listing text/pages (`listing-pages`)
 
 - Owner/authority: listing publisher or agent; unverified until user confirmation.
-- Data: pasted listing text, or bounded metadata, JSON-LD and visible text retrieved from a
-  user-supplied public HTTPS listing URL. PropertyGuru and 99.co are the documented user flows.
-- Storage: restricted Smart Paste records, source URL and content hash with the session.
+- Data: listing page text pasted by the user. NearHome does not fetch listing pages.
+  PropertyGuru and 99.co are the documented user flows.
+- Storage: restricted Smart Paste records, with a content hash, with the session.
 - Consumers: Groq extraction followed by explicit user review. Listing claims are never treated
   as government evidence.
 

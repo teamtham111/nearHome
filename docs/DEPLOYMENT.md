@@ -11,7 +11,6 @@ Browser -> Vercel / Next.js -> public Cloud Run API -> Cloud Tasks -> private Cl
                                   +-----------------------+---- Supabase PostgreSQL
                                                                       |
                                                                       +-> Google Routes/Places, OneMap, Groq, LTA/data.gov.sg
-                                                                      +-> Playwright Chromium fallback (only after HTTP retrieval fails)
 ```
 
 Production uses `JOB_EXECUTION_MODE=cloud_tasks`. The public API creates an
@@ -48,7 +47,7 @@ CLOUD_TASKS_SERVICE_ACCOUNT_EMAIL=<task-invoker>@<project-id>.iam.gserviceaccoun
 
 Deploy the worker privately first. Unless `ENRICHMENT_WORKER_IMAGE` is provided,
 its script builds the shared API/worker image itself. It uses concurrency one and
-one maximum instance by default because Playwright may run there:
+one maximum instance by default:
 
 ```bash
 GOOGLE_CLOUD_PROJECT=<project-id> \
@@ -181,18 +180,15 @@ CORS_ORIGINS=https://<your-project>.vercel.app \
 
 The service uses request-based CPU allocation, `min-instances=0`,
 `max-instances=1`, `concurrency=4`, `1` CPU, `2Gi` memory, and a 600-second
-request timeout. At most two listing links are fetched at once
-(`SMART_PASTE_MAX_CONCURRENT_URL_FETCHES=2`), so slow pages cannot take every
-request slot. Cloud Run injects `PORT`; the container listens on
+request timeout. Cloud Run injects `PORT`; the container listens on
 `0.0.0.0:${PORT:-8080}` with one Uvicorn worker, as required by the [Cloud Run
 container contract](https://cloud.google.com/run/docs/container-contract).
 
-The API image includes Python 3.12, Playwright Chromium and Linux dependencies,
+The API image includes Python 3.12,
 the CatBoost inference code, its prebuilt image-local artifact, and
 `data_pipeline/fixtures`. The artifact is trained during image build from the
 immutable transaction snapshot; runtime only loads and validates it, never fits
-or calibrates during enrichment. Chromium is never launched during startup or
-health checks.
+or calibrates during enrichment.
 
 ## Configure Vercel
 
@@ -281,7 +277,7 @@ Then use an incognito window for this controlled-beta checklist:
 
 1. Create a fresh session, save a buyer profile, and reload the page to verify
    the session persists.
-2. Smart Paste one PropertyGuru listing and one 99.co listing; review and
+2. Smart Paste the copied page of one PropertyGuru listing and one 99.co listing; review and
    confirm the extracted fields before adding each flat.
 3. Add one manual listing in square metres and one in square feet. Confirm that
    the latter is shown/saved in the equivalent square metres.
@@ -311,8 +307,6 @@ Then use an incognito window for this controlled-beta checklist:
 `CLOUD_TASKS_DISPATCH_DEADLINE_SECONDS=600`, `MAX_ENRICHMENT_JOB_ATTEMPTS=3`,
 `ENRICHMENT_JOB_STALE_SECONDS=660`,
 `MAX_CONCURRENT_ENRICHMENTS=1`,
-`ENABLE_PLAYWRIGHT_FALLBACK=true`, `PLAYWRIGHT_TIMEOUT_SECONDS=25`,
-`PLAYWRIGHT_MAX_CONCURRENCY=1`, `SMART_PASTE_MAX_CONCURRENT_URL_FETCHES=2`,
 `DATABASE_POOL_SIZE=3`, `DATABASE_MAX_OVERFLOW=5` (2 on the worker), and `DATABASE_POOL_RECYCLE_SECONDS=300`.
 
 ### Google Secret Manager values
@@ -346,8 +340,6 @@ production enrichment architecture.
 - The queue is configured with conservative dispatch rate/concurrency of one.
   Cloud Tasks may deliver a task more than once, so the worker atomically claims
   queued jobs and returns success for already-running/completed jobs.
-- Browser fallback is best effort. HTTP retrieval remains first, SSRF checks
-  remain enabled, and users receive a copy/paste fallback if both methods fail.
 - In `DEMO_MODE`, Smart Paste uses deterministic fixture extraction that
   recognises common block-prefixed and bare-block Singapore address text; live
   deployments continue to use Groq extraction.

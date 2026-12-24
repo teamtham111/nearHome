@@ -206,13 +206,9 @@ class SmartPasteInput(BaseModel):
         populate_by_name=True,
     )
 
-    source_type: Literal["url", "text"] | None = Field(
+    source_type: Literal["text"] | None = Field(
         default=None,
         validation_alias=AliasChoices("sourceType", "source_type"),
-    )
-    source_url: str | None = Field(
-        default=None,
-        validation_alias=AliasChoices("sourceUrl", "source_url"),
     )
     raw_text: str | None = Field(
         default=None,
@@ -226,16 +222,8 @@ class SmartPasteInput(BaseModel):
     def validate_source(self) -> SmartPasteInput:
         if self.raw_text is None and self.text is not None:
             self.raw_text = self.text
-        if self.source_type is None:
-            self.source_type = "url" if self.source_url else "text"
-        if self.source_type == "url":
-            if not self.source_url:
-                raise ValueError("sourceUrl is required for URL extraction")
-            return self
         if not self.raw_text or not self.raw_text.strip():
             raise ValueError("rawText is required for pasted-text extraction")
-        if self.source_url:
-            raise ValueError("sourceUrl cannot be combined with rawText")
         if len(self.raw_text) > 100_000:
             raise ValueError("Pasted text exceeds maximum length of 100000")
         return self

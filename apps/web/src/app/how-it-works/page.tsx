@@ -11,7 +11,7 @@ export const metadata: Metadata = {
 // what people come back for: answers, the copy-a-listing guide, and limits.
 const FAQS = [
   { q: "How many flats can I compare?", a: "2 to 5 at a time." },
-  { q: "Which property sites work?", a: "Paste the page from PropertyGuru or 99.co, paste a link to one, or type the details in yourself." },
+  { q: "Which property sites work?", a: "Paste the page from PropertyGuru or 99.co, or type the details in yourself. Copy the page itself, not its link." },
   { q: "Why copy the whole page instead of the link?", a: "Some sites block us from reading links. Copying the page always works, and messy text is fine." },
   { q: "What if you read something wrong?", a: "You check every detail before a flat is added, and you can fix anything that looks off." },
   { q: "How long does it take?", a: "About 5 minutes to set up. Most comparisons are ready a minute or two after that." },
@@ -66,7 +66,6 @@ export default function HelpPage() {
           <h2 className="nh-v2-h2">Sites that work</h2>
           <ul>
             <li><b>Copied page (best):</b> any PropertyGuru or 99.co Singapore listing.</li>
-            <li><b>Link:</b> a full PropertyGuru or 99.co listing link, when the site lets us read it.</li>
             <li><b>Type it in:</b> enter the address, price, size and flat type yourself.</li>
           </ul>
         </div>
