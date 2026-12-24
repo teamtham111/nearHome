@@ -9,7 +9,7 @@ export const WALKTHROUGH_SECTIONS = [
   { id: "price-space", label: "Price and space" },
   { id: "fair-price-estimate", label: "Fair price" },
   { id: "bus-train", label: "Public transport" },
-  { id: "driving-parking", label: "Driving and parking" },
+  { id: "driving", label: "Driving" },
   { id: "schools-rings", label: "Schools" },
   { id: "your-trips", label: "Your trips" },
   { id: "data-sources", label: "Where the data comes from" },
@@ -100,14 +100,13 @@ export function MethodologyWalkthrough() {
         ]} />
       </section>
 
-      <section id="driving-parking" className="nh-method-section nh-mw" aria-labelledby="driving-parking-heading">
-        <h2 id="driving-parking-heading">Driving, parking and road access</h2>
-        <p className="nh-method-question">The same Singapore-wide ranking for three driving lines. The green sign shows the expressway you reach first. Parking is shown as plain numbers and is not ranked.</p>
+      <section id="driving" className="nh-method-section nh-mw" aria-labelledby="driving-heading">
+        <h2 id="driving-heading">Driving and road access</h2>
+        <p className="nh-method-question">The same Singapore-wide ranking for three driving lines. The green sign shows the expressway you reach first.</p>
         <MeasureTable rows={[
           ["Drive to the nearest major road", "expressway or major road, at a normal hour", "min", "Shorter is better"],
           ["Extra time at peak", "weekday 8 am compared with 11 am", "min", "Less is better"],
           ["Backup route if your usual road is blocked", "extra time on the best route that avoids it", "min", "Less is better"],
-          ["Parking", "walk to the nearest car park, car parks within 500 m", "min, count", "Shown as numbers, not ranked"],
         ]} />
       </section>
 
@@ -130,7 +129,6 @@ export function MethodologyWalkthrough() {
           <li>Public transport: LTA and OneMap.</li>
           <li>Roads: OneMap and OpenStreetMap, with Mapbox traffic for the peak-hour delay.</li>
           <li>Schools: the MOE school list.</li>
-          <li>Car parks: HDB car park information.</li>
         </ul>
       </section>
     </>
