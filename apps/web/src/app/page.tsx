@@ -6,12 +6,12 @@ import { useEffect, useMemo, useState } from "react";
 import { ClipboardPaste, Globe, Layers, ListChecks, Repeat, SlidersHorizontal } from "lucide-react";
 import { useMutation } from "@tanstack/react-query";
 import { createSession, getSession } from "@/lib/api";
-import { InlineDemo } from "@/components/inline-demo";
+import { DemoVideo } from "@/components/demo-video";
 import { ComparisonView } from "@/components/comparison-view";
 import { buildResultsPreview } from "@/demo/fixtures";
 import { BlockIcons, topBottomLabel } from "@/components/result-cards";
 
-// The two flats from the interactive demo, shown as the real comparison page.
+// The two sample flats, shown as the real comparison page.
 // Prices, sizes and leases come from the listings and HDB resale records in
 // demo/fixtures.ts; transport, driving and school figures are illustrative.
 function HomeComparison() {
@@ -149,7 +149,7 @@ export default function HomePage() {
             <h2 className="nh-v2-h2" id="sample-comparison-heading">What your comparison looks like</h2>
             <p className="nh-v2-sub">Two real HDB flats in Bishan and Holland, sorted by budget, space, then public transport. Tap a priority to see the best match change.</p>
           </div>
-          <a className="nh-v2-button nh-v2-button-secondary" href="#how-it-works-demo">Try it in the demo <span aria-hidden="true">↓</span></a>
+          <a className="nh-v2-button nh-v2-button-secondary" href="#how-it-works-demo">Watch the demo <span aria-hidden="true">↓</span></a>
         </div>
         <HomeComparison />
         <p className="nh-v2-footnote">
@@ -157,7 +157,7 @@ export default function HomePage() {
         </p>
       </section>
 
-      <InlineDemo />
+      <DemoVideo />
 
       <section className="nh-v2-shell nh-v2-final">
         <div>

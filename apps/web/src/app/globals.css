@@ -2011,39 +2011,40 @@ body[data-demo-embedded="true"] .nh-landing-why { display: none; }
 .nh-back:hover { border-color: var(--pine-mid); background: var(--pine-light); }
 .nh-back:focus-visible { outline: 2px solid var(--pine); outline-offset: 2px; }
 
-/* ---- Homepage demo: 4 stage tabs, a sidebar of steps, the page in a frame ---- */
-.nh-demo2 { scroll-margin-top: 80px; padding-block: 56px; }
-.nh-demo2-stages { display: flex; flex-wrap: wrap; gap: 8px; margin: 22px 0 14px; }
-.nh-demo2-stages button { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 8px 16px 8px 8px; border: 1.5px solid var(--line); border-radius: 999px; background: #ffffff; color: var(--body); font-size: 14px; font-weight: 600; }
-.nh-demo2-stages button span { display: inline-grid; width: 26px; height: 26px; place-items: center; border-radius: 50%; background: var(--paper-deep); color: var(--muted); font-size: 12px; }
-.nh-demo2-stages button.is-on { border-color: var(--pine); background: var(--pine); color: #ffffff; }
-.nh-demo2-stages button.is-on span { background: #ffffff; color: var(--pine); }
-.nh-demo2-stages button:focus-visible, .nh-demo2-side button:focus-visible { outline: 2px solid var(--pine); outline-offset: 2px; }
-.nh-demo2-body { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 16px; align-items: start; }
-.nh-demo2-side { position: sticky; top: 84px; display: grid; gap: 12px; padding: 16px; border: 1px solid var(--line); border-radius: 12px; background: #ffffff; }
-.nh-demo2-side ol { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
-.nh-demo2-side li > button { display: flex; width: 100%; align-items: flex-start; gap: 10px; padding: 8px; border-radius: 8px; color: var(--muted); font-size: 14px; text-align: left; }
-.nh-demo2-side li > button:hover { background: var(--paper); }
-.nh-demo2-side li.is-on > button { background: var(--pine-light); color: var(--pine-dark); font-weight: 600; }
-.nh-demo2-side li.is-done > button { color: var(--body); }
-.nh-demo2-mark { display: inline-grid; width: 22px; height: 22px; flex: 0 0 22px; place-items: center; border: 1px solid var(--line); border-radius: 50%; background: #ffffff; font-size: 11px; }
-.nh-demo2-side li.is-on .nh-demo2-mark { border-color: var(--pine); background: var(--pine); color: #ffffff; }
-.nh-demo2-side li.is-done .nh-demo2-mark { border-color: var(--pine); color: var(--pine); }
-.nh-demo2-why { margin: 4px 8px 8px 40px; color: var(--body); font-size: 13px; line-height: 1.5; }
-.nh-demo2-bar { display: flex; justify-content: space-between; gap: 8px; padding-top: 10px; border-top: 1px solid var(--divider); }
-.nh-demo2-bar .nh-back:disabled { opacity: .45; cursor: not-allowed; }
-.nh-demo2-next { min-height: 38px; padding: 6px 14px; border-radius: 999px; background: var(--pine); color: #ffffff; font-size: 14px; font-weight: 600; }
-.nh-demo2-next:disabled { opacity: .45; cursor: not-allowed; }
-.nh-demo2-play { display: inline-flex; justify-content: center; align-items: center; gap: 8px; min-height: 40px; border: 1.5px dashed var(--pine-mid); border-radius: 999px; color: var(--pine-dark); font-size: 14px; font-weight: 600; }
-.nh-demo2-play[aria-pressed="true"] { border-style: solid; background: var(--pine-light); }
-.nh-demo2-frame { overflow: hidden; border: 1px solid var(--line); border-radius: 12px; background: #ffffff; box-shadow: 0 14px 40px rgba(23,61,54,.08); }
-.nh-demo2-frame iframe, .nh-demo2-loading { display: block; width: 100%; height: 720px; border: 0; }
-.nh-demo2-loading { background: var(--paper); }
-@media (max-width: 900px) {
-  .nh-demo2-body { grid-template-columns: 1fr; }
-  .nh-demo2-side { position: static; }
-  .nh-demo2-frame iframe, .nh-demo2-loading { height: 640px; }
+/* ---- Your trips: one box per place, a row per travel mode ---- */
+.nh-trip { overflow: hidden; border: 1px solid var(--divider); border-radius: 10px; }
+.nh-trip-head { display: flex; align-items: center; gap: 12px; padding: 14px 18px; border-bottom: 1px solid var(--divider); background: var(--paper); }
+.nh-trip-head > div { min-width: 0; line-height: 1.3; }
+.nh-trip-head h4 { color: var(--ink); font-size: 17px; font-weight: 600; }
+.nh-trip-head p { color: var(--muted); font-size: 14px; overflow-wrap: anywhere; }
+.nh-trip-pin { display: grid; width: 38px; height: 38px; flex: none; place-items: center; border-radius: 50%; background: var(--pine); color: #ffffff; }
+.nh-trip-time { flex: none; margin-left: auto; padding: 5px 12px; border: 1px solid var(--line); border-radius: 999px; background: #ffffff; color: var(--body); font-size: 13px; }
+.nh-trip-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px 28px; align-items: center; padding: 16px 18px; border-top: 1px solid var(--divider); }
+.nh-trip-head + .nh-trip-row, .nh-trip-flats + .nh-trip-row { border-top: 0; }
+.nh-trip-mode { display: flex; grid-column: 1 / -1; align-items: center; gap: 10px; color: var(--body); font-size: 15px; font-weight: 600; }
+.nh-trip-cell { display: grid; min-width: 0; gap: 6px; }
+.nh-trip-cell p { font-size: 15px; }
+.nh-trip-cell strong { font-family: var(--font-editorial); font-size: 34px; font-weight: 400; line-height: 1; }
+.nh-trip-cell small { margin-left: 8px; font-size: 13px; font-weight: 600; }
+.nh-trip-cell .nh-trip-missing { color: var(--muted); font-size: 14px; }
+.nh-trip-name, .nh-trip-flats { color: var(--muted); font-size: 13px; font-weight: 600; }
+.nh-trip-flats { display: none; }
+.nh-trip-bar { overflow: hidden; height: 8px; border-radius: 4px; background: var(--divider); }
+.nh-trip-bar i { display: block; height: 100%; border-radius: 4px; background: currentColor; }
+.nh-trip-foot { color: var(--muted); font-size: 13px; }
+@media (min-width: 761px) {
+  .nh-trip.is-wide .nh-trip-row { grid-template-columns: 180px repeat(var(--flats), minmax(0, 1fr)); }
+  .nh-trip.is-wide .nh-trip-mode { grid-column: auto; }
+  .nh-trip.is-wide .nh-trip-flats { display: grid; padding-bottom: 0; }
+  .nh-trip.is-wide .nh-trip-cell { gap: 8px; }
+  .nh-trip.is-wide .nh-trip-name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 }
+
+/* ---- Homepage demo video ---- */
+.nh-demo-video { scroll-margin-top: 80px; padding-block: 56px; }
+.nh-demo-video video { display: block; width: 100%; height: auto; margin-top: 22px; border: 1px solid var(--line); border-radius: 12px; background: var(--paper); box-shadow: 0 14px 40px rgba(23,61,54,.08); }
+.nh-demo-video video:focus-visible { outline: 2px solid var(--pine); outline-offset: 2px; }
+
 /* Inside the frame the homepage drives the walkthrough, so the frame shows the page alone. */
 body[data-demo-embedded="true"] .nh-demo-embedded-shell { grid-template-columns: minmax(0, 1fr); }
 body[data-demo-embedded="true"] .nh-demo-embedded-route { padding-top: 18px; padding-bottom: 40px; }
@@ -2128,29 +2129,6 @@ a.nh-prev:focus-visible { outline: 3px solid var(--pine); outline-offset: 3px; }
 
 .nh-demo-sitebar { display: flex; max-width: 960px; justify-content: space-between; align-items: center; margin: -8px auto 16px; padding: 10px 14px; border-bottom: 1px solid var(--line); color: var(--muted); font-size: 12px; }
 .nh-demo-sitebar b { color: #3a3f8f; font-size: 15px; }
-
-/* Homepage demo on a phone: the page first, then the current step and a bar */
-.nh-demo2-mobile { display: none; }
-@media (max-width: 760px) {
-  .nh-demo2-stages { flex-wrap: nowrap; overflow-x: auto; margin-inline: -16px; padding: 0 16px 4px; scrollbar-width: none; }
-  .nh-demo2-stages::-webkit-scrollbar { display: none; }
-  .nh-demo2-stages button { flex: 0 0 auto; }
-  .nh-demo2-side { display: none; }
-  .nh-demo2-frame iframe, .nh-demo2-loading { height: 520px; }
-  .nh-demo2-mobile { display: grid; gap: 10px; }
-  .nh-demo2-mstep { display: grid; gap: 4px; padding: 14px; border: 1px solid var(--line); border-radius: 12px; background: #ffffff; }
-  .nh-demo2-mstep small { color: var(--muted); font-size: 12px; font-weight: 600; }
-  .nh-demo2-mstep b { font-size: 17px; }
-  .nh-demo2-mstep p { margin: 0; color: var(--body); font-size: 14px; }
-  .nh-demo2-mstep summary { margin-top: 4px; color: var(--pine); font-size: 14px; font-weight: 600; cursor: pointer; }
-  .nh-demo2-mstep ol { margin: 6px 0 0; padding-left: 20px; }
-  .nh-demo2-mstep li button { padding: 4px 0; color: var(--body); font-size: 14px; text-align: left; }
-  .nh-demo2-mstep li button[aria-current="step"] { color: var(--pine-dark); font-weight: 700; }
-  .nh-demo2-mbar { position: sticky; bottom: 0; z-index: 5; display: grid; grid-template-columns: 48px 1fr auto; gap: 8px; padding: 10px 0; background: var(--paper); }
-  .nh-demo2-mbar .nh-back { justify-content: center; padding: 0; }
-  .nh-demo2-mbar .nh-demo2-next { min-height: 44px; padding: 0 18px; }
-  .nh-demo2-full { display: flex; justify-content: center; align-items: center; gap: 6px; min-height: 44px; border: 1.5px solid var(--ink); border-radius: 999px; color: var(--ink); font-weight: 700; font-size: 14px; }
-}
 
 /* How we compare flats: the full rules */
 .nh-hw-rules-title { margin: 72px 0 0; font-family: var(--font-editorial); font-size: 34px; font-weight: 400; color: var(--ink); }

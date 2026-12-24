@@ -24,6 +24,8 @@ import {
   tieNote,
 } from "@/lib/location-benchmarks";
 import { TIE_THRESHOLD } from "@/lib/methodology-scoring";
+import { buildTrips } from "@/lib/trips";
+import { TripsCard } from "@/components/trips-card";
 import {
   buildComparableReason,
   buildConfidenceExplanation,
@@ -988,44 +990,6 @@ function DrivingPanel({ listingIds, listingNames, byListing, hasDestination, ben
   })}<DrivingConnectivityComparison listingIds={listingIds} listingNames={listingNames} byListing={byListing} /></div>;
 }
 
-function RegularDestinationJourneyPanel({
-  journeys,
-  listingNames,
-}: {
-  journeys: ComparisonResponse["regular_destination_journeys"];
-  listingNames: Record<string, string>;
-}) {
-  if (!journeys.length) return null;
-  return (
-    <div>
-      <p className="text-xs text-slate-500">Estimated personal driving journeys are shown separately and do not change Driving Connectivity.</p>
-      <div className="mt-3 space-y-2">
-        {journeys.map((journey) => {
-          const peers = journeys.filter((item) => item.important_location_id === journey.important_location_id && item.status === "AVAILABLE" && item.duration_minutes != null).sort((a, b) => (a.duration_minutes ?? Infinity) - (b.duration_minutes ?? Infinity));
-          const rank = journey.duration_minutes == null ? null : peers.findIndex((item) => item.listing_id === journey.listing_id) + 1;
-          const available = journey.status === "AVAILABLE" && journey.duration_minutes != null;
-          return (
-            <article key={journey.journey_estimate_id} className="rounded-lg border border-slate-200 p-3 text-sm">
-              <p className="font-medium">{journey.destination_label} · {listingNames[journey.listing_id] ?? journey.listing_id.slice(0, 8)}</p>
-              {journey.destination_address && <p className="mt-1 text-xs text-slate-500">{journey.destination_address}</p>}
-              <p className="mt-2 text-slate-700">{journey.selected_day_type.toLowerCase()} at {journey.selected_time_local.slice(0, 5)}</p>
-              {available ? (
-                <>
-                  <p className="mt-1 text-lg font-semibold">Estimated {journey.duration_minutes} min drive</p>
-                  {rank != null && <p className="mt-1 text-slate-600">{rank === 1 ? "Fastest" : `${rank}${rank === 2 ? "nd" : rank === 3 ? "rd" : "th"} fastest`} among {peers.length} shortlisted homes</p>}
-                </>
-              ) : (
-                <p className="mt-1 rounded bg-amber-50 p-2 text-amber-800">This destination journey could not be confirmed. Driving Connectivity remains independent of this failure.</p>
-              )}
-              <p className="mt-2 text-xs text-slate-500">Data source: {readableSource(journey.source)} · Confidence: {humanizeLabel(journey.confidence)}</p>
-            </article>
-          );
-        })}
-      </div>
-    </div>
-  );
-}
-
 function ResultSection({
   headingId,
   demoId,
@@ -1087,7 +1051,6 @@ export function ComparisonView({ data, session, editHref }: Props) {
   // Driving is always shown; the transport choice only decides what comes first.
   const drivingFirst = session?.buyer_profile?.main_transport_mode === "MAINLY_DRIVING";
   const publicTransitJourneys = data.journey_results.filter((journey) => journey.mode !== "DRIVING");
-  const hasJourneys = publicTransitJourneys.length > 0;
   const hasDrivingDestination = (session?.buyer_profile?.important_locations ?? []).some((location) =>
     location.is_complete !== false && ["DRIVING", "BOTH"].includes(location.transport_mode ?? ""),
   );
@@ -1367,40 +1330,12 @@ export function ComparisonView({ data, session, editHref }: Props) {
 
         {drivingFirst ? [drivingCard, transportCard] : [transportCard, drivingCard]}
 
-        {(hasJourneys || (data.regular_destination_journeys ?? []).length > 0) && (
-          <section id="sec-trips" data-demo-id="comparison-trips" className="nh-card nh-rc-card" aria-labelledby="journey-heading">
-            <h3 id="journey-heading" className="nh-rc-title">Your trips</h3>
-            <p className="nh-rc-intro">Travel times to the places you go regularly, at the time you chose.</p>
-            <div className="space-y-4">
-              <RegularDestinationJourneyPanel journeys={data.regular_destination_journeys ?? []} listingNames={listingNames} />
-              {hasJourneys && (
-                <div className="space-y-2">
-                  {publicTransitJourneys.map((j, idx) => (
-                    <div key={idx} className="rounded-lg border border-slate-200 p-3 text-sm">
-                      <span className="font-medium">{session?.buyer_profile?.important_locations?.find((location) => location.important_location_id === j.important_location_id)?.label ?? "Important location"}</span>
-                      {" · "}
-                      <span className="font-medium">{listingNames[j.listing_id] ?? j.listing_id.slice(0, 8)}</span>
-                      {" · by public transport · "}
-                      {dayTimeLabel(j.requested_day_type, j.requested_time_local)}
-                      {j.status === "AVAILABLE" && j.duration_minutes != null ? (
-                        <span>
-                          {": "}
-                          {j.duration_minutes} min
-                          {j.difference_from_fastest_seconds != null && j.difference_from_fastest_seconds > 0 && (
-                            <span> ({Math.round(j.difference_from_fastest_seconds / 60)} min longer than the fastest)</span>
-                          )}
-                        </span>
-                      ) : (
-                        <span className="text-amber-700">: no journey estimate for this mode.</span>
-                      )}
-                      <span className="ml-2 text-xs text-slate-400">(Source: {readableSource(j.provider)})</span>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-          </section>
-        )}
+        <TripsCard
+          trips={buildTrips(data, listingIds, locations)}
+          listingIds={listingIds}
+          nameOf={nameOf}
+          timeLabel={(dayType, time) => { const label = dayTimeLabel(dayType, time); return `${label[0].toUpperCase()}${label.slice(1).replace(" ", ", ")}`; }}
+        />
 
         {showSchools && (
           <section id="sec-schools" data-demo-id="comparison-schools" className="nh-card nh-rc-card" aria-labelledby="schools-heading">
