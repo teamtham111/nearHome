@@ -238,12 +238,11 @@ export function HowWeCompareRules() {
           <MethodologyDiagram id="access-routes" />
         </details>
 
-        <h3 className="nh-hw-sub">Driving, parking and road access</h3>
+        <h3 className="nh-hw-sub">Driving and road access</h3>
         <dl className="nh-method-terms nh-hw-terms">
           <dt>Drive to the nearest major road</dt><dd>A confirmed drive to a real place where a car can join an expressway or major road, at a normal hour. A road that&apos;s close on the map but can&apos;t be joined doesn&apos;t count.</dd>
           <dt>Extra time at peak</dt><dd>The same drives at 8 am on a weekday compared with 11 am, using typical traffic.</dd>
           <dt>Backup route if your usual road is blocked</dt><dd>The extra minutes on the best route that avoids your usual way out.</dd>
-          <dt>Parking</dt><dd>Walk to the nearest HDB car park and car parks within 500 m. Shown as plain numbers, not ranked.</dd>
         </dl>
         <details className="nh-method-more">
           <summary>Diagram: why we time the drive, not the distance <span aria-hidden="true">＋</span></summary>
