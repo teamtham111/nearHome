@@ -3,6 +3,17 @@
 Project changes are recorded newest first. Each entry uses the local timestamp
 and briefly describes the files or behavior changed.
 
+## 2026-12-25 15:10:00 +08:00 (Asia/Singapore)
+
+- Refreshed the HDB resale records from data.gov.sg to December 2026 (247,694
+  sales, up from 236,719), which adds sale history for 61 more blocks.
+- HDB's shortened street names (BT, NTH, STH, C'WEALTH and similar) now match
+  the full names used by listings when looking up a block's own sales, so fair
+  price and lease use same-block evidence for over 1,100 blocks that were
+  missed before.
+- Added tests that every residential HDB block has its details and can be
+  found from a listing address.
+
 ## 2026-10-16 02:05:00 +08:00 (Asia/Singapore)
 
 - Added block-level location features: listings are linked to a stable HDB
