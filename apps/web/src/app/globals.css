@@ -1963,6 +1963,33 @@ body[data-demo-embedded="true"] .nh-landing-why { display: none; }
 .nh-rc-more { border-top: 1px solid var(--divider); padding-top: 10px; }
 .nh-rc-more > summary { cursor: pointer; color: var(--pine); font-size: 14px; font-weight: 600; }
 .nh-rc-more > summary:focus-visible { outline: 2px solid var(--pine); outline-offset: 2px; }
+/* Check a place, inside the public transport card */
+.nh-cp { display: grid; gap: 14px; padding-top: 18px; border-top: 1px solid var(--divider); }
+.nh-cp h4 { color: var(--ink); font-size: 17px; font-weight: 600; }
+.nh-cp-note { max-width: 75ch; color: var(--muted); font-size: 14px; line-height: 1.5; }
+.nh-cp-places { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.nh-cp-place { display: inline-flex; border: 1px solid var(--control); border-radius: 8px; overflow: hidden; background: var(--surface); color: var(--ink); }
+.nh-cp-place.is-on { border-color: var(--pine); background: var(--pine); color: var(--surface); }
+.nh-cp-place button { min-height: 44px; padding: 0 4px 0 13px; font-size: 15px; font-weight: 600; }
+.nh-cp-place .nh-cp-remove { display: grid; place-items: center; width: 40px; padding: 0; }
+.nh-cp-place button:focus-visible { outline: 3px solid var(--warn-mid); outline-offset: -3px; }
+.nh-cp-add { width: 114px; min-height: 36px; padding: 0 24px 0 12px; border: 1px dashed var(--control); border-radius: 8px; appearance: none; background: var(--surface) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6' fill='none' stroke='%23174d45' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1 1l4 4 4-4'/%3E%3C/svg%3E") no-repeat right 12px center / 10px 6px; color: var(--pine); font-size: 14px; font-weight: 600; cursor: pointer; }
+.nh-cp-add:focus-visible, .nh-cp-buses:focus-visible { outline: 3px solid var(--pine); outline-offset: 2px; }
+.nh-cp-empty { padding: 24px 16px; border: 1px dashed var(--control); border-radius: 10px; color: var(--muted); text-align: center; }
+.nh-cp-to { color: var(--muted); font-size: 14px; }
+.nh-cp-to strong { color: var(--ink); font-size: 17px; font-weight: 600; }
+.nh-cp-answers { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr)); gap: 14px; }
+.nh-cp-answer { display: grid; gap: 10px; align-content: start; min-width: 0; padding: 16px; border: 1px solid var(--divider); border-radius: 10px; }
+.nh-cp-count { color: var(--ink); font-size: 16px; font-weight: 600; }
+.nh-cp-count strong { margin-right: 4px; font-family: var(--font-editorial); font-size: 42px; font-weight: 400; line-height: 1; }
+.nh-cp-times { display: grid; gap: 4px; font-size: 15px; }
+.nh-cp-times > div, .nh-cp-buses li { display: grid; grid-template-columns: 48px minmax(0, 1fr); gap: 10px; }
+.nh-cp-times dt { font-weight: 600; }
+/* Tall enough for three buses and half of the fourth, so a longer list looks cut off and scrollable. */
+.nh-cp-buses { display: grid; gap: 7px; max-height: 119px; padding: 10px 8px 0 0; border-top: 1px solid var(--divider); overflow-y: auto; font-size: 14px; line-height: 24px; }
+.nh-cp-buses b { border-radius: 5px; background: var(--pine-light); color: var(--pine-dark); font-weight: 600; text-align: center; }
+.nh-cp-buses::-webkit-scrollbar { width: 6px; }
+.nh-cp-buses::-webkit-scrollbar-thumb { border-radius: 3px; background: var(--control); }
 .nh-rc-fp-list { display: grid; gap: 16px; }
 .nh-rc-fp { display: grid; gap: 8px; }
 .nh-rc-fp-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; align-items: baseline; }

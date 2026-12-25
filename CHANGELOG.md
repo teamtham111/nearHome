@@ -3,6 +3,17 @@
 Project changes are recorded newest first. Each entry uses the local timestamp
 and briefly describes the files or behavior changed.
 
+## 2026-12-25 19:10:00 +08:00 (Asia/Singapore)
+
+- The public transport card has a new "Check a place" part. Pick a place, such
+  as Orchard, to compare how many direct buses go there from each flat and how
+  long the MRT takes. Places can be added from a list of 34 and removed.
+- The routes behind it are built by `data_pipeline/build_check_a_place.py` into
+  `apps/web/src/data/check-a-place.json`. Re-run it after refreshing the LTA,
+  rail or HDB block data.
+- Removed "How each flat was measured" from the public transport and driving
+  cards.
+
 ## 2026-12-25 15:20:00 +08:00 (Asia/Singapore)
 
 - The fair price model keeps loading after the calendar month changes. It now
