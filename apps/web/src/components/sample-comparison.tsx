@@ -27,7 +27,7 @@ export function SampleComparison() {
         {error && <p className="nh-landing-error" role="alert">{error}</p>}
         <ComparisonView data={data} session={session} />
         <p className="nh-v2-footnote">
-          Prices, floor areas and leases come from the listings, and the fair price estimate from HDB resale records. Transport, driving and school figures here are illustrative.
+          Prices, floor areas and leases come from the listings, and the fair price estimate from HDB resale records. The buses and trains under Check a place use real routes. Other transport, driving and school figures here are illustrative.
         </p>
       </section>
     </div>

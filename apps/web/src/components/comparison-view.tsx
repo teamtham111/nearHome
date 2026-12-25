@@ -70,6 +70,8 @@ import {
   routeResult,
   unavailableDrivingComponentNames,
 } from "@/lib/driving";
+import { measuredWalks } from "@/lib/check-a-place";
+import { CheckAPlace } from "@/components/check-a-place";
 import { ScoreRing } from "@/components/score-ring";
 import {
   BenchmarkCard,
@@ -1161,6 +1163,10 @@ export function ComparisonView({ data, session, editHref }: Props) {
     { title: "At a glance", lines: glanceLines },
   ];
 
+  const placeFlats = flats.flatMap((flat) => {
+    const address = listingsById[flat.id]?.address;
+    return address ? [{ ...flat, address, walks: measuredWalks(data.transport_by_listing[flat.id]) }] : [];
+  });
   const transportCard = (
     <BenchmarkCard
       key="transport"
@@ -1171,9 +1177,10 @@ export function ComparisonView({ data, session, editHref }: Props) {
       flats={flats}
       benchmarks={bench}
       measures={TRANSPORT_MEASURES}
-      details={<PublicTransportPanel listingIds={listingIds} listingNames={listingNames} byListing={data.transport_by_listing} benchmarks={locationBenchmarks} useBenchmarks={useBenchmarks} />}
       fallback={<PublicTransportPanel listingIds={listingIds} listingNames={listingNames} byListing={data.transport_by_listing} benchmarks={locationBenchmarks} useBenchmarks={useBenchmarks} />}
-    />
+    >
+      {placeFlats.length > 0 && <CheckAPlace flats={placeFlats} />}
+    </BenchmarkCard>
   );
   const drivingCard = (
     <BenchmarkCard
@@ -1186,7 +1193,6 @@ export function ComparisonView({ data, session, editHref }: Props) {
       benchmarks={bench}
       measures={DRIVING_MEASURES}
       sideFor={sideForDriving(data.driving_by_listing)}
-      details={<DrivingPanel listingIds={listingIds} listingNames={listingNames} byListing={data.driving_by_listing} hasDestination={hasDrivingDestination} benchmarks={locationBenchmarks} useBenchmarks={useBenchmarks} />}
       fallback={<DrivingPanel listingIds={listingIds} listingNames={listingNames} byListing={data.driving_by_listing} hasDestination={hasDrivingDestination} benchmarks={locationBenchmarks} useBenchmarks={useBenchmarks} />}
     />
   );
