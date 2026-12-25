@@ -132,3 +132,30 @@ def test_invalid_metadata_falls_back_without_training(monkeypatch, tmp_path) -> 
     catboost._clear_artifact_cache()
 
     assert catboost.predict(_listing(), "BISHAN", date.today(), records) is None
+
+
+def test_artifact_still_loads_after_the_calendar_month_changes(monkeypatch, tmp_path) -> None:
+    """Sales from the training month must not disable the model once that month ends."""
+    records = get_transactions_adapter().all_records()
+    latest_month = max(record.transaction_month for record in records)
+    year, month = (int(part) for part in latest_month.split("-"))
+    next_month = date(year + month // 12, month % 12 + 1, 1)
+    artifact_dir = tmp_path / "artifact"
+    monkeypatch.setattr(catboost, "_fit", lambda _history: _fake_fitted())
+    _install_fake_catboost(monkeypatch)
+    catboost.train_artifact(records, str(artifact_dir), valuation_date=date(year, month, 25))
+    monkeypatch.setattr(settings, "fair_price_model_artifact_path", str(artifact_dir))
+
+    catboost._clear_artifact_cache()
+    assert catboost.predict(_listing(), "BISHAN", next_month, records) is not None
+
+    # A valuation dated before the cutoff would let the model see later prices.
+    catboost._clear_artifact_cache()
+    earlier = date(year - 1, month, 1)
+    assert catboost.predict(_listing(), "BISHAN", earlier, records) is None
+
+    # A different set of training sales is still rejected.
+    catboost._clear_artifact_cache()
+    trained_month = min(record.transaction_month for record in records)
+    changed = [record for record in records if record.transaction_month != trained_month]
+    assert catboost.predict(_listing(), "BISHAN", next_month, changed) is None

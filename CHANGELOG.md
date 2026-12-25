@@ -3,6 +3,12 @@
 Project changes are recorded newest first. Each entry uses the local timestamp
 and briefly describes the files or behavior changed.
 
+## 2026-12-25 15:20:00 +08:00 (Asia/Singapore)
+
+- The fair price model keeps loading after the calendar month changes. It now
+  checks only the sales it was trained on, so sales from the month it was built
+  in no longer switch it off when the next month starts.
+
 ## 2026-12-25 15:10:00 +08:00 (Asia/Singapore)
 
 - Refreshed the HDB resale records from data.gov.sg to December 2026 (247,694
