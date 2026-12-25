@@ -1106,6 +1106,10 @@ export function ComparisonView({ data, session, editHref }: Props) {
   const bestId = changed ? (liveFits[0]?.id ?? null) : recommendationId ?? null;
   const gap = changed ? liveGap : fitGap;
   const isClose = changed ? (chosen.length === 0 || (liveGap !== null && liveGap <= TIE_THRESHOLD)) : tooClose;
+  // After a re-rank, judge the priorities now picked, not the ones the comparison was saved with.
+  const isProvisional = changed
+    ? chosen.some((priority) => listingIds.some((id) => typeof scoreSet(id)[priority] !== "number"))
+    : Boolean(rec?.is_provisional);
   const toggle = (priority: string) => setChosen((current) => current.includes(priority) ? current.filter((item) => item !== priority) : current.length >= 3 ? current : [...current, priority]);
 
   const bench = useBenchmarks ? locationBenchmarks : {};
@@ -1117,13 +1121,15 @@ export function ComparisonView({ data, session, editHref }: Props) {
   const priceLines: Line[] = [
     { key: "asking_price", label: "Asking price", values: listingIds.map((id) => metricNumber(id, "asking_price")), higherIsBetter: false, show: (id) => formatCurrency(metricNumber(id, "asking_price")), note: (id) => <span className={budgetDifferenceClass(byListingMetric(id, "budget_difference")?.raw_value)}>{formatBudgetDifference(byListingMetric(id, "budget_difference")?.raw_value)}</span> },
     { key: "price_per_sqm", label: "Price per sqm", values: listingIds.map((id) => metricNumber(id, "price_per_sqm")), higherIsBetter: false, show: (id) => formatCurrency(metricNumber(id, "price_per_sqm")) },
-    { key: "vs_estimate", label: <a href="#sec-fair-price">Asking vs fair price estimate</a>, values: listingIds.map((id) => { const pct = valuationPercent(id); return pct === null ? null : Math.abs(pct); }), higherIsBetter: false, show: (id) => { const pct = valuationPercent(id); return pct === null ? "Estimate unavailable" : `${pct > 0 ? "+" : ""}${pct.toFixed(1)}%`; }, note: (id) => { const estimate = formatFiniteCurrency(data.fair_price_by_listing[id]?.central_estimate); return estimate ? `Estimate ${estimate}` : null; } },
+    { key: "vs_estimate", label: <a href="#sec-fair-price">Asking vs fair price estimate</a>, values: listingIds.map(valuationPercent), higherIsBetter: false, show: (id) => { const pct = valuationPercent(id); return pct === null ? "Estimate unavailable" : `${pct > 0 ? "+" : ""}${pct.toFixed(1)}%`; }, note: (id) => { const estimate = formatFiniteCurrency(data.fair_price_by_listing[id]?.central_estimate); return estimate ? `Estimate ${estimate}` : null; } },
     { key: "floor_area", label: "Floor area", values: listingIds.map((id) => metricNumber(id, "floor_area_sqm")), higherIsBetter: true, show: (id) => { const v = metricNumber(id, "floor_area_sqm"); return v === null ? "—" : `${Math.round(v)} sqm`; } },
-    { key: "lease", label: "Remaining lease", values: listingIds.map((id) => metricNumber(id, "remaining_lease_years")), higherIsBetter: true, show: (id) => { const v = metricNumber(id, "remaining_lease_years"); return v === null ? "Not provided" : `${Math.round(v)} years`; } },
+    { key: "lease", label: "Remaining lease", values: listingIds.map((id) => metricNumber(id, "remaining_lease_years")), higherIsBetter: true, show: (id) => { const v = metricNumber(id, "remaining_lease_years"); return v === null ? "Not provided" : `${Math.round(v)} years`; }, note: (id) => (listingsById[id]?.remaining_lease_source === "hdb_block_completion_year" ? "Estimated from build year" : null) },
   ];
   const partialNote = (id: string, kind: "transport" | "driving") => {
     const rollup = kind === "transport" ? data.transport_by_listing[id] : data.driving_by_listing[id];
-    return rollup && !rollup.is_complete ? <span className="text-amber-800">Partial result</span> : null;
+    // Parking is never assessed at the moment, so on its own it must not flag every flat.
+    const missing = (rollup?.excluded_components ?? []).filter((name) => name !== "parking_convenience");
+    return rollup && !rollup.is_complete && missing.length > 0 ? <span className="text-amber-800">Partial result</span> : null;
   };
   const fallbackText = (id: string, kind: "transport" | "driving") => {
     const rollup = kind === "transport" ? data.transport_by_listing[id] : data.driving_by_listing[id];
@@ -1162,7 +1168,7 @@ export function ComparisonView({ data, session, editHref }: Props) {
         values: listingIds.map(distance),
         higherIsBetter: false,
         show: (id) => (distance(id) === null ? "Distance unavailable" : formatSchoolDistance(distance(id))),
-        note: (id) => (distance(id) === null ? null : (distance(id) as number) <= 2 ? "within 2 km" : "beyond 2 km"),
+        note: (id) => (distance(id) === null ? null : (distance(id) as number) <= 1 ? "within 1 km" : (distance(id) as number) <= 2 ? "within 2 km" : "beyond 2 km"),
       };
     }) : []),
     ...locations.flatMap((location): Line[] => {
@@ -1240,7 +1246,7 @@ export function ComparisonView({ data, session, editHref }: Props) {
         {!isClose && gap !== null && gap > 0 && (
           <p className="mt-1 text-sm text-[var(--pine-on)]">Ahead on your priorities by {Math.round(gap)} points. The other {listingIds.length > 2 ? "flats win" : "flat wins"} on the lines shown in green for them below.</p>
         )}
-        {rec?.is_provisional && <p className="mt-3 text-sm font-semibold text-[var(--warn-mid)]">Provisional: some results are still missing.</p>}
+        {isProvisional && <p className="mt-3 text-sm font-semibold text-[var(--warn-mid)]">Provisional: some results are still missing.</p>}
         {data.demo_mode && <p className="mt-3 text-sm text-[var(--pine-on)] opacity-80">Sample data: transport, driving and school figures in this demo are made up.</p>}
       </section>
 

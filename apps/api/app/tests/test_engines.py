@@ -527,6 +527,40 @@ class TestDimensionScores:
         assert recommendation.recommended_listing_id is None
         assert recommendation.reason_codes == ["NO_ASSESSED_PRIORITY_DATA"]
 
+    @staticmethod
+    def _summary(first_fields: dict, second_fields: dict, first_price: int = 500_000) -> str:
+        """Summary for two flats ranked on public transport, then price; the first one must win."""
+        listings = [_listing(first_price), _listing(780_000)]
+        profile = _profile(
+            priorities=build_priorities([(PriorityType.PUBLIC_TRANSPORT, None), (PriorityType.AFFORDABILITY, None)]),
+        )
+        ids = [listing.listing_id for listing in listings]
+        scores = PreferenceScoringEngine.score(
+            listings, ids, profile, [],
+            enriched_fields_by_listing=dict(zip(ids, (first_fields, second_fields), strict=True)),
+        )
+        recommendation, _ = RecommendationEngine.recommend(uuid4(), listings, profile, [], scores, "summary")
+        assert recommendation.recommended_listing_id == ids[0]
+        return recommendation.one_sentence_summary
+
+    def test_summary_names_only_priorities_the_winner_leads_on(self):
+        # Wins overall on price while the other flat has better public transport.
+        summary = self._summary(
+            {"public_transport": {"overall_score": 40}}, {"public_transport": {"overall_score": 50}}
+        )
+        assert "price against your budget" in summary
+        assert "public transport" not in summary
+
+    def test_summary_names_every_priority_the_winner_leads_on(self):
+        summary = self._summary(
+            {"public_transport": {"overall_score": 60}}, {"public_transport": {"overall_score": 50}}
+        )
+        assert summary.endswith("leads your other flats on public transport and price against your budget.")
+
+    def test_summary_makes_no_claim_against_a_flat_with_no_result(self):
+        summary = self._summary({"public_transport": {"overall_score": 60}}, {})
+        assert "public transport" not in summary
+
     def test_recommendation_explanation_does_not_expose_fit_point_difference(self):
         listings = [_listing(600_000), _listing(780_000)]
         profile = _profile(priorities=build_priorities([(PriorityType.AFFORDABILITY, None)]))

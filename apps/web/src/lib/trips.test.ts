@@ -6,7 +6,7 @@ const transit = (listing_id: string, duration_minutes: number | null, status = "
   listing_id, important_location_id: "work", mode: "PUBLIC_TRANSPORT", duration_minutes, difference_from_fastest_seconds: null, is_fastest: null, status, provider: "ONEMAP", requested_day_type: "WEEKDAY", requested_time_local: "08:00:00",
 });
 const drive = (listing_id: string, duration_minutes: number | null) => ({
-  journey_estimate_id: `d-${listing_id}`, listing_id, important_location_id: "work", destination_label: "Raffles Place", destination_address: "Raffles Place, Singapore", selected_day_type: "WEEKDAY", selected_time_local: "08:00:00", duration_minutes, difference_from_fastest_seconds: null, is_fastest: null, status: "AVAILABLE", provider: "MAPBOX", source: "MAPBOX", confidence: "LOW",
+  journey_estimate_id: `d-${listing_id}`, listing_id, important_location_id: "work", destination_label: "Raffles Place", destination_address: "Raffles Place, Singapore", selected_day_type: "WEEKDAY", selected_time_local: "08:00:00", duration_minutes, difference_from_fastest_seconds: null, is_fastest: null, status: "AVAILABLE", provider: "MAPBOX", source: "traffic-aware route matrix", confidence: "LOW",
 });
 const work = [{ important_location_id: "work", label: "Work", formatted_address: "1 Raffles Place Singapore 048616" }];
 

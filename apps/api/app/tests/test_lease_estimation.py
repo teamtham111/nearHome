@@ -96,6 +96,44 @@ def test_listing_only_is_unverified_and_approximate():
     assert result.warning
 
 
+def test_completion_year_gives_an_approximate_lease_when_nothing_else_does():
+    result = estimate_remaining_lease(listing(), [], date(2026, 12, 25), block_completion_year=2021)
+    assert result.source == "hdb_block_completion_year"
+    assert result.remaining_lease_months == 1129
+    assert result.display_value == "Estimated remaining lease: About 94 years"
+    assert result.confidence == "low"
+    assert result.lease_commencement_year is None
+    assert result.warning and "2021" in result.warning
+
+
+def test_completion_year_never_outranks_better_evidence():
+    as_of = date(2026, 8, 3)
+    sales = estimate_remaining_lease(
+        listing(), [record("a", "2025-01", 732)], as_of, block_completion_year=2021
+    )
+    stated = estimate_remaining_lease(
+        listing(remaining_lease_months=756, remaining_lease_source="listing_unverified"),
+        [], as_of, block_completion_year=2021,
+    )
+    assert sales.source == "hdb_same_block_transactions"
+    assert stated.source == "listing_unverified"
+
+
+def test_completion_year_estimate_is_stable_when_the_comparison_runs_again():
+    result = estimate_remaining_lease(
+        listing(remaining_lease_months=1129, remaining_lease_source="hdb_block_completion_year"),
+        [], date(2027, 1, 5), block_completion_year=2021,
+    )
+    assert result.source == "hdb_block_completion_year"
+    assert result.remaining_lease_months == 1128
+
+
+def test_block_completed_this_year_does_not_exceed_a_full_lease():
+    result = estimate_remaining_lease(listing(), [], date(2026, 8, 3), block_completion_year=2026)
+    assert result.remaining_lease_months is not None
+    assert result.remaining_lease_months <= 99 * 12
+
+
 def test_wrong_block_does_not_match_and_unavailable_is_structured():
     result = estimate_remaining_lease(
         listing("124 Bishan Street 12"), [record("x", "2025-01", 732)], date(2026, 8, 3)
