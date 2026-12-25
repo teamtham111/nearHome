@@ -105,6 +105,58 @@ test.describe("NearHome manual comparison (no external API)", () => {
     await expect(page.getByText("Your comparison is ready")).toHaveCount(0);
   });
 
+  test("ticks the priorities the best match wins and re-ranks on investment potential", async ({ page }) => {
+    const sessionId = "best-match-test";
+    const flats = [
+      { id: "flat-1", name: "1 Long Lease Road", asking: 960000, estimate: 924505, months: 972, scores: { SPACE: 60, LEASE: 100, FUTURE_VALUE: 74.6 } },
+      { id: "flat-2", name: "2 Short Lease Road", asking: 680000, estimate: 691794, months: 696, scores: { SPACE: 80, LEASE: 45, FUTURE_VALUE: 39.2 } },
+    ];
+    await page.route(`**/api/v1/sessions/${sessionId}**`, async (route) => {
+      const path = new URL(route.request().url()).pathname;
+      const body = path.endsWith("/comparison")
+        ? {
+            session_id: sessionId, listing_count: 2, can_compare: true, requirement_results: [],
+            immediate_metrics: flats.map((flat) => ({ listing_id: flat.id, metric_name: "asking_price", raw_value: flat.asking, unit: "SGD", status: "AVAILABLE" })),
+            preference_scores: flats.map((flat) => ({ listing_id: flat.id, overall_fit_score: flat.scores.SPACE, total_score: flat.scores.SPACE, coverage: 1, sub_scores: { SPACE: flat.scores.SPACE }, all_priority_scores: flat.scores })),
+            recommendation: { recommended_listing_id: "flat-2", is_tie: false, is_provisional: false, one_sentence_summary: "Not shown", confidence: "HIGH", confidence_reasons: [], why_not_selected: {}, decision_hinge: null },
+            fair_price_status: "CALCULATED",
+            fair_price_by_listing: Object.fromEntries(flats.map((flat) => [flat.id, { status: "AVAILABLE", central_estimate: flat.estimate, final_estimate: flat.estimate, remaining_lease_months_used: flat.months }])),
+            transport_by_listing: {}, driving_by_listing: {}, schools_by_listing: {}, observations: [], journey_results: [], enrichment_summary: [], demo_mode: false,
+          }
+        : path.endsWith("/enrichment/status")
+          ? { runs: [] }
+          : {
+              session_id: sessionId, profile_saved: true, listing_count: 2, demo_mode: false,
+              buyer_profile: { max_budget: 1000000, main_transport_mode: "BOTH", schools_matter: false, named_schools: [], named_school: null, priorities: ["SPACE"], important_locations: [] },
+              listings: flats.map((flat) => ({ listing_id: flat.id, display_name: flat.name, address: flat.name, asking_price: flat.asking, floor_area_sqm: 90, flat_type: "4 ROOM", remaining_lease_months: flat.months })),
+            };
+      await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
+    });
+
+    await page.goto(`/session/${sessionId}/comparison`);
+    const bestMatch = page.locator('[data-demo-id="comparison-results"]');
+    await expect(bestMatch.getByRole("heading", { name: "2 Short Lease Road" })).toBeVisible();
+    await expect(bestMatch.getByRole("listitem")).toHaveText(["✓ Space"]);
+    await expect(page.getByRole("row", { name: /Gain after 10 years/ })).toContainText("+16.1%");
+
+    const chips = page.locator('[data-demo-id="comparison-priorities"]');
+    await chips.getByRole("button", { name: "Space" }).click();
+    await expect(bestMatch).toContainText("Pick a priority to see a best match.");
+    await chips.getByRole("button", { name: "Investment potential" }).click();
+    await expect(bestMatch.getByRole("heading", { name: "1 Long Lease Road" })).toBeVisible();
+    await expect(bestMatch.getByRole("listitem")).toHaveText(["✓ Investment potential"]);
+
+    // Moving the card's controls changes the projection, never the best match.
+    const card = page.getByRole("region", { name: "Investment potential" });
+    await expect(card).toContainText("+16.1%");
+    await card.getByRole("button", { name: /Slow/ }).click();
+    await expect(card).not.toContainText("+16.1%");
+    await expect(bestMatch.getByRole("heading", { name: "1 Long Lease Road" })).toBeVisible();
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  });
+
   test("starts with the buyer profile, then advances to flat entry", async ({ page }) => {
     await page.goto("/");
     await page.getByRole("button", { name: /start new comparison/i }).click();

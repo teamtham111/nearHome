@@ -247,6 +247,7 @@ class RecommendationEngine:
             "SPACE": "floor area",
             "LEASE": "remaining lease",
             "FAIR_PRICE": "asking price against our estimate",
+            "FUTURE_VALUE": "investment potential",
         }
         if winner.score_basis.get("DRIVING") == "benchmark_percentiles":
             # The block comparison behind this score only ranks the drive to a major road.

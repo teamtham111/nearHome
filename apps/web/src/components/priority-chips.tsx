@@ -18,6 +18,7 @@ type PriorityChipsProps = {
 /**
  * Every priority as a chip. Tapping adds it to the end of the order, and the
  * chip shows its rank; tapping a picked chip removes it and the rest move up.
+ * Each picked priority gets a line saying what it looks at.
  */
 export function PriorityChips({ priorities, options, onChange, maxPriorities = 3, size = "default" }: PriorityChipsProps) {
   const full = priorities.length >= maxPriorities;
@@ -50,6 +51,19 @@ export function PriorityChips({ priorities, options, onChange, maxPriorities = 3
           );
         })}
       </ul>
+      {size === "default" && priorities.length > 0 && (
+        <ol className="nh-chip-notes" aria-label="What your priorities mean">
+          {priorities.map((value, index) => {
+            const option = options.find((item) => item.value === value);
+            return option && (
+              <li key={value}>
+                <span className="nh-chip-notes-rank" aria-hidden="true">{index + 1}</span>
+                <span><strong>{option.label}</strong> – {option.description}</span>
+              </li>
+            );
+          })}
+        </ol>
+      )}
       {size === "default" && (
         <p className="mt-2 text-sm text-slate-600" aria-live="polite">
           {priorities.length} of {maxPriorities} picked{priorities.length ? " · tap again to remove" : ""}
