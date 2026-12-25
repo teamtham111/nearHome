@@ -1,6 +1,10 @@
-"""Projected gain on the asking price, used by the FUTURE_VALUE priority.
+"""Projected gain on the fair price estimate, used by the FUTURE_VALUE priority.
 
 future value = fair price estimate x market growth x change in lease value
+gain = future value / fair price estimate - 1
+
+The estimate cancels out, so the gain depends only on the market and the lease.
+The asking price is left out on purpose: the FAIR_PRICE priority covers it.
 
 The web app shows the same projection (apps/web/src/lib/future-value.ts). Keep
 the lease table and the assumptions below in step with it; both test suites pin
@@ -17,9 +21,10 @@ MARKET_GROWTH = 0.024
 # Too few flats below this many years have sold to say what they are worth.
 MIN_LEASE_YEARS = 40
 MAX_LEASE_YEARS = 98
-# Priority scale: a 10% loss scores 0 and a 25% gain scores 100.
-LOWEST_GAIN = -0.10
-HIGHEST_GAIN = 0.25
+# Priority scale: no gain scores 0 and a 20% gain scores 100. With the assumptions
+# above, every lease gives a gain between about 0.6% and 21%.
+LOWEST_GAIN = 0.0
+HIGHEST_GAIN = 0.20
 
 # Relative value by years of lease left (98 years = 100), one entry per year from
 # 40 to 98. Fitted on HDB resale transactions, Jan 2017 to Jul 2026.
@@ -39,8 +44,8 @@ def lease_value(years: float) -> float:
     return LEASE_VALUE[whole_years - MIN_LEASE_YEARS]
 
 
-def projected_gain(estimate: float, asking_price: float, lease_years: float) -> float:
-    """Gain on the asking price after ten years in an average market, as a fraction.
+def projected_gain(lease_years: float) -> float:
+    """Gain on the fair price estimate after ten years in an average market, as a fraction.
 
     A flat whose lease would fall under 40 years has no projection. It gets the
     lowest gain on the scale rather than no result, because a missing result is
@@ -49,7 +54,7 @@ def projected_gain(estimate: float, asking_price: float, lease_years: float) -> 
     if lease_years - PROJECTION_YEARS < MIN_LEASE_YEARS:
         return LOWEST_GAIN
     lease_change = lease_value(lease_years - PROJECTION_YEARS) / lease_value(lease_years)
-    return estimate * (1 + MARKET_GROWTH) ** PROJECTION_YEARS * lease_change / asking_price - 1
+    return (1 + MARKET_GROWTH) ** PROJECTION_YEARS * lease_change - 1
 
 
 def gain_score(gain: float) -> float:

@@ -108,8 +108,8 @@ test.describe("NearHome manual comparison (no external API)", () => {
   test("ticks the priorities the best match wins and re-ranks on investment potential", async ({ page }) => {
     const sessionId = "best-match-test";
     const flats = [
-      { id: "flat-1", name: "1 Long Lease Road", asking: 960000, estimate: 924505, months: 972, scores: { SPACE: 60, LEASE: 100, FUTURE_VALUE: 74.6 } },
-      { id: "flat-2", name: "2 Short Lease Road", asking: 680000, estimate: 691794, months: 696, scores: { SPACE: 80, LEASE: 45, FUTURE_VALUE: 39.2 } },
+      { id: "flat-1", name: "1 Long Lease Road", asking: 960000, estimate: 924505, months: 972, scores: { SPACE: 60, LEASE: 100, FUTURE_VALUE: 100 } },
+      { id: "flat-2", name: "2 Short Lease Road", asking: 680000, estimate: 691794, months: 696, scores: { SPACE: 80, LEASE: 45, FUTURE_VALUE: 9.6 } },
     ];
     await page.route(`**/api/v1/sessions/${sessionId}**`, async (route) => {
       const path = new URL(route.request().url()).pathname;
@@ -137,7 +137,7 @@ test.describe("NearHome manual comparison (no external API)", () => {
     const bestMatch = page.locator('[data-demo-id="comparison-results"]');
     await expect(bestMatch.getByRole("heading", { name: "2 Short Lease Road" })).toBeVisible();
     await expect(bestMatch.getByRole("listitem")).toHaveText(["✓ Space"]);
-    await expect(page.getByRole("row", { name: /Gain after 10 years/ })).toContainText("+16.1%");
+    await expect(page.getByRole("row", { name: /Gain after 10 years/ })).toContainText("+20.6%");
 
     const chips = page.locator('[data-demo-id="comparison-priorities"]');
     await chips.getByRole("button", { name: "Space" }).click();
@@ -148,9 +148,9 @@ test.describe("NearHome manual comparison (no external API)", () => {
 
     // Moving the card's controls changes the projection, never the best match.
     const card = page.getByRole("region", { name: "Investment potential" });
-    await expect(card).toContainText("+16.1%");
+    await expect(card).toContainText("+20.6%");
     await card.getByRole("button", { name: /Slow/ }).click();
-    await expect(card).not.toContainText("+16.1%");
+    await expect(card).not.toContainText("+20.6%");
     await expect(bestMatch.getByRole("heading", { name: "1 Long Lease Road" })).toBeVisible();
 
     await page.setViewportSize({ width: 390, height: 844 });

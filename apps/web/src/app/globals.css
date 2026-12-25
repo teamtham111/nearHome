@@ -2223,10 +2223,6 @@ a.nh-prev:focus-visible { outline: 3px solid var(--pine); outline-offset: 3px; }
 .nh-vc-bar i.is-loss { background: var(--worse); }
 .nh-vc-bar b { position: absolute; top: 0; left: calc(50% - 1px); width: 2px; height: 32px; background: var(--ink); }
 .nh-vc-barnote { color: var(--muted); font-size: 13px; text-align: center; }
-.nh-vc-pay { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; font-size: 15px; }
-.nh-vc-pay label { font-weight: 600; }
-.nh-vc-pay input { width: 126px; min-height: 44px; padding: 0 10px; border: 1px solid var(--control); border-radius: 8px; background: var(--surface); font-size: 16px; font-weight: 600; }
-.nh-vc-pay button { min-height: 44px; color: var(--pine); font-size: 14px; font-weight: 600; text-decoration: underline; }
 .nh-vc-parts { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 12px; font-size: 14px; }
 .nh-vc-parts dt { color: var(--body); }
 .nh-vc-parts dd { font-weight: 600; text-align: right; }
