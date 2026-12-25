@@ -2,7 +2,10 @@ name: Production readiness check
 
 on:
   schedule:
-    - cron: "0 1 * * *" # daily, 09:00 Asia/Singapore
+    # Every 3 hours. Each run also queries the database, which keeps the free
+    # Supabase project from being paused: Supabase asks for a few requests a
+    # day, so one daily run is too close to the limit.
+    - cron: "23 */3 * * *"
   workflow_dispatch:
 
 permissions:
