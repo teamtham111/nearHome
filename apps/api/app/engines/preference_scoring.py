@@ -16,6 +16,7 @@ from app.domain.models import (
     PreferenceScore,
     Priority,
 )
+from app.engines.future_value import gain_score, projected_gain
 
 _BENCHMARK_FEATURE_SET = {
     PriorityType.PUBLIC_TRANSPORT: "public_transport",
@@ -33,6 +34,7 @@ RERANKABLE_PRIORITIES = (
     PriorityType.DRIVING,
     PriorityType.SCHOOLS,
     PriorityType.FAIR_PRICE,
+    PriorityType.FUTURE_VALUE,
 )
 
 
@@ -219,26 +221,7 @@ class PreferenceScoringEngine:
             elif priority_type == PriorityType.SPACE:
                 result[lid] = listing.floor_area_sqm
             elif priority_type == PriorityType.LEASE:
-                if listing.remaining_lease_months is not None:
-                    result[lid] = float(listing.remaining_lease_months)
-                elif listing.remaining_lease_years is not None:
-                    result[lid] = float(listing.remaining_lease_years) * 12
-                else:
-                    metric = next(
-                        (
-                            m
-                            for m in metrics
-                            if m.listing_id == lid
-                            and m.metric_name in {"remaining_lease_months", "remaining_lease_years"}
-                        ),
-                        None,
-                    )
-                    if metric is None or not isinstance(metric.raw_value, (int, float)):
-                        result[lid] = None
-                    elif metric.metric_name == "remaining_lease_years":
-                        result[lid] = float(metric.raw_value) * 12
-                    else:
-                        result[lid] = float(metric.raw_value)
+                result[lid] = cls._lease_months(listing, metrics)
             elif priority_type == PriorityType.IMPORTANT_LOCATION_JOURNEY:
                 loc_journeys = [
                     j
@@ -268,21 +251,25 @@ class PreferenceScoringEngine:
                 )
             elif priority_type == PriorityType.FAIR_PRICE:
                 field = enriched_fields_by_listing.get(lid, {}).get("fair_price") or {}
-                estimate = field.get("final_estimate", field.get("central_estimate"))
-                asking_price = listing.asking_price
-                status = field.get("status")
-                if (
-                    isinstance(estimate, (int, float))
-                    and math.isfinite(estimate)
-                    and estimate > 0
-                    and status == DataStatus.AVAILABLE.value
-                ):
-                    gap = (float(estimate) - asking_price) / float(estimate)
+                estimate = cls._fair_price_estimate(field)
+                if estimate is not None:
+                    gap = (estimate - listing.asking_price) / estimate
                     confidence = str(field.get("confidence", "LOW")).upper()
                     multiplier = {"HIGH": 1.0, "MEDIUM": 0.8, "LOW": 0.5}.get(confidence, 0.25)
                     result[lid] = gap * multiplier
                 else:
                     result[lid] = None
+            elif priority_type == PriorityType.FUTURE_VALUE:
+                field = enriched_fields_by_listing.get(lid, {}).get("fair_price") or {}
+                estimate = cls._fair_price_estimate(field)
+                # The estimate may rest on a lease worked out from the block, which the listing lacks.
+                used = field.get("remaining_lease_months_used")
+                months = used if isinstance(used, (int, float)) else cls._lease_months(listing, metrics)
+                result[lid] = (
+                    projected_gain(estimate, listing.asking_price, months / 12)
+                    if estimate is not None and months is not None and listing.asking_price > 0
+                    else None
+                )
             elif priority_type == PriorityType.SCHOOLS:
                 field = enriched_fields_by_listing.get(lid, {}).get("schools") or {}
                 value = field.get("score")
@@ -294,6 +281,39 @@ class PreferenceScoringEngine:
             else:
                 result[lid] = None
         return result
+
+    @staticmethod
+    def _lease_months(listing: ConfirmedListing, metrics: list[MetricResult]) -> float | None:
+        if listing.remaining_lease_months is not None:
+            return float(listing.remaining_lease_months)
+        if listing.remaining_lease_years is not None:
+            return float(listing.remaining_lease_years) * 12
+        metric = next(
+            (
+                m
+                for m in metrics
+                if m.listing_id == listing.listing_id
+                and m.metric_name in {"remaining_lease_months", "remaining_lease_years"}
+            ),
+            None,
+        )
+        if metric is None or not isinstance(metric.raw_value, (int, float)):
+            return None
+        if metric.metric_name == "remaining_lease_years":
+            return float(metric.raw_value) * 12
+        return float(metric.raw_value)
+
+    @staticmethod
+    def _fair_price_estimate(field: dict[str, Any]) -> float | None:
+        estimate = field.get("final_estimate", field.get("central_estimate"))
+        if (
+            isinstance(estimate, (int, float))
+            and math.isfinite(estimate)
+            and estimate > 0
+            and field.get("status") == DataStatus.AVAILABLE.value
+        ):
+            return float(estimate)
+        return None
 
     @classmethod
     def _absolute_scores(
@@ -328,6 +348,8 @@ class PreferenceScoringEngine:
             score = 100 - (value / 60 - 15) / 60 * 100
         elif priority_type == PriorityType.FAIR_PRICE:
             score = 50 + value * 500
+        elif priority_type == PriorityType.FUTURE_VALUE:
+            score = gain_score(value)
         else:
             score = value
         return max(0.0, min(100.0, score))

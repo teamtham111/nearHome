@@ -1,3 +1,6 @@
+import { futureValueScore } from "@/lib/methodology-scoring";
+import { standardGain, valueInputs } from "@/lib/future-value";
+
 type DemoListing = {
   listing_id: string;
   display_name: string;
@@ -206,6 +209,7 @@ const mockComparison = (state: DemoState) => {
   });
   const allPriorityScores = state.listings.map((listing, index) => {
     const factor = illustrativeFactors[index];
+    const gain = standardGain(valueInputs(listing, demoFairPrice(listing, index)));
     return {
       AFFORDABILITY: Math.max(20, Math.min(100, Math.round((budget / listing.asking_price) * 100))),
       SPACE: Math.max(20, Math.min(100, Math.round((listing.floor_area_sqm / Math.max(...state.listings.map((item) => item.floor_area_sqm))) * 100))),
@@ -214,6 +218,7 @@ const mockComparison = (state: DemoState) => {
       DRIVING: factor.driving,
       SCHOOLS: factor.schools,
       FAIR_PRICE: index === 0 ? 62 : 18,
+      FUTURE_VALUE: gain === null ? 0 : Math.round(futureValueScore(gain)),
     };
   });
   const recommendedIndex = perListingFit.length ? perListingFit.indexOf(Math.max(...perListingFit)) : -1;

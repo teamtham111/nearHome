@@ -25,6 +25,8 @@ import {
 } from "@/lib/location-benchmarks";
 import { TIE_THRESHOLD } from "@/lib/methodology-scoring";
 import { buildTrips } from "@/lib/trips";
+import { FUTURE_VALUE_NAME, leaseTooShort, standardGain, valueInputs } from "@/lib/future-value";
+import { FutureValueCard } from "@/components/future-value-card";
 import { TripsCard } from "@/components/trips-card";
 import {
   buildComparableReason,
@@ -120,6 +122,7 @@ const PRIORITY_NAMES: Record<string, string> = {
   DRIVING: "Driving",
   SCHOOLS: "Schools",
   FAIR_PRICE: "Fair price",
+  FUTURE_VALUE: FUTURE_VALUE_NAME,
 };
 
 type Mark = "better" | "worse" | null;
@@ -1104,12 +1107,24 @@ export function ComparisonView({ data, session, editHref }: Props) {
   const liveFits = listingIds.map((id) => ({ id, fit: liveFit(id) })).filter((entry): entry is { id: string; fit: number } => entry.fit !== null).sort((a, b) => b.fit - a.fit);
   const liveGap = liveFits.length >= 2 ? liveFits[0].fit - liveFits[1].fit : null;
   const bestId = changed ? (liveFits[0]?.id ?? null) : recommendationId ?? null;
-  const gap = changed ? liveGap : fitGap;
-  const isClose = changed ? (chosen.length === 0 || (liveGap !== null && liveGap <= TIE_THRESHOLD)) : tooClose;
+  const isClose = changed ? liveGap !== null && liveGap <= TIE_THRESHOLD : tooClose;
+  // Only the flats within reach of the top score, so a clear loser on a longer list isn't named.
+  const fitOf = (id: string) => (changed ? liveFit(id) : priorityFit(id)) ?? null;
+  const topFit = Math.max(...listingIds.map((id) => fitOf(id) ?? Number.NEGATIVE_INFINITY));
+  const closeIds = listingIds.filter((id) => { const fit = fitOf(id); return fit !== null && topFit - fit <= TIE_THRESHOLD; });
   // After a re-rank, judge the priorities now picked, not the ones the comparison was saved with.
   const isProvisional = changed
     ? chosen.some((priority) => listingIds.some((id) => typeof scoreSet(id)[priority] !== "number"))
     : Boolean(rec?.is_provisional);
+  // The priorities on which the best match scores strictly higher than every other flat.
+  const wonPriorities = isClose || !bestId ? [] : chosen.filter((priority) => {
+    const own = scoreSet(bestId)[priority];
+    const others = listingIds.filter((id) => id !== bestId).map((id) => scoreSet(id)[priority]);
+    // A flat with no result for this priority could still be better, so make no claim.
+    return typeof own === "number" && others.length > 0 && others.every((score) => typeof score === "number" && own > score);
+  });
+  // An API that doesn't score this priority yet would make the chip do nothing.
+  const isOffered = (priority: string) => priority !== "FUTURE_VALUE" || priorities.includes(priority) || listingIds.some((id) => typeof scoreSet(id)[priority] === "number");
   const toggle = (priority: string) => setChosen((current) => current.includes(priority) ? current.filter((item) => item !== priority) : current.length >= 3 ? current : [...current, priority]);
 
   const bench = useBenchmarks ? locationBenchmarks : {};
@@ -1117,11 +1132,15 @@ export function ComparisonView({ data, session, editHref }: Props) {
   const transportKeys = TRANSPORT_MEASURES.map((measure) => measure.key);
   const drivingKeys = DRIVING_MEASURES.map((measure) => measure.key);
 
+  const valueFlats = listingIds.map((id) => ({ id, name: nameOf(id), ...valueInputs(listingsById[id], data.fair_price_by_listing[id]) }));
+  const gains = valueFlats.map(standardGain);
+
   type Line = { key: string; label: ReactNode; values: Array<number | null>; higherIsBetter: boolean; show: (id: string, index: number) => ReactNode; note?: (id: string) => ReactNode };
   const priceLines: Line[] = [
     { key: "asking_price", label: "Asking price", values: listingIds.map((id) => metricNumber(id, "asking_price")), higherIsBetter: false, show: (id) => formatCurrency(metricNumber(id, "asking_price")), note: (id) => <span className={budgetDifferenceClass(byListingMetric(id, "budget_difference")?.raw_value)}>{formatBudgetDifference(byListingMetric(id, "budget_difference")?.raw_value)}</span> },
     { key: "price_per_sqm", label: "Price per sqm", values: listingIds.map((id) => metricNumber(id, "price_per_sqm")), higherIsBetter: false, show: (id) => formatCurrency(metricNumber(id, "price_per_sqm")) },
     { key: "vs_estimate", label: <a href="#sec-fair-price">Asking vs fair price estimate</a>, values: listingIds.map(valuationPercent), higherIsBetter: false, show: (id) => { const pct = valuationPercent(id); return pct === null ? "Estimate unavailable" : `${pct > 0 ? "+" : ""}${pct.toFixed(1)}%`; }, note: (id) => { const estimate = formatFiniteCurrency(data.fair_price_by_listing[id]?.central_estimate); return estimate ? `Estimate ${estimate}` : null; } },
+    { key: "future_value", label: <a href="#sec-value">Gain after 10 years</a>, values: gains, higherIsBetter: true, show: (_, index) => { const gain = gains[index]; return gain === null ? "Not available" : `${gain < 0 ? "−" : "+"}${Math.abs(gain).toFixed(1)}%`; }, note: (id) => { const index = listingIds.indexOf(id); return gains[index] !== null ? "on the asking price, middle market" : leaseTooShort(valueFlats[index].leaseYears) ? "Under 50 years of lease left" : null; } },
     { key: "floor_area", label: "Floor area", values: listingIds.map((id) => metricNumber(id, "floor_area_sqm")), higherIsBetter: true, show: (id) => { const v = metricNumber(id, "floor_area_sqm"); return v === null ? "—" : `${Math.round(v)} sqm`; } },
     { key: "lease", label: "Remaining lease", values: listingIds.map((id) => metricNumber(id, "remaining_lease_years")), higherIsBetter: true, show: (id) => { const v = metricNumber(id, "remaining_lease_years"); return v === null ? "Not provided" : `${Math.round(v)} years`; }, note: (id) => (listingsById[id]?.remaining_lease_source === "hdb_block_completion_year" ? "Estimated from build year" : null) },
   ];
@@ -1228,33 +1247,26 @@ export function ComparisonView({ data, session, editHref }: Props) {
   return (
     <div className="space-y-7">
       <section data-demo-id="comparison-results" className="rounded-2xl bg-[var(--pine-dark)] p-6 text-[var(--surface)] sm:p-8" aria-labelledby="decision-overview-heading" aria-live="polite">
-        <p className="text-sm font-semibold text-[var(--pine-on)]">{isClose ? "Too close to call" : "Best match for your priorities"}</p>
+        <p className="text-sm font-semibold text-[var(--pine-on)]">{isClose ? "Too close to call" : "Best match"}</p>
         <h3 id="decision-overview-heading" className="mt-1 text-2xl font-bold tracking-tight sm:text-3xl">
           {isClose
-            ? listingIds.map(nameOf).join(" and ")
+            ? (closeIds.length > 1 ? closeIds : listingIds).map(nameOf).join(" and ")
             : bestId ? nameOf(bestId) : "No best match yet"}
         </h3>
-        <p className="mt-2 max-w-3xl text-[var(--pine-on)]">
-          {changed && chosen.length === 0
-            ? "Pick at least one priority to see a best match."
-            : isClose
-              ? `These flats are within ${TIE_THRESHOLD} points of each other on your priorities. Look at the lines in green below to decide.`
-              : changed
-                ? `Best on the priorities you picked, in the order you tapped them.`
-                : rec?.one_sentence_summary ?? "Results are still coming in. The best match appears once each flat has been checked."}
-        </p>
-        {!isClose && gap !== null && gap > 0 && (
-          <p className="mt-1 text-sm text-[var(--pine-on)]">Ahead on your priorities by {Math.round(gap)} points. The other {listingIds.length > 2 ? "flats win" : "flat wins"} on the lines shown in green for them below.</p>
+        {chosen.length === 0 && <p className="mt-2 text-[var(--pine-on)]">Pick a priority to see a best match.</p>}
+        {wonPriorities.length > 0 && (
+          <ul className="nh-won" aria-label="Priorities it wins on">
+            {wonPriorities.map((priority) => <li key={priority}><span aria-hidden="true">✓</span> {PRIORITY_NAMES[priority]}</li>)}
+          </ul>
         )}
-        {isProvisional && <p className="mt-3 text-sm font-semibold text-[var(--warn-mid)]">Provisional: some results are still missing.</p>}
-        {data.demo_mode && <p className="mt-3 text-sm text-[var(--pine-on)] opacity-80">Sample data: transport, driving and school figures in this demo are made up.</p>}
+        {isProvisional && <p className="mt-3 text-sm font-semibold text-[var(--warn-mid)]">Some results are still missing.</p>}
       </section>
 
       {canRerank ? (
         <div className="nh-rc-chips" data-demo-id="comparison-priorities">
           <p className="text-sm text-slate-700"><span className="font-semibold text-slate-900">Your priorities.</span> Tap to change them; the best match updates straight away. Pick up to 3, most important first.</p>
           <div className="mt-2 flex flex-wrap gap-2">
-            {Object.keys(PRIORITY_NAMES).map((value) => {
+            {Object.keys(PRIORITY_NAMES).filter(isOffered).map((value) => {
               const index = chosen.indexOf(value);
               const full = index < 0 && chosen.length >= 3;
               return (
@@ -1290,9 +1302,9 @@ export function ComparisonView({ data, session, editHref }: Props) {
               <tr className="border-b border-slate-200 text-left align-bottom">
                 <th scope="col" className="sticky left-0 bg-[var(--surface)] px-4 py-3 font-medium text-slate-600">Measure</th>
                 {listingIds.map((id) => (
-                  <th key={id} scope="col" className="min-w-48 px-4 py-3">
+                  <th key={id} scope="col" className={`${listingIds.length > 2 ? "min-w-48" : "min-w-28 sm:min-w-48"} px-4 py-3`}>
                     <span className="block font-semibold text-slate-900">{nameOf(id)}</span>
-                    {id === bestId && !isClose && <span className="mt-1 inline-block rounded-full bg-[var(--better-light)] px-2 py-0.5 text-xs font-semibold text-[var(--better)]">Best match</span>}
+                    {id === bestId && !isClose && <span className="sr-only">Best match</span>}
                   </th>
                 ))}
               </tr>
@@ -1333,6 +1345,8 @@ export function ComparisonView({ data, session, editHref }: Props) {
           status={data.fair_price_status}
           details={<FairPricePanel listingIds={listingIds} listingNames={listingNames} listings={session?.listings ?? []} fairPriceByListing={data.fair_price_by_listing} status={data.fair_price_status} />}
         />
+
+        <FutureValueCard flats={valueFlats} />
 
         {drivingFirst ? [drivingCard, transportCard] : [transportCard, drivingCard]}
 

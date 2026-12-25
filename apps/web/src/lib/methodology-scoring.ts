@@ -33,6 +33,11 @@ export function fairPriceScore(askingPrice: number, estimate: number, factor: nu
   return clamp(50 + gap * factor * 500);
 }
 
+/** Projected gain on the asking price after 10 years, in percent: a 10% loss scores 0 and a 25% gain 100. */
+export function futureValueScore(gainPercent: number) {
+  return clamp(((gainPercent + 10) / 35) * 100);
+}
+
 /** Weighted average of the assessed parts; weights are rescaled over the parts that have a score. */
 export function weightedAverage(parts: Array<{ score: number | null; weight: number }>) {
   const assessed = parts.filter((part): part is { score: number; weight: number } => part.score !== null);

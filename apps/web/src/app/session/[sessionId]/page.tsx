@@ -27,6 +27,7 @@ import { ConfirmDialog } from "@/components/confirm-dialog";
 import { PasteHelpDialog } from "@/components/paste-help-dialog";
 import { PriorityChips } from "@/components/priority-chips";
 import { PRIORITY_WEIGHTS_BY_RANK } from "@/lib/methodology-scoring";
+import { FUTURE_VALUE_NAME } from "@/lib/future-value";
 import { WorkflowStepper } from "@/components/workflow-stepper";
 
 const PRIORITY_VALUES = [
@@ -37,6 +38,7 @@ const PRIORITY_VALUES = [
   "DRIVING",
   "SCHOOLS",
   "FAIR_PRICE",
+  "FUTURE_VALUE",
 ] as const;
 
 const PRIORITY_LABELS: Record<(typeof PRIORITY_VALUES)[number], string> = {
@@ -47,6 +49,7 @@ const PRIORITY_LABELS: Record<(typeof PRIORITY_VALUES)[number], string> = {
   DRIVING: "Driving",
   SCHOOLS: "Schools",
   FAIR_PRICE: "Fair price",
+  FUTURE_VALUE: FUTURE_VALUE_NAME,
 };
 
 const PRIORITY_DEMO_IDS: Partial<Record<(typeof PRIORITY_VALUES)[number], string>> = {
@@ -63,6 +66,7 @@ const PRIORITY_DESCRIPTIONS: Record<(typeof PRIORITY_VALUES)[number], string> = 
   DRIVING: "Prioritise homes with stronger road access and driving connectivity.",
   SCHOOLS: "Prioritise homes with better access to nearby schools.",
   FAIR_PRICE: "Prioritise homes whose asking price compares favourably with the estimated fair price.",
+  FUTURE_VALUE: "Prioritise homes likely to gain more on their asking price over 10 years.",
 };
 
 type PriorityValue = (typeof PRIORITY_VALUES)[number];
@@ -767,6 +771,9 @@ export default function SessionPage() {
                 }))}
                 onChange={(next) => setOrderedPriorities(next as PriorityValue[])}
               />
+              {orderedPriorities.includes("FUTURE_VALUE") && (orderedPriorities.includes("LEASE") || orderedPriorities.includes("FAIR_PRICE")) && (
+                <p className="mt-2 text-sm text-slate-600">{FUTURE_VALUE_NAME} already includes the lease and the fair price, so picking it with either one counts that part twice.</p>
+              )}
             </div>
           </section>
           <section aria-labelledby="budget-heading">

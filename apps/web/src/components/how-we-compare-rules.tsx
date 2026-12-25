@@ -1,10 +1,12 @@
 import { BlockIcons } from "@/components/result-cards";
 import { MethodologyDiagram } from "@/components/methodology-diagrams";
+import { FUTURE_VALUE_NAME } from "@/lib/future-value";
 import { topBottomLabel } from "@/lib/percentile-labels";
 import {
   PRIORITY_WEIGHTS_BY_RANK,
   TIE_THRESHOLD,
   affordabilityScore,
+  futureValueScore,
   leaseScore,
   rescaledWeights,
   round1,
@@ -27,6 +29,7 @@ const money = (value: number) => `$${value.toLocaleString("en-SG")}`;
 const SAMPLE = { askingPrice: 838_000, budget: 900_000, floorAreaSqm: 112, leaseYears: 63 };
 const BISHAN_TRANSPORT_BEATS = [62, 74, 69, 77, 58];
 const BISHAN_TRANSPORT = BISHAN_TRANSPORT_BEATS.reduce((sum, value) => sum + value, 0) / BISHAN_TRANSPORT_BEATS.length;
+const SAMPLE_GAIN = 16.1;
 const HOLLAND_SCORES = [100, 8, 56];
 
 function Curve({ path, ticks }: { path: string; ticks: Array<[number, string]> }) {
@@ -173,6 +176,11 @@ export function HowWeCompareRules() {
                 <td>50 when the asking price matches our estimate. Each 1% below the estimate adds 5 points and each 1% above takes 5 off. When we&apos;re less sure of the estimate, the effect is smaller.<small>0.6% above the estimate scores about 47</small></td>
                 <td><FairPriceCurve /></td>
               </tr>
+              <tr>
+                <th scope="row">{FUTURE_VALUE_NAME}</th>
+                <td>0 for a loss of 10% or more on the asking price after 10 years, rising evenly to 100 for a gain of 25%. The market always grows 2.4% a year here, whatever you set on the card. A flat with under 50 years of lease left scores 0.<small>A gain of {SAMPLE_GAIN}% scores about {Math.round(futureValueScore(SAMPLE_GAIN))}</small></td>
+                <td><Curve path="M4 42H34L120 6H156" ticks={[[34, "−10%"], [120, "+25%"]]} /></td>
+              </tr>
             </tbody>
           </table>
         </div>
@@ -259,7 +267,7 @@ export function HowWeCompareRules() {
         <h2 id="missing-data-heading">Missing data and close calls</h2>
         <div className="nh-method-grid">
           <div className="nh-method-card"><h3>When a priority can&apos;t be scored</h3><p>It&apos;s dropped for that flat and the other weights are rescaled (for example to {pct(two[0])} and {pct(two[1])}). The result is marked provisional.</p></div>
-          <div className="nh-method-card"><h3>Too close to call</h3><p>If the flats&apos; totals are within {TIE_THRESHOLD} points, we say so and point you to the lines where they differ, instead of naming a winner.</p></div>
+          <div className="nh-method-card"><h3>Too close to call</h3><p>If the flats&apos; totals are within {TIE_THRESHOLD} points, we say so instead of naming a winner.</p></div>
           <div className="nh-method-card"><h3>A block not ranked yet</h3><p>If any flat on your list hasn&apos;t been ranked across Singapore yet, public transport and driving fall back to our older score for every flat, so all flats are on the same scale. The result says so.</p></div>
         </div>
       </section>

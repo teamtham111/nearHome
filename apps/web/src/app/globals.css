@@ -2172,3 +2172,39 @@ a.nh-prev:focus-visible { outline: 3px solid var(--pine); outline-offset: 3px; }
   .nh-hw-table th, .nh-hw-table td { padding: 0; border-bottom: 0; }
   .nh-hw-table td:last-child { width: auto; padding-top: 6px; }
 }
+
+/* Investment potential card */
+.nh-vc-controls { display: grid; gap: 14px 28px; padding: 16px 18px; border-radius: 8px; background: var(--paper); }
+.nh-vc-controls label { display: flex; justify-content: space-between; color: var(--ink); font-size: 15px; font-weight: 600; }
+.nh-vc-controls input { width: 100%; height: 44px; margin: 0; accent-color: var(--pine); }
+.nh-vc-speeds { display: flex; flex-wrap: wrap; gap: 8px; }
+.nh-vc-speeds button { min-height: 40px; padding: 0 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--body); font-size: 14px; font-weight: 600; }
+.nh-vc-speeds button[aria-pressed="true"] { border-color: var(--pine); background: var(--pine); color: var(--surface); }
+.nh-vc-flats { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr)); gap: 14px; }
+.nh-vc-flat { display: grid; align-content: start; gap: 12px; padding: 16px 18px; border: 1px solid var(--line); border-radius: 10px; }
+.nh-vc-flat.is-best { padding: 15px 17px; border: 2px solid var(--pine); }
+.nh-vc-head { display: flex; min-height: 26px; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; }
+.nh-vc-tag { padding: 2px 9px; border-radius: 6px; background: var(--pine-light); color: var(--pine); font-size: 13px; font-weight: 600; }
+.nh-vc-gain { display: block; margin-bottom: 4px; font-family: var(--font-editorial); font-size: 50px; font-weight: 400; line-height: 1; }
+.nh-vc-gain.nh-rc-better, .nh-vc-parts .nh-rc-better { color: var(--better); }
+.nh-vc-gain.nh-rc-worse, .nh-vc-parts .nh-rc-worse { color: var(--worse); }
+.nh-vc-bar { position: relative; height: 32px; background: linear-gradient(var(--divider), var(--divider)) center / 100% 2px no-repeat; }
+.nh-vc-bar i { position: absolute; top: 7px; height: 18px; border-radius: 3px; background: var(--better); }
+.nh-vc-bar i.is-loss { background: var(--worse); }
+.nh-vc-bar b { position: absolute; top: 0; left: calc(50% - 1px); width: 2px; height: 32px; background: var(--ink); }
+.nh-vc-barnote { color: var(--muted); font-size: 13px; text-align: center; }
+.nh-vc-pay { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; font-size: 15px; }
+.nh-vc-pay label { font-weight: 600; }
+.nh-vc-pay input { width: 126px; min-height: 44px; padding: 0 10px; border: 1px solid var(--control); border-radius: 8px; background: var(--surface); font-size: 16px; font-weight: 600; }
+.nh-vc-pay button { min-height: 44px; color: var(--pine); font-size: 14px; font-weight: 600; text-decoration: underline; }
+.nh-vc-parts { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 12px; font-size: 14px; }
+.nh-vc-parts dt { color: var(--body); }
+.nh-vc-parts dd { font-weight: 600; text-align: right; }
+.nh-vc-parts .is-total { padding-top: 7px; border-top: 1px solid var(--divider); color: var(--ink); font-weight: 700; }
+@media (min-width: 768px) { .nh-vc-controls { grid-template-columns: 1fr 1fr; } }
+@media (max-width: 480px) { .nh-vc-speeds { gap: 6px; } .nh-vc-speeds button { padding: 0 9px; font-size: 13px; } }
+
+/* Best match box */
+.nh-won { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.nh-won li { padding: 6px 14px; border-radius: 999px; background: var(--surface); color: var(--pine-dark); font-size: 15px; font-weight: 600; }
+@media (max-width: 480px) { .nh-rc-table th, .nh-rc-table td { padding-right: 10px; padding-left: 10px; } }
