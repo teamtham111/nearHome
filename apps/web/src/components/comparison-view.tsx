@@ -1,5 +1,6 @@
 "use client";
 
+import { findMissingResults, missingResultSentence } from "@/lib/missing-results";
 import Link from "next/link";
 import { useId, useState, type ReactNode } from "react";
 
@@ -1112,9 +1113,12 @@ export function ComparisonView({ data, session, editHref }: Props) {
   const fitOf = (id: string) => (changed ? liveFit(id) : priorityFit(id)) ?? null;
   const topFit = Math.max(...listingIds.map((id) => fitOf(id) ?? Number.NEGATIVE_INFINITY));
   const closeIds = listingIds.filter((id) => { const fit = fitOf(id); return fit !== null && topFit - fit <= TIE_THRESHOLD; });
+  // Flats that fail a must-have are never scored, so they have no entry and nothing is "missing" for them.
+  const scoredIds = listingIds.filter((id) => data.preference_scores.some((score) => score.listing_id === id));
+  const missingResults = findMissingResults(scoredIds, chosen, scoreSet);
   // After a re-rank, judge the priorities now picked, not the ones the comparison was saved with.
   const isProvisional = changed
-    ? chosen.some((priority) => listingIds.some((id) => typeof scoreSet(id)[priority] !== "number"))
+    ? missingResults.length > 0
     : Boolean(rec?.is_provisional);
   // The priorities on which the best match scores strictly higher than every other flat.
   const wonPriorities = isClose || !bestId ? [] : chosen.filter((priority) => {
@@ -1259,7 +1263,13 @@ export function ComparisonView({ data, session, editHref }: Props) {
             {wonPriorities.map((priority) => <li key={priority}><span aria-hidden="true">✓</span> {PRIORITY_NAMES[priority]}</li>)}
           </ul>
         )}
-        {isProvisional && <p className="mt-3 text-sm font-semibold text-[var(--warn-mid)]">Some results are still missing.</p>}
+        {missingResults.length > 0 ? (
+          <ul className="mt-3 space-y-1 text-sm font-semibold text-[var(--warn-mid)]" aria-label="Missing results">
+            {missingResults.map((item) => (
+              <li key={item.listingId}>{missingResultSentence(nameOf(item.listingId), item.priorities.map((priority) => PRIORITY_NAMES[priority]), item.unranked)}</li>
+            ))}
+          </ul>
+        ) : isProvisional && <p className="mt-3 text-sm font-semibold text-[var(--warn-mid)]">Some results are still missing.</p>}
       </section>
 
       {canRerank ? (
