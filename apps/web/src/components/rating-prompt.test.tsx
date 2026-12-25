@@ -77,6 +77,35 @@ describe("RatingPrompt", () => {
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 
+  it("sends the reply email, with or without a comment", async () => {
+    renderPrompt();
+    act(() => vi.advanceTimersByTime(1000));
+    fireEvent.click(screen.getByRole("radio", { name: /2 stars/ }));
+    await flush();
+
+    fireEvent.change(screen.getByLabelText(/Your email/), { target: { value: " buyer@example.com " } });
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+    await flush();
+
+    expect(saveSessionFeedback).toHaveBeenLastCalledWith("session-1", { rating: 2, email: "buyer@example.com" });
+    expect(screen.getByRole("status")).toHaveTextContent("Thanks for the feedback!");
+  });
+
+  it("asks to fix a mistyped email instead of sending it", async () => {
+    renderPrompt();
+    act(() => vi.advanceTimersByTime(1000));
+    fireEvent.click(screen.getByRole("radio", { name: /2 stars/ }));
+    await flush();
+
+    fireEvent.change(screen.getByLabelText(/Your email/), { target: { value: "buyer@" } });
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+    await flush();
+
+    expect(saveSessionFeedback).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole("alert")).toHaveTextContent("Check the email address, or leave it empty.");
+    expect(screen.getByLabelText(/Your email/)).toHaveFocus();
+  });
+
   it("closes without saving when dismissed", () => {
     renderPrompt();
     act(() => vi.advanceTimersByTime(1000));

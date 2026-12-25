@@ -27,6 +27,7 @@ import { ConfirmDialog } from "@/components/confirm-dialog";
 import { PasteHelpDialog } from "@/components/paste-help-dialog";
 import { PriorityChips } from "@/components/priority-chips";
 import { PRIORITY_WEIGHTS_BY_RANK } from "@/lib/methodology-scoring";
+import { FUTURE_VALUE_NAME } from "@/lib/future-value";
 import { WorkflowStepper } from "@/components/workflow-stepper";
 
 const PRIORITY_VALUES = [
@@ -37,6 +38,7 @@ const PRIORITY_VALUES = [
   "DRIVING",
   "SCHOOLS",
   "FAIR_PRICE",
+  "FUTURE_VALUE",
 ] as const;
 
 const PRIORITY_LABELS: Record<(typeof PRIORITY_VALUES)[number], string> = {
@@ -47,6 +49,7 @@ const PRIORITY_LABELS: Record<(typeof PRIORITY_VALUES)[number], string> = {
   DRIVING: "Driving",
   SCHOOLS: "Schools",
   FAIR_PRICE: "Fair price",
+  FUTURE_VALUE: FUTURE_VALUE_NAME,
 };
 
 const PRIORITY_DEMO_IDS: Partial<Record<(typeof PRIORITY_VALUES)[number], string>> = {
@@ -56,13 +59,14 @@ const PRIORITY_DEMO_IDS: Partial<Record<(typeof PRIORITY_VALUES)[number], string
 };
 
 const PRIORITY_DESCRIPTIONS: Record<(typeof PRIORITY_VALUES)[number], string> = {
-  AFFORDABILITY: "Prioritise lower asking prices relative to your maximum budget.",
-  SPACE: "Prioritise homes with a larger floor area.",
-  LEASE: "Prioritise homes with more years remaining on the lease.",
-  PUBLIC_TRANSPORT: "Prioritise homes with stronger access to public transport, including MRT and bus connections.",
-  DRIVING: "Prioritise homes with stronger road access and driving connectivity.",
-  SCHOOLS: "Prioritise homes with better access to nearby schools.",
-  FAIR_PRICE: "Prioritise homes whose asking price compares favourably with the estimated fair price.",
+  AFFORDABILITY: "How well the asking price fits your budget.",
+  SPACE: "How big the flat is.",
+  LEASE: "How many years are left on the lease.",
+  PUBLIC_TRANSPORT: "How easy it is to get around by train and bus.",
+  DRIVING: "How quickly you can drive to a major road.",
+  SCHOOLS: "How many schools are within 1 km and 2 km.",
+  FAIR_PRICE: "How fair the asking price is, compared with what similar flats sell for.",
+  FUTURE_VALUE: "How much the flat is likely to gain on its asking price over 10 years.",
 };
 
 type PriorityValue = (typeof PRIORITY_VALUES)[number];
@@ -767,6 +771,9 @@ export default function SessionPage() {
                 }))}
                 onChange={(next) => setOrderedPriorities(next as PriorityValue[])}
               />
+              {orderedPriorities.includes("FUTURE_VALUE") && (orderedPriorities.includes("LEASE") || orderedPriorities.includes("FAIR_PRICE")) && (
+                <p className="mt-2 text-sm text-slate-600">{FUTURE_VALUE_NAME} already includes the lease and the fair price, so picking it with either one counts that part twice.</p>
+              )}
             </div>
           </section>
           <section aria-labelledby="budget-heading">
@@ -826,7 +833,7 @@ export default function SessionPage() {
                   {locSuggestions.length > 0 && <ul className="rounded-lg border border-slate-200 bg-white text-sm md:col-span-2">{locSuggestions.map((s) => <li key={s.place_id}><button type="button" data-demo-id="destination-suggestion" className="w-full px-3 py-2 text-left hover:bg-slate-50" onClick={() => selectPlace(s)}>{s.description}</button></li>)}</ul>}
                   {locSearchError && <div className="flex items-center gap-2 text-xs text-red-700 md:col-span-2" role="alert" id="location-search-error"><span>{locSearchError}</span><button type="button" className="font-medium underline" onClick={retryLocationSearch} disabled={locSearchPending}>Retry</button></div>}
                   <label className="nh-label">Typical day <select className="nh-select" value={locDay} onChange={(e) => setLocDay(e.target.value as "WEEKDAY" | "WEEKEND")}><option value="WEEKDAY">Weekday</option><option value="WEEKEND">Weekend</option></select></label>
-                  <label className="nh-label">Arrival time <input type="time" className="nh-input" value={locTime} onChange={(e) => setLocTime(e.target.value)} /></label>
+                  <label className="nh-label">Leave home at <input type="time" className="nh-input" value={locTime} onChange={(e) => setLocTime(e.target.value)} /></label>
                   <div className="md:col-span-2"><p className="text-sm font-medium text-slate-800">Preferred travel mode</p><div className="mt-2"><SegmentedControl label="Preferred destination travel mode" value={locMode} options={[{ value: "PUBLIC_TRANSPORT", label: "Public transport" }, { value: "DRIVING", label: "Driving" }, { value: "BOTH", label: "Both" }]} onChange={setLocMode} /></div></div>
                 </div>
                 {selectedPlace && <p className="mt-3 text-xs text-green-700">Confirmed: {selectedPlace.formatted_address}</p>}

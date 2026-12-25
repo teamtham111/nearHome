@@ -80,7 +80,7 @@ export function buildTrips(
           ...mode.note(value),
         })),
       })),
-      sources: [...new Set([...transitLegs.map((leg) => leg.provider), ...drivingLegs.map((leg) => leg.source)].filter(Boolean).map(sourceName))],
+      sources: [...new Set([...transitLegs.map((leg) => leg.provider), ...drivingLegs.map((leg) => leg.provider)].filter(Boolean).map(sourceName))],
     };
   });
 }

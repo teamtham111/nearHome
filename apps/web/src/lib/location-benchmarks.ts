@@ -7,8 +7,9 @@ export const COMPONENT_MEASUREMENT: Record<string, string> = {
   mrt_reach: "pt_mrt_stations_within_30_min",
   route_resilience: "pt_backup_entry_cost_minutes",
   major_road_access: "drive_major_road_baseline_minutes",
-  // route_connectivity, peak_access_penalty and parking_convenience are
-  // evidence only: they are deliberately never ranked.
+  route_connectivity: "drive_route_flexibility_extra_minutes",
+  peak_access_penalty: "drive_peak_delay_minutes",
+  // parking_convenience is left out on purpose: parking is never ranked.
 };
 
 export function benchmarksEnabled(data: Pick<ComparisonResponse, "location_benchmark_display">): boolean {

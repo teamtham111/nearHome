@@ -527,6 +527,40 @@ class TestDimensionScores:
         assert recommendation.recommended_listing_id is None
         assert recommendation.reason_codes == ["NO_ASSESSED_PRIORITY_DATA"]
 
+    @staticmethod
+    def _summary(first_fields: dict, second_fields: dict, first_price: int = 500_000) -> str:
+        """Summary for two flats ranked on public transport, then price; the first one must win."""
+        listings = [_listing(first_price), _listing(780_000)]
+        profile = _profile(
+            priorities=build_priorities([(PriorityType.PUBLIC_TRANSPORT, None), (PriorityType.AFFORDABILITY, None)]),
+        )
+        ids = [listing.listing_id for listing in listings]
+        scores = PreferenceScoringEngine.score(
+            listings, ids, profile, [],
+            enriched_fields_by_listing=dict(zip(ids, (first_fields, second_fields), strict=True)),
+        )
+        recommendation, _ = RecommendationEngine.recommend(uuid4(), listings, profile, [], scores, "summary")
+        assert recommendation.recommended_listing_id == ids[0]
+        return recommendation.one_sentence_summary
+
+    def test_summary_names_only_priorities_the_winner_leads_on(self):
+        # Wins overall on price while the other flat has better public transport.
+        summary = self._summary(
+            {"public_transport": {"overall_score": 40}}, {"public_transport": {"overall_score": 50}}
+        )
+        assert "price against your budget" in summary
+        assert "public transport" not in summary
+
+    def test_summary_names_every_priority_the_winner_leads_on(self):
+        summary = self._summary(
+            {"public_transport": {"overall_score": 60}}, {"public_transport": {"overall_score": 50}}
+        )
+        assert summary.endswith("leads your other flats on public transport and price against your budget.")
+
+    def test_summary_makes_no_claim_against_a_flat_with_no_result(self):
+        summary = self._summary({"public_transport": {"overall_score": 60}}, {})
+        assert "public transport" not in summary
+
     def test_recommendation_explanation_does_not_expose_fit_point_difference(self):
         listings = [_listing(600_000), _listing(780_000)]
         profile = _profile(priorities=build_priorities([(PriorityType.AFFORDABILITY, None)]))
@@ -681,6 +715,52 @@ class TestDimensionScores:
         assert raw[listings[1].listing_id] == pytest.approx(0.0)
         assert raw[listings[2].listing_id] is None
         assert scores[0].coverage == pytest.approx(1.0)
+
+    def test_future_value_priority_scores_the_gain_on_the_asking_price(self):
+        # The same sample figures are pinned in apps/web/src/lib/future-value.test.ts.
+        listings = [_listing(960_000), _listing(680_000), _listing(500_000), _listing(500_000)]
+        profile = _profile(priorities=build_priorities([(PriorityType.FUTURE_VALUE, None)]))
+
+        def fair_price(estimate, lease_years):
+            return {
+                "fair_price": {
+                    "status": "AVAILABLE",
+                    "final_estimate": estimate,
+                    "remaining_lease_months_used": lease_years * 12,
+                }
+            }
+
+        fields = {
+            listings[0].listing_id: fair_price(924_505, 81),
+            listings[1].listing_id: fair_price(691_794, 58),
+            # Under 50 years left: the lease would fall below 40, so it scores 0 instead of being skipped.
+            listings[2].listing_id: fair_price(600_000, 49),
+            listings[3].listing_id: {"fair_price": {"status": "INSUFFICIENT_EVIDENCE", "final_estimate": None}},
+        }
+        scores = PreferenceScoringEngine.score(
+            listings, [listing.listing_id for listing in listings], profile, [], enriched_fields_by_listing=fields
+        )
+        by_listing = {score.listing_id: score for score in scores}
+        assert by_listing[listings[0].listing_id].raw_values["FUTURE_VALUE"] == pytest.approx(0.161, abs=0.0005)
+        assert by_listing[listings[1].listing_id].raw_values["FUTURE_VALUE"] == pytest.approx(0.037, abs=0.0005)
+        assert by_listing[listings[0].listing_id].sub_scores["FUTURE_VALUE"] == pytest.approx(74.5, abs=0.2)
+        assert by_listing[listings[1].listing_id].sub_scores["FUTURE_VALUE"] == pytest.approx(39.1, abs=0.2)
+        assert by_listing[listings[2].listing_id].sub_scores["FUTURE_VALUE"] == 0
+        assert by_listing[listings[3].listing_id].raw_values["FUTURE_VALUE"] is None
+
+    def test_future_value_is_scored_for_reranking_when_not_chosen(self):
+        listing = _listing(700_000)
+        fields = {
+            listing.listing_id: {
+                "fair_price": {"status": "AVAILABLE", "final_estimate": 700_000, "remaining_lease_months_used": 840}
+            }
+        }
+        profile = _profile(priorities=build_priorities([(PriorityType.SPACE, None)]))
+        (score,) = PreferenceScoringEngine.score(
+            [listing], [listing.listing_id], profile, [], enriched_fields_by_listing=fields
+        )
+        assert "FUTURE_VALUE" not in score.sub_scores
+        assert score.all_priority_scores["FUTURE_VALUE"] > 0
 
 
 def _record(month: str, price: float, *, block: str = "123", lease: float = 65.0) -> TransactionRecord:

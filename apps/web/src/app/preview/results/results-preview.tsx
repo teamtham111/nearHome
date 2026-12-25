@@ -8,7 +8,7 @@ import { buildResultsPreview } from "@/demo/fixtures";
 
 type TransportMode = "MAINLY_PUBLIC_TRANSPORT" | "MAINLY_DRIVING" | "BOTH";
 
-const fakeSave = async (_sessionId: string, body: { rating: number; comment?: string }) => {
+const fakeSave = async (_sessionId: string, body: { rating: number; comment?: string; email?: string }) => {
   console.info("[results preview] rating not sent anywhere:", body);
   return { rating: body.rating, comment: body.comment ?? null };
 };

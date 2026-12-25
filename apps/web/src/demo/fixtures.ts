@@ -1,3 +1,6 @@
+import { futureValueScore } from "@/lib/methodology-scoring";
+import { standardGain, valueInputs } from "@/lib/future-value";
+
 type DemoListing = {
   listing_id: string;
   display_name: string;
@@ -169,6 +172,17 @@ const benchmarkUnits: Record<string, [string, "lower" | "higher"]> = {
   drive_major_road_baseline_minutes: ["minutes", "lower"], drive_peak_delay_minutes: ["minutes", "lower"], drive_route_flexibility_extra_minutes: ["minutes", "lower"],
 };
 
+const benchmarkLabels: Record<string, string> = {
+  pt_access_cost_minutes: "Time to board a useful bus or train",
+  pt_direct_bus_corridors: "Areas reachable by direct bus",
+  pt_one_transfer_bus_corridors: "Areas reachable with one bus transfer",
+  pt_mrt_stations_within_30_min: "MRT stations within 30 minutes",
+  pt_backup_entry_cost_minutes: "Backup entry time (best independent route)",
+  drive_major_road_baseline_minutes: "Baseline estimated drive to a major road",
+  drive_peak_delay_minutes: "Typical weekday peak-hour delay",
+  drive_route_flexibility_extra_minutes: "Extra minutes of the best independent alternative route",
+};
+
 function illustrativeLocationBenchmarks(index: number) {
   const rows = illustrativeBenchmarks[index] ?? illustrativeBenchmarks[0];
   const comparison = (pct: number) => ({ status: "available" as const, better_than_pct: pct, strictly_worse: pct * 100, tied: 0, group_size: 10000, town_name: null });
@@ -176,7 +190,7 @@ function illustrativeLocationBenchmarks(index: number) {
     status: "available" as const, block_key: `demo-${index}`, national_reference_blocks: 10000,
     measurements: Object.entries(rows).map(([measurementKey, [value, pct]]) => ({
       key: measurementKey, feature_set: measurementKey.startsWith("pt_") ? "public_transport" as const : "driving_baseline" as const, component: measurementKey,
-      label: measurementKey, unit: benchmarkUnits[measurementKey][0], direction: benchmarkUnits[measurementKey][1], comparison_phrase: "Better than",
+      label: benchmarkLabels[measurementKey], unit: benchmarkUnits[measurementKey][0], direction: benchmarkUnits[measurementKey][1], comparison_phrase: "Better than",
       value, value_status: "measured" as const, national: comparison(pct), town: comparison(pct), complete_national_benchmark: true,
     })),
   };
@@ -205,6 +219,7 @@ const mockComparison = (state: DemoState) => {
   });
   const allPriorityScores = state.listings.map((listing, index) => {
     const factor = illustrativeFactors[index];
+    const gain = standardGain(valueInputs(listing, demoFairPrice(listing, index)));
     return {
       AFFORDABILITY: Math.max(20, Math.min(100, Math.round((budget / listing.asking_price) * 100))),
       SPACE: Math.max(20, Math.min(100, Math.round((listing.floor_area_sqm / Math.max(...state.listings.map((item) => item.floor_area_sqm))) * 100))),
@@ -213,6 +228,7 @@ const mockComparison = (state: DemoState) => {
       DRIVING: factor.driving,
       SCHOOLS: factor.schools,
       FAIR_PRICE: index === 0 ? 62 : 18,
+      FUTURE_VALUE: gain === null ? 0 : Math.round(futureValueScore(gain)),
     };
   });
   const recommendedIndex = perListingFit.length ? perListingFit.indexOf(Math.max(...perListingFit)) : -1;

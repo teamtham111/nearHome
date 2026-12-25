@@ -87,7 +87,10 @@ def ingest(csv_path: Path, output: Path | None = None, min_month: str | None = "
 
     out_path = output or FIXTURE_PATH
     out_path.parent.mkdir(parents=True, exist_ok=True)
-    out_path.write_text(json.dumps(serialized_records, indent=2))
+    # One compact record per line keeps the snapshot well under GitHub's 100 MB
+    # file limit and leaves month-to-month diffs readable.
+    rows = ",\n".join(json.dumps(record, separators=(",", ":")) for record in serialized_records)
+    out_path.write_text(f"[\n{rows}\n]\n")
 
     checksum = hashlib.sha256(out_path.read_bytes()).hexdigest()
     SNAPSHOT_DIR.mkdir(parents=True, exist_ok=True)

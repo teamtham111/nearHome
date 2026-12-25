@@ -1,4 +1,5 @@
 import { BlockIcons } from "@/components/result-cards";
+import { FUTURE_VALUE_NAME } from "@/lib/future-value";
 import { topBottomLabel } from "@/lib/percentile-labels";
 import { PRIORITY_WEIGHTS_BY_RANK, TIE_THRESHOLD } from "@/lib/methodology-scoring";
 
@@ -8,6 +9,7 @@ export const WALKTHROUGH_SECTIONS = [
   { id: "top-bottom", label: "Top and Bottom" },
   { id: "price-space", label: "Price and space" },
   { id: "fair-price-estimate", label: "Fair price" },
+  { id: "investment-potential", label: FUTURE_VALUE_NAME },
   { id: "bus-train", label: "Public transport" },
   { id: "driving", label: "Driving" },
   { id: "schools-rings", label: "Schools" },
@@ -38,7 +40,7 @@ export function MethodologyWalkthrough() {
       <section id="best-match" className="nh-method-section nh-mw" aria-labelledby="best-match-heading">
         <h2 id="best-match-heading">Best match</h2>
         <p className="nh-method-question">You pick up to three priorities. Your first counts {pct(PRIORITY_WEIGHTS_BY_RANK[0])}, the second {pct(PRIORITY_WEIGHTS_BY_RANK[1])} and the third {pct(PRIORITY_WEIGHTS_BY_RANK[2])}. Each flat gets a score from 0 to 100 on each priority, and the weighted total picks the best match.</p>
-        <p>If two flats are within {TIE_THRESHOLD} points, we say &ldquo;Too close to call&rdquo; and point you to the lines where they differ. On the comparison page you can tap the priority chips to add or remove one, and the best match updates straight away.</p>
+        <p>If two flats are within {TIE_THRESHOLD} points, we say &ldquo;Too close to call&rdquo; instead of naming one. Otherwise the ticks under the best match show which of your priorities it wins outright. On the comparison page you can tap the priority chips to add or remove one, and the best match updates straight away.</p>
         <div className="nh-mw-example" aria-label="Example: three priorities and their weights">
           {[["Price vs budget", 63, 100], ["Space", 87, 8], ["Public transport", 68, 56]].map(([label, a, b], index) => (
             <div key={String(label)} className="nh-mw-weight">
@@ -64,10 +66,11 @@ export function MethodologyWalkthrough() {
 
       <section id="price-space" className="nh-method-section nh-mw" aria-labelledby="price-space-heading">
         <h2 id="price-space-heading">Price and space</h2>
-        <p className="nh-method-question">These come straight from the listing you pasted and your budget. They are compared between your flats only, not ranked across Singapore.</p>
+        <p className="nh-method-question">These come from the listing you pasted, your budget and our estimate. They are compared between your flats only, not ranked across Singapore.</p>
         <MeasureTable rows={[
           ["Asking price", "with how far over or under your budget", "$", "Lower is better"],
           ["Price per sqm", "", "$", "Lower is better"],
+          ["Gain after 10 years", "what you could gain or lose on the asking price", "%", "More is better"],
           ["Floor area", "", "sqm", "More is better"],
           ["Remaining lease", "", "years", "More is better"],
         ]} />
@@ -86,6 +89,13 @@ export function MethodologyWalkthrough() {
           </div>
           <p>Asking $838,000 · Estimate $832,600 (+0.6%), in line with the estimate</p>
         </div>
+      </section>
+
+      <section id="investment-potential" className="nh-method-section nh-mw" aria-labelledby="investment-potential-heading">
+        <h2 id="investment-potential-heading">{FUTURE_VALUE_NAME}</h2>
+        <p className="nh-method-question">We take the fair price estimate, grow it with the market, and lower it for the years of lease used up. The gain is that figure against the price you pay, so a cheaper asking price means a bigger gain.</p>
+        <p>The three market speeds come from HDB&apos;s Resale Price Index: 1.0% a year is the weakest 10 years since 2000, 2.4% is the average since the 1996 peak, and 4.2% is the last 10 years. What a shorter lease costs comes from about 237,000 resale sales between 2017 and 2026.</p>
+        <p>It&apos;s a projection, not a promise. It leaves out loan interest, fees, renovation and inflation. We don&apos;t project a flat once its lease would fall below 40 years, because too few flats that old have sold.</p>
       </section>
 
       <section id="bus-train" className="nh-method-section nh-mw" aria-labelledby="bus-train-heading">

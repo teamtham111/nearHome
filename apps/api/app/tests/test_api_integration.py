@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import os
 from datetime import UTC, datetime, timedelta
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import pytest
 from fastapi.testclient import TestClient
@@ -325,6 +325,27 @@ def test_session_feedback_upserts_one_rating_per_session(client: TestClient):
 
     rating_only = client.put(f"/api/v1/sessions/{session_id}/feedback", json={"rating": 3})
     assert rating_only.json() == {"rating": 3, "comment": "Clear comparison"}
+
+
+def test_session_feedback_stores_the_reply_email_without_returning_it(client: TestClient):
+    from sqlalchemy import select
+
+    from app.db.session import SessionLocal
+    from app.models.orm import SessionFeedbackORM
+
+    session_id = client.post("/api/v1/sessions").json()["session_id"]
+    url = f"/api/v1/sessions/{session_id}/feedback"
+
+    saved = client.put(url, json={"rating": 2, "email": "  buyer@example.com "})
+    assert saved.json() == {"rating": 2, "comment": None}
+    client.put(url, json={"rating": 3, "email": " "})
+
+    with SessionLocal() as db:
+        stored = db.scalar(select(SessionFeedbackORM).where(SessionFeedbackORM.session_id == UUID(session_id)))
+        assert (stored.rating, stored.email) == (3, "buyer@example.com")
+
+    for email in ("buyer", "buyer@example", "a b@example.com", "a" * 250 + "@example.com"):
+        assert client.put(url, json={"rating": 3, "email": email}).status_code == 422
 
 
 def test_session_feedback_rejects_invalid_ratings_and_unknown_sessions(client: TestClient):

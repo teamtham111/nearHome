@@ -183,6 +183,17 @@ class EnrichmentService:
         )
         return identity
 
+    def _block_completion_year(self, identity: BlockIdentity | None) -> int | None:
+        """Completion year from the HDB registry, used only when nothing better gives the lease."""
+        if identity is None or not identity.in_registry:
+            return None
+        try:
+            block = self.block_repo.get_block(identity.block_key)
+        except Exception as exc:  # registry problems must never block enrichment
+            logger.warning("block_completion_year_failed", error_type=type(exc).__name__)
+            return None
+        return block.year_completed if block is not None else None
+
     def _block_feature(
         self,
         identity: BlockIdentity | None,
@@ -518,6 +529,7 @@ class EnrichmentService:
             valuation_listing,
             transaction_records,
             cache=self.lease_cache,
+            block_completion_year=self._block_completion_year(identity),
         )
         if lease_estimate.remaining_lease_months is not None:
             months = lease_estimate.remaining_lease_months

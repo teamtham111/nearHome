@@ -160,9 +160,13 @@ def load_artifact(history: pd.DataFrame) -> _FittedCatBoost | None:
     try:
         metadata = FairPriceModelMetadata.model_validate_json(metadata_path.read_text(encoding="utf-8"))
         required_features = CATEGORICAL_FEATURES + NUMERIC_FEATURES
+        # Compare only the months the model was trained on. The snapshot can hold
+        # sales from the training month itself, which become history once the
+        # calendar moves on but were never part of this artifact.
+        trained_history = history.loc[history["transaction_month"] < metadata.training_cutoff_month]
         if (
             metadata.model_version != MODEL_VERSION
-            or metadata.transaction_snapshot_key != _snapshot_key(history)
+            or metadata.transaction_snapshot_key != _snapshot_key(trained_history)
             or metadata.feature_columns != required_features
         ):
             logger.warning(

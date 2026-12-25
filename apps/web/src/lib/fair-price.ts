@@ -288,6 +288,8 @@ export function getHumanReadableEvidenceSource(source: string | null | undefined
       return "same-block HDB transaction records";
     case "hdb_lease_commencement":
       return "HDB lease commencement records";
+    case "hdb_block_completion_year":
+      return "the year HDB completed the block";
     case "listing_unverified":
       return "listing-provided information (not independently verified)";
     case "hdb_lease_estimator":

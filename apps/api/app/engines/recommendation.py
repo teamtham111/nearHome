@@ -185,7 +185,7 @@ class RecommendationEngine:
             )
 
         winner = listing_map[top.listing_id]
-        summary = cls._winner_summary(winner.display_name, top)
+        summary = cls._winner_summary(winner.display_name, top, sorted_scores)
         return RecommendationResult(
             recommended_listing_id=top.listing_id,
             is_tie=False,
@@ -237,24 +237,34 @@ class RecommendationEngine:
         )
 
     @staticmethod
-    def _winner_summary(display_name: str, score: PreferenceScore) -> str:
+    def _winner_summary(display_name: str, winner: PreferenceScore, scores: list[PreferenceScore]) -> str:
+        """Name only the priorities where the winner really beats every other flat."""
         labels = {
-            "PUBLIC_TRANSPORT": "public-transport connectivity",
+            "PUBLIC_TRANSPORT": "public transport",
             "DRIVING": "driving access",
             "SCHOOLS": "school access",
-            "AFFORDABILITY": "affordability",
+            "AFFORDABILITY": "price against your budget",
             "SPACE": "floor area",
             "LEASE": "remaining lease",
-            "IMPORTANT_LOCATION_JOURNEY": "journey convenience",
+            "FAIR_PRICE": "asking price against our estimate",
+            "FUTURE_VALUE": "investment potential",
         }
-        dimensions = [
-            labels[key]
-            for key, value in score.raw_values.items()
-            if key in labels and value is not None
+        if winner.score_basis.get("DRIVING") == "benchmark_percentiles":
+            # The block comparison behind this score only ranks the drive to a major road.
+            labels["DRIVING"] = "the drive to a major road"
+        others = [score.sub_scores for score in scores if score.listing_id != winner.listing_id]
+        best_on = [
+            labels[priority]
+            for priority, value in winner.sub_scores.items()
+            if priority in labels
+            and others
+            # A flat with no result for this priority could still be better, so make no claim.
+            and all(priority in other and value > other[priority] for other in others)
         ]
-        if dimensions:
-            return f"{display_name} ranks highest on {', '.join(dimensions[:2])} among the available evidence."
-        return f"{display_name} is the best defensible fit based on your priorities."
+        if best_on:
+            listed = best_on[0] if len(best_on) == 1 else f"{', '.join(best_on[:-1])} and {best_on[-1]}"
+            return f"{display_name} fits your priorities best overall, and leads your other flats on {listed}."
+        return f"{display_name} has the best overall balance across your priorities, without leading on any single one."
 
     @staticmethod
     def _near_miss_explanations(
