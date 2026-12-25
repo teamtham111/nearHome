@@ -56,9 +56,11 @@ describe("location benchmark copy", () => {
     expect(formatMeasurementValue(missing)).toBe("Not available");
   });
 
-  it("never ranks route flexibility, peak-hour delay or parking", () => {
-    expect(Object.keys(COMPONENT_MEASUREMENT).sort()).toEqual(["access", "bus_coverage", "major_road_access", "mrt_reach", "route_resilience"]);
+  it("ranks all three driving measures but never parking", () => {
     expect(COMPONENT_MEASUREMENT.major_road_access).toBe("drive_major_road_baseline_minutes");
+    expect(COMPONENT_MEASUREMENT.route_connectivity).toBe("drive_route_flexibility_extra_minutes");
+    expect(COMPONENT_MEASUREMENT.peak_access_penalty).toBe("drive_peak_delay_minutes");
+    expect(COMPONENT_MEASUREMENT).not.toHaveProperty("parking_convenience");
   });
 
   it("shows ties, raw values and partial coverage", () => {

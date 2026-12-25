@@ -133,7 +133,6 @@ function illustrativeDriving(index: number) {
     scoreComponent("major_road_access", bishops ? 72 : 86, {}, "The sample drive reaches a major road in a short time.", [{ selected: true, expressway: bishops ? "PIE" : "AYE", name: "Sample road entry", peak_duration_minutes: bishops ? 8 : 6, off_peak_duration_minutes: bishops ? 5 : 4 }]),
     scoreComponent("route_connectivity", bishops ? 80 : 84, { distinct_expressways_reached: bishops ? 3 : 4, independent_alternatives: bishops ? 2 : 3, partially_independent_alternatives: 1 }, "Several alternative road corridors are available in this sample assessment."),
     scoreComponent("peak_access_penalty", bishops ? 66 : 78, { penalty_minutes: bishops ? 3 : 2 }, "The sample has a modest peak-hour increase in road access time.", [{ selected: true, peak_duration_minutes: bishops ? 8 : 6, off_peak_duration_minutes: bishops ? 5 : 4, penalty_minutes: bishops ? 3 : 2 }]),
-    scoreComponent("parking_convenience", bishops ? 78 : 88, { primary_carpark: { address: bishops ? "Sample nearby carpark · Bishan" : "Sample nearby carpark · Queenstown", walk_minutes: bishops ? 4 : 3, gantry_height_m: 2.1, short_term_parking: "UNKNOWN", availability: {} }, reasonable_carparks_within_500m: bishops ? 2 : 3, reasonable_carparks_within_250m: 1 }, "A sample nearby carpark is within a short walk."),
   ]);
 }
 
@@ -173,6 +172,17 @@ const benchmarkUnits: Record<string, [string, "lower" | "higher"]> = {
   drive_major_road_baseline_minutes: ["minutes", "lower"], drive_peak_delay_minutes: ["minutes", "lower"], drive_route_flexibility_extra_minutes: ["minutes", "lower"],
 };
 
+const benchmarkLabels: Record<string, string> = {
+  pt_access_cost_minutes: "Time to board a useful bus or train",
+  pt_direct_bus_corridors: "Areas reachable by direct bus",
+  pt_one_transfer_bus_corridors: "Areas reachable with one bus transfer",
+  pt_mrt_stations_within_30_min: "MRT stations within 30 minutes",
+  pt_backup_entry_cost_minutes: "Backup entry time (best independent route)",
+  drive_major_road_baseline_minutes: "Baseline estimated drive to a major road",
+  drive_peak_delay_minutes: "Typical weekday peak-hour delay",
+  drive_route_flexibility_extra_minutes: "Extra minutes of the best independent alternative route",
+};
+
 function illustrativeLocationBenchmarks(index: number) {
   const rows = illustrativeBenchmarks[index] ?? illustrativeBenchmarks[0];
   const comparison = (pct: number) => ({ status: "available" as const, better_than_pct: pct, strictly_worse: pct * 100, tied: 0, group_size: 10000, town_name: null });
@@ -180,7 +190,7 @@ function illustrativeLocationBenchmarks(index: number) {
     status: "available" as const, block_key: `demo-${index}`, national_reference_blocks: 10000,
     measurements: Object.entries(rows).map(([measurementKey, [value, pct]]) => ({
       key: measurementKey, feature_set: measurementKey.startsWith("pt_") ? "public_transport" as const : "driving_baseline" as const, component: measurementKey,
-      label: measurementKey, unit: benchmarkUnits[measurementKey][0], direction: benchmarkUnits[measurementKey][1], comparison_phrase: "Better than",
+      label: benchmarkLabels[measurementKey], unit: benchmarkUnits[measurementKey][0], direction: benchmarkUnits[measurementKey][1], comparison_phrase: "Better than",
       value, value_status: "measured" as const, national: comparison(pct), town: comparison(pct), complete_national_benchmark: true,
     })),
   };
