@@ -10,12 +10,12 @@ export const DEMO_LISTING_PAGES = {
     ],
   },
   "2": {
-    address: "Blk 11 Holland Drive", town: "Queenstown", price: "S$598,888", area: "65 sqm · 700 sqft", lease: "99-year lease · TOP 1974", flatType: "3I Improved · 2 bedrooms · 1 bath", transit: "Holland Village MRT · 640 m / 8 min",
+    address: "Blk 206 Serangoon Central", town: "Serangoon", price: "S$548,000", area: "64 sqm · 689 sqft", lease: "99-year lease · TOP 1985", flatType: "3S Simplified · 2 bedrooms · 1 bath", transit: "Serangoon MRT · 410 m / 5 min",
     ownerNote: "We’ve lived here for 8 years and kept the flat in good, comfortable condition. We’re relocating for work and would love a smooth handover. Price is open to a sensible conversation.",
     photos: [
-      { src: "/demo/listings/holland-living.jpg", alt: "Cared-for Holland Drive flat living room with afternoon light" },
-      { src: "/demo/listings/holland-dining.jpg", alt: "Dining area in the Holland Drive flat" },
-      { src: "/demo/listings/holland-kitchen.jpg", alt: "Older but tidy kitchen in the Holland Drive flat" },
+      { src: "/demo/listings/serangoon-living.jpg", alt: "Cared-for Serangoon flat living room with afternoon light" },
+      { src: "/demo/listings/serangoon-dining.jpg", alt: "Dining area in the Serangoon flat" },
+      { src: "/demo/listings/serangoon-kitchen.jpg", alt: "Older but tidy kitchen in the Serangoon flat" },
     ],
   },
 };

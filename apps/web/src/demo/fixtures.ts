@@ -41,7 +41,7 @@ function saveState(state: DemoState) {
 
 const listings = [
   { display_name: "214 Bishan Street 23 · 4-room", address: "Blk 214 Bishan Street 23, Singapore", asking_price: 838000, floor_area_sqm: 112, flat_type: "4 ROOM", town: "BISHAN", remaining_lease_years: 63, storey_range: "", image: "Bishan" },
-  { display_name: "11 Holland Drive · 3-room", address: "Blk 11 Holland Drive, Singapore", asking_price: 598888, floor_area_sqm: 65, flat_type: "3 ROOM", flat_model: "Improved", town: "QUEENSTOWN", remaining_lease_years: 47, storey_range: "", image: "Queenstown" },
+  { display_name: "206 Serangoon Central · 3-room", address: "Blk 206 Serangoon Central, Singapore", asking_price: 548000, floor_area_sqm: 64, flat_type: "3 ROOM", flat_model: "Simplified", town: "SERANGOON", remaining_lease_years: 58, storey_range: "", image: "Serangoon" },
 ];
 
 // Real historical records from the repository's HDB transaction fixture, selected
@@ -55,11 +55,11 @@ const demoTransactionComparables = [
     { transaction_id: "ingest-223443", transaction_date: "2026-04", block: "216", street: "BISHAN ST 23", town: "BISHAN", flat_type: "4 ROOM", flat_model: "Model A", floor_area_sqm: 114, storey_range: "07 TO 09", remaining_lease: 64.92, resale_price: 915000, price_per_sqm: 8026.32 },
   ],
   [
-    { transaction_id: "ingest-230914", transaction_date: "2026-07", block: "13", street: "HOLLAND DR", town: "QUEENSTOWN", flat_type: "3 ROOM", flat_model: "Improved", floor_area_sqm: 65, storey_range: "04 TO 06", remaining_lease: 47.58, resale_price: 450000, price_per_sqm: 6923.08 },
-    { transaction_id: "ingest-230913", transaction_date: "2026-06", block: "47", street: "HOLLAND DR", town: "QUEENSTOWN", flat_type: "3 ROOM", flat_model: "Improved", floor_area_sqm: 59, storey_range: "01 TO 03", remaining_lease: 48.08, resale_price: 420000, price_per_sqm: 7118.64 },
-    { transaction_id: "ingest-230911", transaction_date: "2026-05", block: "11", street: "HOLLAND DR", town: "QUEENSTOWN", flat_type: "3 ROOM", flat_model: "Improved", floor_area_sqm: 65, storey_range: "01 TO 03", remaining_lease: 47.67, resale_price: 550000, price_per_sqm: 8461.54 },
-    { transaction_id: "ingest-230910", transaction_date: "2026-05", block: "11", street: "HOLLAND DR", town: "QUEENSTOWN", flat_type: "3 ROOM", flat_model: "Improved", floor_area_sqm: 65, storey_range: "01 TO 03", remaining_lease: 47.67, resale_price: 480000, price_per_sqm: 7384.62 },
-    { transaction_id: "ingest-230909", transaction_date: "2026-05", block: "41", street: "HOLLAND DR", town: "QUEENSTOWN", flat_type: "3 ROOM", flat_model: "Improved", floor_area_sqm: 59, storey_range: "04 TO 06", remaining_lease: 48.17, resale_price: 475888, price_per_sqm: 8065.9 },
+    { transaction_id: "ingest-240717", transaction_date: "2026-10", block: "210", street: "SERANGOON CTRL", town: "SERANGOON", flat_type: "3 ROOM", flat_model: "Simplified", floor_area_sqm: 64, storey_range: "04 TO 06", remaining_lease: 58, resale_price: 518000, price_per_sqm: 8093.75 },
+    { transaction_id: "ingest-240716", transaction_date: "2026-10", block: "206", street: "SERANGOON CTRL", town: "SERANGOON", flat_type: "3 ROOM", flat_model: "Simplified", floor_area_sqm: 64, storey_range: "10 TO 12", remaining_lease: 58.25, resale_price: 559988, price_per_sqm: 8749.81 },
+    { transaction_id: "ingest-240715", transaction_date: "2026-09", block: "203", street: "SERANGOON CTRL", town: "SERANGOON", flat_type: "3 ROOM", flat_model: "Simplified", floor_area_sqm: 64, storey_range: "07 TO 09", remaining_lease: 58.33, resale_price: 568000, price_per_sqm: 8875 },
+    { transaction_id: "ingest-240714", transaction_date: "2026-08", block: "201", street: "SERANGOON CTRL", town: "SERANGOON", flat_type: "3 ROOM", flat_model: "Simplified", floor_area_sqm: 64, storey_range: "04 TO 06", remaining_lease: 58.33, resale_price: 515000, price_per_sqm: 8046.88 },
+    { transaction_id: "ingest-240713", transaction_date: "2026-08", block: "207", street: "SERANGOON CTRL", town: "SERANGOON", flat_type: "3 ROOM", flat_model: "Simplified", floor_area_sqm: 64, storey_range: "04 TO 06", remaining_lease: 58.75, resale_price: 482000, price_per_sqm: 7531.25 },
   ],
 ];
 
@@ -68,7 +68,7 @@ function demoFairPrice(listing: DemoListing, index: number) {
     ...comparable,
     address: `${comparable.block} ${comparable.street}`,
     remaining_lease_months: Math.round(comparable.remaining_lease * 12),
-    age_months: Math.max(0, (2026 - Number(comparable.transaction_date.slice(0, 4))) * 12 + 7 - Number(comparable.transaction_date.slice(5, 7))),
+    age_months: Math.max(0, (2026 - Number(comparable.transaction_date.slice(0, 4))) * 12 + 10 - Number(comparable.transaction_date.slice(5, 7))),
   }));
   const prices = comparables.map((row) => row.resale_price);
   const estimate = Math.round(prices.reduce((total, price) => total + price, 0) / prices.length);
@@ -120,9 +120,9 @@ function buildRollup(components: ReturnType<typeof scoreComponent>[]) {
 function illustrativeTransport(index: number) {
   const bishops = index === 0;
   return buildRollup([
-    scoreComponent("access", bishops ? 79 : 86, { selected_access_path: { access_mode: "direct_walk", station_name: bishops ? "Bishan MRT" : "Queenstown MRT", walk_to_boarding_stop_minutes: bishops ? 8 : 5, station_entry_minutes: 3, total_expected_minutes: bishops ? 11 : 8 } }, "The sample route has a short walk to the rail network."),
+    scoreComponent("access", bishops ? 79 : 86, { selected_access_path: { access_mode: "direct_walk", station_name: bishops ? "Bishan MRT" : "Serangoon MRT", walk_to_boarding_stop_minutes: bishops ? 8 : 5, station_entry_minutes: 3, total_expected_minutes: bishops ? 11 : 8 } }, "The sample route has a short walk to the rail network."),
     scoreComponent("bus_coverage", bishops ? 86 : 68, { direct_corridors: bishops ? 8 : 5, one_transfer_new_corridors: bishops ? 14 : 10 }, "The sample bus network offers several direct services and transfer options."),
-    scoreComponent("mrt_reach", bishops ? 84 : 80, {}, "The sample rail network reaches key destinations with limited transfers.", [{ primary_station_name: bishops ? "Bishan MRT" : "Queenstown MRT", primary_station_lines: bishops ? ["NSL", "CCL"] : ["EWL"], zero_transfer_30: bishops ? 8 : 7, one_transfer_30_incremental: bishops ? 13 : 12, multi_transfer_30_incremental: 4, reachable_station_summaries: {} }]),
+    scoreComponent("mrt_reach", bishops ? 84 : 80, {}, "The sample rail network reaches key destinations with limited transfers.", [{ primary_station_name: bishops ? "Bishan MRT" : "Serangoon MRT", primary_station_lines: bishops ? ["NSL", "CCL"] : ["NEL", "CCL"], zero_transfer_30: bishops ? 8 : 7, one_transfer_30_incremental: bishops ? 13 : 12, multi_transfer_30_incremental: 4, reachable_station_summaries: {} }]),
     scoreComponent("route_resilience", bishops ? 79 : 63, { fallback_examples: [{ label: "Alternative route option" }, { label: "Second route option" }] }, "The sample route set includes alternatives if a usual route is disrupted."),
   ]);
 }
@@ -130,7 +130,7 @@ function illustrativeTransport(index: number) {
 function illustrativeDriving(index: number) {
   const bishops = index === 0;
   return buildRollup([
-    scoreComponent("major_road_access", bishops ? 72 : 86, {}, "The sample drive reaches a major road in a short time.", [{ selected: true, expressway: bishops ? "PIE" : "AYE", name: "Sample road entry", peak_duration_minutes: bishops ? 8 : 6, off_peak_duration_minutes: bishops ? 5 : 4 }]),
+    scoreComponent("major_road_access", bishops ? 72 : 86, {}, "The sample drive reaches a major road in a short time.", [{ selected: true, expressway: bishops ? "PIE" : "CTE", name: "Sample road entry", peak_duration_minutes: bishops ? 8 : 6, off_peak_duration_minutes: bishops ? 5 : 4 }]),
     scoreComponent("route_connectivity", bishops ? 80 : 84, { distinct_expressways_reached: bishops ? 3 : 4, independent_alternatives: bishops ? 2 : 3, partially_independent_alternatives: 1 }, "Several alternative road corridors are available in this sample assessment."),
     scoreComponent("peak_access_penalty", bishops ? 66 : 78, { penalty_minutes: bishops ? 3 : 2 }, "The sample has a modest peak-hour increase in road access time.", [{ selected: true, peak_duration_minutes: bishops ? 8 : 6, off_peak_duration_minutes: bishops ? 5 : 4, penalty_minutes: bishops ? 3 : 2 }]),
   ]);
@@ -227,7 +227,7 @@ const mockComparison = (state: DemoState) => {
       PUBLIC_TRANSPORT: factor.publicTransport,
       DRIVING: factor.driving,
       SCHOOLS: factor.schools,
-      FAIR_PRICE: index === 0 ? 62 : 18,
+      FAIR_PRICE: index === 0 ? 62 : 41,
       FUTURE_VALUE: gain === null ? 0 : Math.round(futureValueScore(gain)),
     };
   });

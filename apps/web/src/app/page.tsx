@@ -63,7 +63,7 @@ export default function HomePage() {
           {createError && <p className="nh-landing-error" role="alert">{createError}</p>}
         </div>
 
-        <Link className="nh-v2-hero-card nh-prev" href="/sample-comparison" aria-label="See the full comparison of Blk 214 Bishan St 23 and Blk 11 Holland Dr">
+        <Link className="nh-v2-hero-card nh-prev" href="/sample-comparison" aria-label="See the full comparison of Blk 214 Bishan St 23 and Blk 206 Serangoon Ctrl">
           <div className="nh-prev-head">
             <b>Two flats, compared</b>
             <span className="nh-prev-corner">See it in full <span aria-hidden="true">→</span></span>
@@ -71,13 +71,13 @@ export default function HomePage() {
           <div className="nh-prev-banner">
             <span>Best match</span>
             <b>Blk 214 Bishan St 23</b>
-            <small>vs Blk 11 Holland Dr</small>
+            <small>vs Blk 206 Serangoon Ctrl</small>
           </div>
           <table className="nh-prev-table">
-            <thead><tr><th scope="col"><span className="sr-only">Measure</span></th><th scope="col">Bishan</th><th scope="col">Holland</th></tr></thead>
+            <thead><tr><th scope="col"><span className="sr-only">Measure</span></th><th scope="col">Bishan</th><th scope="col">Serangoon</th></tr></thead>
             <tbody>
-              <tr><th scope="row">Asking price</th><td className="nh-rc-worse">$838,000</td><td className="nh-rc-better">$598,888</td></tr>
-              <tr><th scope="row">Floor area</th><td className="nh-rc-better">112 sqm</td><td className="nh-rc-worse">65 sqm</td></tr>
+              <tr><th scope="row">Asking price</th><td className="nh-rc-worse">$838,000</td><td className="nh-rc-better">$548,000</td></tr>
+              <tr><th scope="row">Floor area</th><td className="nh-rc-better">112 sqm</td><td className="nh-rc-worse">64 sqm</td></tr>
               <tr><th scope="row">Public transport</th><td className="nh-rc-better">{topBottomLabel(68)}<BlockIcons betterThanPct={68} tone="better" /></td><td className="nh-rc-worse">{topBottomLabel(55.8)}<BlockIcons betterThanPct={55.8} tone="worse" /></td></tr>
               <tr><th scope="row">Driving</th><td className="nh-rc-worse">{topBottomLabel(51.7)}<BlockIcons betterThanPct={51.7} tone="worse" /></td><td className="nh-rc-better">{topBottomLabel(68.3)}<BlockIcons betterThanPct={68.3} tone="better" /></td></tr>
             </tbody>

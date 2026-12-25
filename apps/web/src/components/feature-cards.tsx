@@ -196,7 +196,7 @@ export function FeatureCards() {
           {(playing) => <ValueSample name={flats[0].name} estimate={inputs.estimate!} asking={inputs.asking!} leaseYears={inputs.leaseYears!} playing={playing} />}
         </FeatureCard>
       </div>
-      <p className="nh-v2-footnote">Sample flats: Blk 214 Bishan St 23 and Blk 11 Holland Dr. Transport and driving figures are illustrative.</p>
+      <p className="nh-v2-footnote">Sample flats: Blk 214 Bishan St 23 and Blk 206 Serangoon Ctrl. Transport and driving figures are illustrative.</p>
     </section>
   );
 }

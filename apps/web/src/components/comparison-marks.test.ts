@@ -3,7 +3,7 @@ import { markLine } from "./comparison-view";
 
 describe("markLine", () => {
   it("marks the lower price better", () => {
-    expect(markLine([838000, 598888], false)).toEqual(["worse", "better"]);
+    expect(markLine([838000, 548000], false)).toEqual(["worse", "better"]);
   });
   it("marks the larger area better and leaves the middle flat unmarked", () => {
     expect(markLine([112, 65, 90], true)).toEqual(["better", "worse", null]);

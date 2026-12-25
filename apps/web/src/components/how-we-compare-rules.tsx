@@ -25,12 +25,12 @@ export const RULES_SECTIONS = [
 const pct = (weight: number) => `${Math.round(weight * 100)}%`;
 const money = (value: number) => `$${value.toLocaleString("en-SG")}`;
 
-// Worked example: the same Bishan and Holland flats the walkthrough uses.
+// Worked example: the same Bishan and Serangoon flats the walkthrough uses.
 const SAMPLE = { askingPrice: 838_000, budget: 900_000, floorAreaSqm: 112, leaseYears: 63 };
 const BISHAN_TRANSPORT_BEATS = [62, 74, 69, 77, 58];
 const BISHAN_TRANSPORT = BISHAN_TRANSPORT_BEATS.reduce((sum, value) => sum + value, 0) / BISHAN_TRANSPORT_BEATS.length;
 const SAMPLE_GAIN = 16.1;
-const HOLLAND_SCORES = [100, 8, 56];
+const SERANGOON_SCORES = [100, 7, 56];
 
 function Curve({ path, ticks }: { path: string; ticks: Array<[number, string]> }) {
   return (
@@ -127,7 +127,7 @@ export function HowWeCompareRules() {
   const bishanScores = [price, space, BISHAN_TRANSPORT];
   const parts = bishanScores.map((score, index) => round1(score * PRIORITY_WEIGHTS_BY_RANK[index]));
   const bishanTotal = round1(parts.reduce((sum, value) => sum + value, 0));
-  const hollandTotal = round1(HOLLAND_SCORES.reduce((sum, score, index) => sum + score * PRIORITY_WEIGHTS_BY_RANK[index], 0));
+  const serangoonTotal = round1(SERANGOON_SCORES.reduce((sum, score, index) => sum + score * PRIORITY_WEIGHTS_BY_RANK[index], 0));
   const labels = ["Price vs budget", "Space", "Public transport"];
 
   return (
@@ -204,7 +204,7 @@ export function HowWeCompareRules() {
             <b>{bishanTotal.toFixed(1)}</b>
           </div>
         </div>
-        <p className="nh-hw-after">Holland, worked out the same way, scores {HOLLAND_SCORES.join(", ").replace(/, (\d+)$/, " and $1")}, for a total of {hollandTotal.toFixed(1)}. Bishan is ahead by {round1(bishanTotal - hollandTotal).toFixed(1)} points, so it&apos;s the best match.</p>
+        <p className="nh-hw-after">Serangoon, worked out the same way, scores {SERANGOON_SCORES.join(", ").replace(/, (\d+)$/, " and $1")}, for a total of {serangoonTotal.toFixed(1)}. Bishan is ahead by {round1(bishanTotal - serangoonTotal).toFixed(1)} points, so it&apos;s the best match.</p>
       </section>
 
       <section id="singapore-ranking" className="nh-method-section nh-hw" aria-labelledby="singapore-ranking-heading">

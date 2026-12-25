@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import { buildResultsPreview } from "@/demo/fixtures";
+import type { FairPriceData } from "./api";
 import { leaseTooShort, projectValue, standardGain, valueInputs } from "./future-value";
 import { futureValueScore } from "./methodology-scoring";
 
@@ -34,5 +36,14 @@ describe("future value projection", () => {
     const listing = { listing_id: "a", display_name: "A", address: "A", asking_price: 500_000, floor_area_sqm: 90, flat_type: "4 ROOM" };
     expect(valueInputs(listing, { central_estimate: 510_000, remaining_lease_months_used: 1140 })).toEqual({ estimate: 510_000, asking: 500_000, leaseYears: 95 });
     expect(valueInputs(listing, { status: "INSUFFICIENT_EVIDENCE" })).toEqual({ estimate: null, asking: 500_000, leaseYears: null });
+  });
+});
+
+describe("the sample flats", () => {
+  it("both show a gain after the standard 10 years", () => {
+    const { comparison, session } = buildResultsPreview();
+    for (const listing of session.listings) {
+      expect(standardGain(valueInputs(listing, comparison.fair_price_by_listing[listing.listing_id] as FairPriceData))).not.toBeNull();
+    }
   });
 });

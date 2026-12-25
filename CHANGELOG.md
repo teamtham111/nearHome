@@ -3,6 +3,12 @@
 Project changes are recorded newest first. Each entry uses the local timestamp
 and briefly describes the files or behavior changed.
 
+## 2026-12-25 19:30:00 +08:00 (Asia/Singapore)
+
+- The second sample flat is now Blk 206 Serangoon Central (58 years of lease
+  left) instead of Blk 11 Holland Drive (47 years), so the demo and sample
+  comparison show investment potential after 10 years for both flats.
+
 ## 2026-12-25 19:10:00 +08:00 (Asia/Singapore)
 
 - The public transport card has a new "Check a place" part. Pick a place, such
