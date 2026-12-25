@@ -1918,6 +1918,10 @@ body[data-demo-embedded="true"] .nh-landing-why { display: none; }
 }
 .nh-chip[aria-pressed="true"] { background: var(--pine); border-color: var(--pine); color: var(--surface); font-weight: 600; }
 .nh-chip[aria-pressed="true"] .nh-chip-badge { background: var(--surface); color: var(--pine); }
+.nh-chip-notes { margin: 1rem 0 0; padding: 0; border-top: 1px solid var(--divider); list-style: none; }
+.nh-chip-notes li { display: grid; grid-template-columns: 1.5rem minmax(0, 1fr); gap: 0.625rem; padding: 0.625rem 0; border-bottom: 1px solid var(--divider); color: var(--body); }
+.nh-chip-notes strong { color: var(--ink); font-weight: 600; }
+.nh-chip-notes-rank { display: grid; place-items: center; width: 1.5rem; height: 1.5rem; border-radius: 999px; background: var(--pine); color: var(--surface); font-size: 0.8125rem; font-weight: 600; }
 .nh-chip-list-small .nh-chip { min-height: 36px; font-size: 0.85rem; padding: 0.3rem 0.75rem 0.3rem 0.35rem; }
 .nh-chip-list-small .nh-chip-badge { width: 1.35rem; height: 1.35rem; font-size: 0.75rem; }
 .nh-step-summary {

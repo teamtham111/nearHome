@@ -59,14 +59,14 @@ const PRIORITY_DEMO_IDS: Partial<Record<(typeof PRIORITY_VALUES)[number], string
 };
 
 const PRIORITY_DESCRIPTIONS: Record<(typeof PRIORITY_VALUES)[number], string> = {
-  AFFORDABILITY: "Prioritise lower asking prices relative to your maximum budget.",
-  SPACE: "Prioritise homes with a larger floor area.",
-  LEASE: "Prioritise homes with more years remaining on the lease.",
-  PUBLIC_TRANSPORT: "Prioritise homes with stronger access to public transport, including MRT and bus connections.",
-  DRIVING: "Prioritise homes with stronger road access and driving connectivity.",
-  SCHOOLS: "Prioritise homes with better access to nearby schools.",
-  FAIR_PRICE: "Prioritise homes whose asking price compares favourably with the estimated fair price.",
-  FUTURE_VALUE: "Prioritise homes likely to gain more on their asking price over 10 years.",
+  AFFORDABILITY: "How well the asking price fits your budget.",
+  SPACE: "How big the flat is.",
+  LEASE: "How many years are left on the lease.",
+  PUBLIC_TRANSPORT: "How easy it is to get around by train and bus.",
+  DRIVING: "How quickly you can drive to a major road.",
+  SCHOOLS: "How many schools are within 1 km and 2 km.",
+  FAIR_PRICE: "How fair the asking price is, compared with what similar flats sell for.",
+  FUTURE_VALUE: "How much the flat is likely to gain on its asking price over 10 years.",
 };
 
 type PriorityValue = (typeof PRIORITY_VALUES)[number];
