@@ -10,6 +10,7 @@ import { TIE_THRESHOLD } from "@/lib/methodology-scoring";
 import { buildTrips } from "@/lib/trips";
 import { FUTURE_VALUE_NAME, leaseTooShort, standardGain, valueInputs } from "@/lib/future-value";
 import { FutureValueCard } from "@/components/future-value-card";
+import { NearbyAmenities } from "@/components/nearby-amenities";
 import { TripsCard } from "@/components/trips-card";
 import {
   buildComparableReason,
@@ -772,6 +773,7 @@ export function ComparisonView({ data, session, editHref }: Props) {
     const address = listingsById[flat.id]?.address;
     return address ? [{ ...flat, address, walks: measuredWalks(data.transport_by_listing[flat.id]) }] : [];
   });
+  const amenityFlats = placeFlats.map(({ id, name, address }) => ({ id, name, address }));
   const transportCard = (
     <BenchmarkCard
       key="transport"
@@ -918,6 +920,8 @@ export function ComparisonView({ data, session, editHref }: Props) {
           nameOf={nameOf}
           timeLabel={(dayType, time) => { const label = dayTimeLabel(dayType, time); return `${label[0].toUpperCase()}${label.slice(1).replace(" ", ", ")}`; }}
         />
+
+        {amenityFlats.length > 0 && <NearbyAmenities flats={amenityFlats} />}
 
         {showSchools && (
           <section id="sec-schools" data-demo-id="comparison-schools" className="nh-card nh-rc-card" aria-labelledby="schools-heading">
