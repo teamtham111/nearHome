@@ -25,6 +25,23 @@ _STREET_ALIASES = {
     "PL": "PLACE",
     "TER": "TERRACE",
     "UPP": "UPPER",
+    # HDB's own datasets shorten these words (BEDOK NTH AVE 4, BT BATOK ST 21,
+    # C'WEALTH DR) while listings and OneMap spell them out.
+    "BT": "BUKIT",
+    "KG": "KAMPONG",
+    "TG": "TANJONG",
+    "NTH": "NORTH",
+    "STH": "SOUTH",
+    "CWEALTH": "COMMONWEALTH",
+    "MKT": "MARKET",
+    "PK": "PARK",
+    "HTS": "HEIGHTS",
+    "GDNS": "GARDENS",
+    "CTR": "CENTRE",
+    "SQ": "SQUARE",
+    "BLVD": "BOULEVARD",
+    "HWY": "HIGHWAY",
+    "WK": "WALK",
 }
 _APOSTROPHES = "'\u2018\u2019\u02bc\u02bb\u0060"
 
@@ -35,7 +52,8 @@ def normalize_hdb_address(address: str, postal_code: str | None = None) -> tuple
     Postal codes embedded in a pasted address are removed from the street
     identity. Apostrophes are removed (so ``KING GEORGE'S`` and
     ``KING GEORGE’S`` agree), while other punctuation becomes whitespace.
-    Street suffix aliases are expanded to one canonical spelling.
+    Street abbreviations are expanded to one canonical spelling, so HDB's
+    ``BEDOK NTH AVE 4`` and a listing's ``Bedok North Avenue 4`` agree.
     """
     text = unicodedata.normalize("NFKC", str(address or "")).upper()
     for apostrophe in _APOSTROPHES:
@@ -59,6 +77,10 @@ def normalize_hdb_address(address: str, postal_code: str | None = None) -> tuple
     street_tokens = [
         _STREET_ALIASES.get(token, token) for token in street_text.split() if token != "SINGAPORE"
     ]
+    # No street name starts with "Street", so a leading ST is "Saint"
+    # (ST. GEORGE'S RD).
+    if len(street_tokens) > 1 and street_tokens[0] == "STREET":
+        street_tokens[0] = "SAINT"
     street = " ".join(street_tokens).strip() or None
     return block, street, _normalize_postal(postal_code)
 
