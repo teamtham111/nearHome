@@ -38,7 +38,7 @@ describe("demoStateForStep", () => {
     expect(fixtures("confirm-flat-1").listings).toHaveLength(0);
     expect(fixtures("copy-flat-2").listings.map((listing: { listing_id: string }) => listing.listing_id)).toEqual(["demo-flat-1"]);
     expect(fixtures("run").listings).toHaveLength(2);
-    expect(demoStateForStep(indexOf("paste-flat-2")).clipboard).toContain("Blk 11 Holland Drive");
+    expect(demoStateForStep(indexOf("paste-flat-2")).clipboard).toContain("Blk 206 Serangoon Central");
   });
 
   it("marks the comparison as already prepared on the results steps", () => {

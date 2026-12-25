@@ -20,7 +20,7 @@ export function SampleComparison() {
         <div className="nh-home-compare-head">
           <div>
             <h1 className="nh-v2-h2" id="sample-comparison-heading">What your comparison looks like</h1>
-            <p className="nh-v2-sub">Two real HDB flats in Bishan and Holland, sorted by budget, space, then public transport. Tap a priority to see the best match change.</p>
+            <p className="nh-v2-sub">Two real HDB flats in Bishan and Serangoon, sorted by budget, space, then public transport. Tap a priority to see the best match change.</p>
           </div>
           <button type="button" className="nh-v2-button nh-v2-button-primary" onClick={start} disabled={pending}>{label} <span aria-hidden="true">→</span></button>
         </div>

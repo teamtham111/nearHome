@@ -75,7 +75,7 @@ describe("placeTrips", () => {
 });
 
 describe("the real network", () => {
-  it("answers for the two sample flats", () => {
+  it("answers for two real blocks", () => {
     const { places, flats } = answerPlaces(real, [{ address: "Blk 214 Bishan Street 23, Singapore" }, { address: "Blk 11 Holland Drive, Singapore" }, { address: "1 Nowhere Road" }]);
     const orchard = places.findIndex((place) => place.name === "Orchard");
     expect(flats[0]?.[orchard].buses.map((bus) => bus.number)).toEqual(["54"]);

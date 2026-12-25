@@ -42,14 +42,14 @@ export function MethodologyWalkthrough() {
         <p className="nh-method-question">You pick up to three priorities. Your first counts {pct(PRIORITY_WEIGHTS_BY_RANK[0])}, the second {pct(PRIORITY_WEIGHTS_BY_RANK[1])} and the third {pct(PRIORITY_WEIGHTS_BY_RANK[2])}. Each flat gets a score from 0 to 100 on each priority, and the weighted total picks the best match.</p>
         <p>If two flats are within {TIE_THRESHOLD} points, we say &ldquo;Too close to call&rdquo; instead of naming one. Otherwise the ticks under the best match show which of your priorities it wins outright. On the comparison page you can tap the priority chips to add or remove one, and the best match updates straight away.</p>
         <div className="nh-mw-example" aria-label="Example: three priorities and their weights">
-          {[["Price vs budget", 63, 100], ["Space", 87, 8], ["Public transport", 68, 56]].map(([label, a, b], index) => (
+          {[["Price vs budget", 63, 100], ["Space", 87, 7], ["Public transport", 68, 56]].map(([label, a, b], index) => (
             <div key={String(label)} className="nh-mw-weight">
               <span className="nh-mw-chip"><b>{index + 1}</b>{label}</span>
               <span className="nh-mw-weight-pct">{pct(PRIORITY_WEIGHTS_BY_RANK[index])}</span>
-              <span className="nh-mw-weight-scores">Bishan {a} · Holland {b}</span>
+              <span className="nh-mw-weight-scores">Bishan {a} · Serangoon {b}</span>
             </div>
           ))}
-          <p className="nh-mw-total">Weighted total: <b>Bishan 72</b> · Holland 59</p>
+          <p className="nh-mw-total">Weighted total: <b>Bishan 72</b> · Serangoon 59</p>
         </div>
       </section>
 
