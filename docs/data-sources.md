@@ -179,6 +179,18 @@ keys, sequences or frequency values fail the cross-file quality gate. Official A
 - Runtime rule: never query Overpass/OSMnx per listing.
 - Docs: <https://www.openstreetmap.org/> and <https://osmnx.readthedocs.io/>.
 
+### 16a. OpenStreetMap amenities and paths (`openstreetmap-amenities`)
+
+- Owner: OpenStreetMap contributors, under the ODbL. The page must credit them, and an edited copy
+  of their data must be shared with anyone who asks.
+- Data: supermarkets, malls, clinics, polyclinics, hospitals, parks and walkable paths, from a
+  Singapore `.osm.pbf` extract.
+- Output: `apps/web/src/data/nearby-amenities.json`, built with the MOE school list by
+  `data_pipeline/build_nearby_amenities.py`.
+- Role: "Nearby amenities" on the comparison page. Not used in any score. Walking times are
+  estimates at 80 m a minute; small clinics can be missing or out of date.
+- The section's background map is loaded live from OneMap, whose logo and credit must stay on it.
+
 ### 17. Google Roads validation (`google-roads-qa`)
 
 - Owner: Google Maps Platform.

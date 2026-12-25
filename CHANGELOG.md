@@ -3,6 +3,16 @@
 Project changes are recorded newest first. Each entry uses the local timestamp
 and briefly describes the files or behavior changed.
 
+## 2026-12-26 00:40:00 +08:00 (Asia/Singapore)
+
+- The comparison page has a new "Nearby amenities" section. For each flat it
+  shows a map and a list of the six nearest schools, shops, healthcare or
+  parks, with walking times. It does not affect the ranking.
+- The places and walks for every HDB block are built by
+  `data_pipeline/build_nearby_amenities.py` into
+  `apps/web/src/data/nearby-amenities.json`, from the MOE school list and an
+  OpenStreetMap extract. The map pictures load live from OneMap.
+
 ## 2026-12-25 19:30:00 +08:00 (Asia/Singapore)
 
 - The second sample flat is now Blk 206 Serangoon Central (58 years of lease
