@@ -310,6 +310,66 @@ def test_enrichment_calculates_once_per_block_and_keeps_unit_fields_separate(db,
     client.delete(f"/api/v1/sessions/{session_id}")
 
 
+def test_block_without_sales_gets_a_lease_from_its_completion_year(db, monkeypatch) -> None:
+    from datetime import UTC, datetime
+    from uuid import UUID
+
+    from fastapi.testclient import TestClient
+
+    from app.adapters.base import GeocodeResult
+    from app.main import app
+    from app.models.orm import ConfirmedListingORM, EnrichedFieldORM, HdbBlockORM
+    from app.services import enrichment_service as enrichment_module
+
+    _registry(db, [("999Z|NORTHSHORE DRIVE", "PG", "820999")])
+    db.get(HdbBlockORM, "999Z|NORTHSHORE DRIVE").year_completed = 2021
+    db.commit()
+
+    class StubGeocoder:
+        def geocode(self, address: str) -> GeocodeResult:
+            return GeocodeResult(
+                1.351, 103.848, address, "820999", "PUNGGOL", "999Z", "NORTHSHORE DRIVE",
+                "TEST", "OFFICIAL", datetime.now(UTC),
+            )
+
+    from app.adapters.routing.mock import MockRoutingProvider
+
+    monkeypatch.setattr(enrichment_module, "get_geocoding_adapter", lambda: StubGeocoder())
+    monkeypatch.setattr(enrichment_module, "get_free_routing_provider", lambda: MockRoutingProvider())
+
+    client = TestClient(app)
+    session_id = client.post("/api/v1/sessions").json()["session_id"]
+    response = client.post(
+        f"/api/v1/sessions/{session_id}/listings/manual",
+        json={
+            "asking_price": 700000,
+            "floor_area_sqm": 93,
+            "address": "999Z Northshore Drive",
+            "flat_type": "4 ROOM",
+        },
+    )
+    assert response.status_code == 201
+
+    # The second run must not mistake the first run's estimate for a listing's claim.
+    for _ in range(2):
+        enrichment_module.EnrichmentService(db).run_session_enrichment(UUID(session_id), simulate_delay=False)
+        db.commit()
+        db.expire_all()
+        row = db.query(ConfirmedListingORM).filter(ConfirmedListingORM.session_id == UUID(session_id)).one()
+        assert row.remaining_lease_source == "hdb_block_completion_year"
+        assert row.remaining_lease_confidence == "low"
+        assert row.remaining_lease_months is not None
+        assert row.lease_commencement_year is None
+
+    fair = (
+        db.query(EnrichedFieldORM)
+        .filter(EnrichedFieldORM.listing_id == row.id, EnrichedFieldORM.field_name == "fair_price")
+        .one()
+    )
+    assert "Remaining lease" not in str(fair.value_json.get("explanation", ""))
+    client.delete(f"/api/v1/sessions/{session_id}")
+
+
 def test_retired_and_incompatible_rankings_are_never_served(db) -> None:
     """Old parking/Google-era rankings cannot leak through published records."""
     from datetime import UTC, datetime

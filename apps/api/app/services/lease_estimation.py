@@ -25,9 +25,16 @@ LeaseSource = Literal[
     "hdb_same_block_transactions",
     "hdb_lease_commencement",
     "listing_unverified",
+    "hdb_block_completion_year",
     "unavailable",
 ]
 LeaseConfidence = Literal["high", "medium", "low", "unavailable"]
+
+# HDB leases usually start the year after the block's recorded completion year:
+# the most common gap for blocks with resale records, and within a year of the
+# real gap for almost every block completed since 2010.
+_LEASE_START_YEARS_AFTER_COMPLETION = 1
+
 
 @dataclass(frozen=True)
 class LeaseEvidence:
@@ -106,6 +113,7 @@ def estimate_remaining_lease(
     records: list[TransactionRecord],
     as_of: date | None = None,
     cache: LeaseEvidenceCache | None = None,
+    block_completion_year: int | None = None,
 ) -> RemainingLeaseEstimate:
     """Resolve lease using exact official evidence, then deterministic fallbacks."""
     as_of = as_of or date.today()
@@ -191,7 +199,13 @@ def estimate_remaining_lease(
             precise=False,
         )
 
-    if listing.remaining_lease_months is not None and listing.remaining_lease_months >= 0:
+    # An earlier run may have saved our own completion-year estimate on the
+    # listing; that is not something the listing stated.
+    if (
+        listing.remaining_lease_months is not None
+        and listing.remaining_lease_months >= 0
+        and listing.remaining_lease_source != "hdb_block_completion_year"
+    ):
         return _result(
             int(listing.remaining_lease_months),
             as_of,
@@ -202,6 +216,27 @@ def estimate_remaining_lease(
             block=block,
             street=street,
             warning="Listing-stated lease has not been independently verified.",
+            precise=False,
+        )
+
+    if block_completion_year and 1900 <= block_completion_year <= as_of.year:
+        start = min(block_completion_year + _LEASE_START_YEARS_AFTER_COMPLETION, as_of.year)
+        expiry = _month_index(start + 99, 1)
+        # The start year is inferred, so it is not reported as a known commencement year.
+        return _result(
+            min(99 * 12, max(0, expiry - as_of_month)),
+            as_of,
+            source="hdb_block_completion_year",
+            confidence="low",
+            estimated=True,
+            commencement=None,
+            expiry=expiry,
+            block=block,
+            street=street,
+            warning=(
+                f"Estimated from the block's completion year ({block_completion_year}); "
+                "it can be a year or two out."
+            ),
             precise=False,
         )
 
