@@ -3,6 +3,15 @@
 Project changes are recorded newest first. Each entry uses the local timestamp
 and briefly describes the files or behavior changed.
 
+## 2026-12-26 00:30:00 +08:00 (Asia/Singapore)
+
+- Investment potential is now measured against our fair price estimate instead
+  of the asking price, so it shows only market growth and the shorter lease.
+  Overpaying was counted both here and in Fair price.
+- The Investment potential priority now scores 0 for no gain and 100 for a 20%
+  gain after 10 years (it was a 10% loss to a 25% gain).
+- Removed the "Price you'd pay" box and the "Price you pay" row from the card.
+
 ## 2026-12-25 19:30:00 +08:00 (Asia/Singapore)
 
 - The second sample flat is now Blk 206 Serangoon Central (58 years of lease
