@@ -287,7 +287,7 @@ export function FairPriceCard({
     const pct = estimate !== null ? formatValuationDifference(asking, estimate).percentage : null;
     return { flat, fp, estimate, asking, pct };
   });
-  const tones = tonesFor(rows.map((row) => (row.pct === null ? null : Math.abs(row.pct))), false);
+  const tones = tonesFor(rows.map((row) => row.pct), false);
   const blockSales = rows.map((row) => row.fp?.block_recent_sales ?? []);
   const hasBlockSales = blockSales.some((sales) => sales.length > 0);
   const salesFor = (index: number) => (hasBlockSales ? blockSales[index] : rows[index].fp ? displayedComparables(rows[index].fp as FairPriceData).slice(0, 10) : []);
