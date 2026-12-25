@@ -358,6 +358,8 @@ export function SchoolRings({ name, assessment, chosen }: { name: string; assess
         <circle className="nh-rc-ring nh-rc-ring-1" cx="100" cy="100" r={scale} />
         <text x="100" y={100 - scale - 4} textAnchor="middle" className="nh-rc-ring-label">1 km</text>
         <text x="100" y={100 - 2 * scale - 4} textAnchor="middle" className="nh-rc-ring-label">2 km</text>
+        {/* Drawn before the schools so a school close to the flat sits on top of the home icon. */}
+        <path className="nh-rc-home" d="M95 97.65v8.85h10v-8.85L100 93zM93 99.5l2-1.85M107 99.5l-2-1.85M98.5 106.5v-4.5h3v4.5" />
         {schools.map((school, index) => {
           const bearing = typeof school.bearing_deg === "number" ? school.bearing_deg : (index * 137.5 + hashAngle(school.school_name)) % 360;
           const { x, y } = point(school.distance_km, bearing);
@@ -368,7 +370,6 @@ export function SchoolRings({ name, assessment, chosen }: { name: string; assess
           const { x, y } = point(item.distance, hashAngle(item.school));
           return <circle key={item.school} className="nh-rc-dot is-chosen" cx={x} cy={y} r={5}><title>{item.school}</title></circle>;
         })}
-        <rect className="nh-rc-home" x="95" y="93" width="10" height="14" rx="1" />
       </svg>
       <p className="nh-rc-ring-counts"><b>{assessment?.schools_within_1km ?? 0}</b> within 1 km · <b>{assessment?.schools_within_2km ?? 0}</b> within 2 km</p>
       {!hasBearing && schools.length > 0 && <p className="nh-rc-ring-note">Dots show distance; their direction is not yet known.</p>}
