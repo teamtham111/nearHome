@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useState, type CSSProperties, type ReactNode } from "react";
 
 import type {
   BenchmarkMeasurement,
@@ -98,11 +98,67 @@ export function selectedExpressway(rollup: ModelRollupData | undefined): string 
   return typeof name === "string" && name.trim() ? name.trim().toUpperCase() : null;
 }
 
-function ExpresswaySign({ name }: { name: string }) {
+export function ExpresswaySign({ name }: { name: string }) {
   return <span className="nh-rc-sign" aria-label={`Reaches the ${name}`}>{name}</span>;
 }
 
 type ListingRef = { id: string; name: string };
+
+/** The average rank per flat over all `measures`, then block icons for each of `rows`. */
+export function RankedMeasures({
+  flats,
+  benchmarks,
+  measures,
+  rows,
+  sideFor,
+  extraRows,
+}: {
+  flats: ListingRef[];
+  benchmarks: Record<string, LocationBenchmarks>;
+  measures: Array<{ key: string; label: string }>;
+  rows: Array<{ key: string; label: string }>;
+  sideFor?: (key: string, listingId: string) => ReactNode;
+  extraRows?: ReactNode;
+}) {
+  const headline = flats.map((flat) => groupPct(benchmarks[flat.id], measures.map((measure) => measure.key)));
+  const headlineTones = tonesFor(headline, true);
+  return (
+    <>
+      <div className="nh-rc-headlines" style={{ gridTemplateColumns: `repeat(${flats.length}, minmax(0, 1fr))` }}>
+        {flats.map((flat, index) => (
+          <div key={flat.id} className={`nh-rc-headline ${toneClass(headlineTones[index])}`}>
+            <span className="nh-rc-flat">{flat.name}</span>
+            <strong>{topBottomLabel(headline[index]) ?? "Not ranked yet"}</strong>
+            <BlockIcons betterThanPct={headline[index]} tone={headlineTones[index]} size="lg" />
+            <small>of HDB blocks in Singapore</small>
+          </div>
+        ))}
+      </div>
+      <div className="nh-rc-rows">
+        {rows.map((measure) => {
+          const measurements = flats.map((flat) => measurementFor(benchmarks[flat.id], measure.key));
+          const pcts = measurements.map(nationalPct);
+          const tones = tonesFor(pcts, true);
+          return (
+            <div key={measure.key} className="nh-rc-row">
+              <p className="nh-rc-row-label">{measure.label}</p>
+              <div className="nh-rc-row-values" style={{ gridTemplateColumns: `repeat(${flats.length}, minmax(0, 1fr))` }}>
+                {flats.map((flat, index) => (
+                  <div key={flat.id} className={`nh-rc-cell ${toneClass(tones[index])}`}>
+                    <span className="nh-rc-cell-value">{measureText(measurements[index])}{sideFor?.(measure.key, flat.id)}</span>
+                    <BlockIcons betterThanPct={pcts[index]} tone={tones[index]} />
+                    <small>{topBottomLabel(pcts[index]) ?? "Not ranked"}</small>
+                  </div>
+                ))}
+              </div>
+            </div>
+          );
+        })}
+        {extraRows}
+      </div>
+    </>
+  );
+}
 
 /** A big "Top X%" per flat, then one row of block icons per measure. */
 export function BenchmarkCard({
@@ -133,48 +189,13 @@ export function BenchmarkCard({
   fallback: ReactNode;
 }) {
   const keys = measures.map((measure) => measure.key);
-  const headline = flats.map((flat) => groupPct(benchmarks[flat.id], keys));
-  const ranked = headline.some((pct) => pct !== null);
-  const headlineTones = tonesFor(headline, true);
+  const ranked = flats.some((flat) => groupPct(benchmarks[flat.id], keys) !== null);
   return (
     <section id={id} data-demo-id={demoId} className="nh-card nh-rc-card" aria-labelledby={`${id}-heading`}>
       <h3 id={`${id}-heading`} className="nh-rc-title">{title}</h3>
       <p className="nh-rc-intro">{intro}</p>
       {ranked ? (
-        <>
-          <div className="nh-rc-headlines" style={{ gridTemplateColumns: `repeat(${flats.length}, minmax(0, 1fr))` }}>
-            {flats.map((flat, index) => (
-              <div key={flat.id} className={`nh-rc-headline ${toneClass(headlineTones[index])}`}>
-                <span className="nh-rc-flat">{flat.name}</span>
-                <strong>{topBottomLabel(headline[index]) ?? "Not ranked yet"}</strong>
-                <BlockIcons betterThanPct={headline[index]} tone={headlineTones[index]} size="lg" />
-                <small>of HDB blocks in Singapore</small>
-              </div>
-            ))}
-          </div>
-          <div className="nh-rc-rows">
-            {measures.map((measure) => {
-              const measurements = flats.map((flat) => measurementFor(benchmarks[flat.id], measure.key));
-              const pcts = measurements.map(nationalPct);
-              const tones = tonesFor(pcts, true);
-              return (
-                <div key={measure.key} className="nh-rc-row">
-                  <p className="nh-rc-row-label">{measure.label}</p>
-                  <div className="nh-rc-row-values" style={{ gridTemplateColumns: `repeat(${flats.length}, minmax(0, 1fr))` }}>
-                    {flats.map((flat, index) => (
-                      <div key={flat.id} className={`nh-rc-cell ${toneClass(tones[index])}`}>
-                        <span className="nh-rc-cell-value">{measureText(measurements[index])}{sideFor?.(measure.key, flat.id)}</span>
-                        <BlockIcons betterThanPct={pcts[index]} tone={tones[index]} />
-                        <small>{topBottomLabel(pcts[index]) ?? "Not ranked"}</small>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              );
-            })}
-            {extraRows}
-          </div>
-        </>
+        <RankedMeasures flats={flats} benchmarks={benchmarks} measures={measures} rows={measures} sideFor={sideFor} extraRows={extraRows} />
       ) : (
         <div className="nh-rc-fallback">{fallback}</div>
       )}
@@ -224,11 +245,11 @@ export function sideForDriving(driving: ComparisonResponse["driving_by_listing"]
 
 /* ---------------------------------------------------------------- Fair price */
 
-function money(value: number | null | undefined) {
+export function money(value: number | null | undefined) {
   return typeof value === "number" && Number.isFinite(value) ? `$${Math.round(value).toLocaleString("en-SG")}` : "—";
 }
 
-function RangeBar({ low, high, estimate, asking, tone }: { low: number; high: number; estimate: number; asking: number | null; tone: Tone }) {
+export function RangeBar({ low, high, estimate, asking, tone }: { low: number; high: number; estimate: number; asking: number | null; tone: Tone }) {
   const min = Math.min(low, asking ?? low);
   const max = Math.max(high, asking ?? high);
   const pad = (max - min) * 0.12 || estimate * 0.05;
@@ -239,7 +260,7 @@ function RangeBar({ low, high, estimate, asking, tone }: { low: number; high: nu
     <div className="nh-rc-range" aria-hidden="true">
       <span className="nh-rc-range-band" style={{ left: at(low), width: `calc(${at(high)} - ${at(low)})` }} />
       <span className="nh-rc-range-estimate" style={{ left: at(estimate) }} />
-      {asking !== null && <span className={`nh-rc-range-asking ${toneClass(tone)}`} style={{ left: at(asking) }} />}
+      {asking !== null && <span className={`nh-rc-range-asking ${toneClass(tone)}`} style={{ left: at(asking), "--from": at(estimate) } as CSSProperties} />}
     </div>
   );
 }

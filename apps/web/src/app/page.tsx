@@ -1,43 +1,18 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { ClipboardPaste, Globe, Layers, ListChecks, Repeat, SlidersHorizontal } from "lucide-react";
-import { useMutation } from "@tanstack/react-query";
-import { createSession, getSession } from "@/lib/api";
+import { getSession } from "@/lib/api";
 import { DemoVideo } from "@/components/demo-video";
-import { ComparisonView } from "@/components/comparison-view";
-import { buildResultsPreview } from "@/demo/fixtures";
+import { FeatureCards } from "@/components/feature-cards";
+import { useStartComparison } from "@/lib/use-start-comparison";
 import { BlockIcons, topBottomLabel } from "@/components/result-cards";
-
-// The two sample flats, shown as the real comparison page.
-// Prices, sizes and leases come from the listings and HDB resale records in
-// demo/fixtures.ts; transport, driving and school figures are illustrative.
-function HomeComparison() {
-  const { comparison, session } = useMemo(() => buildResultsPreview("BOTH"), []);
-  const data = useMemo(() => ({ ...comparison, demo_mode: false }), [comparison]);
-  return <ComparisonView data={data} session={session} />;
-}
 
 type ReturningSession = { id: string; names: string[]; hasFlats: boolean };
 
 export default function HomePage() {
-  const router = useRouter();
-  const [createError, setCreateError] = useState<string | null>(null);
-
-  const create = useMutation({
-    mutationFn: createSession,
-    onMutate: () => setCreateError(null),
-    onSuccess: (data) => {
-      if (new URLSearchParams(window.location.search).get("demo") !== "1" && document.body.dataset.demoActive !== "true") {
-        localStorage.setItem("nearhome_session_id", data.session_id);
-      }
-      router.push(`/session/${data.session_id}`);
-    },
-    onError: (error) => setCreateError(error instanceof Error ? error.message : "Could not create a comparison."),
-  });
-
+  const { start, pending, error: createError, label: startLabel } = useStartComparison();
   const [returning, setReturning] = useState<ReturningSession | null>(null);
 
   useEffect(() => {
@@ -57,8 +32,6 @@ export default function HomePage() {
       cancelled = true;
     };
   }, []);
-
-  const startLabel = create.isPending ? "Getting things ready…" : "Compare your flats";
 
   return (
     <div className="nh-landing nh-v2">
@@ -81,7 +54,7 @@ export default function HomePage() {
             Got a few flats in mind? Paste the listings and see how they really compare on price, getting around and schools, sorted by what matters most to you.
           </p>
           <div className="nh-v2-actions">
-            <button id="start-comparison" type="button" data-demo-id="start-comparison" className="nh-v2-button nh-v2-button-primary" onClick={() => create.mutate()} disabled={create.isPending}>
+            <button id="start-comparison" type="button" data-demo-id="start-comparison" className="nh-v2-button nh-v2-button-primary" onClick={start} disabled={pending}>
               {startLabel} <span aria-hidden="true">→</span>
             </button>
             <a className="nh-v2-button nh-v2-button-secondary" href="#how-it-works-demo">Watch the demo <span aria-hidden="true">↓</span></a>
@@ -90,10 +63,10 @@ export default function HomePage() {
           {createError && <p className="nh-landing-error" role="alert">{createError}</p>}
         </div>
 
-        <a className="nh-v2-hero-card nh-prev" href="#compare" aria-label="See the full comparison of Blk 214 Bishan St 23 and Blk 11 Holland Dr below">
+        <Link className="nh-v2-hero-card nh-prev" href="/sample-comparison" aria-label="See the full comparison of Blk 214 Bishan St 23 and Blk 11 Holland Dr">
           <div className="nh-prev-head">
             <b>Two flats, compared</b>
-            <span className="nh-prev-corner">See it in full <span aria-hidden="true">↓</span></span>
+            <span className="nh-prev-corner">See it in full <span aria-hidden="true">→</span></span>
           </div>
           <div className="nh-prev-banner">
             <span>Best match</span>
@@ -109,8 +82,8 @@ export default function HomePage() {
               <tr><th scope="row">Driving</th><td className="nh-rc-worse">{topBottomLabel(51.7)}<BlockIcons betterThanPct={51.7} tone="worse" /></td><td className="nh-rc-better">{topBottomLabel(68.3)}<BlockIcons betterThanPct={68.3} tone="better" /></td></tr>
             </tbody>
           </table>
-          <p className="nh-prev-more">Plus fair price, schools and your trips, in the full comparison below.</p>
-        </a>
+          <p className="nh-prev-more">Plus fair price, investment potential, schools and your trips.</p>
+        </Link>
       </section>
 
       <section className="nh-v2-shell nh-v2-steps" aria-label="How NearHome works">
@@ -143,19 +116,7 @@ export default function HomePage() {
         </div>
       </section>
 
-      <section className="nh-v2-shell nh-v2-section nh-home-compare" id="compare" aria-labelledby="sample-comparison-heading">
-        <div className="nh-home-compare-head">
-          <div>
-            <h2 className="nh-v2-h2" id="sample-comparison-heading">What your comparison looks like</h2>
-            <p className="nh-v2-sub">Two real HDB flats in Bishan and Holland, sorted by budget, space, then public transport. Tap a priority to see the best match change.</p>
-          </div>
-          <a className="nh-v2-button nh-v2-button-secondary" href="#how-it-works-demo">Watch the demo <span aria-hidden="true">↓</span></a>
-        </div>
-        <HomeComparison />
-        <p className="nh-v2-footnote">
-          Prices, floor areas and leases come from the listings, and the fair price estimate from HDB resale records. Transport, driving and school figures here are illustrative.
-        </p>
-      </section>
+      <FeatureCards />
 
       <DemoVideo />
 
@@ -164,7 +125,7 @@ export default function HomePage() {
           <h2>Ready to compare your flats?</h2>
           <p>Keep the listing pages open. It takes about 5 minutes.</p>
         </div>
-        <button type="button" className="nh-v2-button nh-v2-button-primary" onClick={() => create.mutate()} disabled={create.isPending}>
+        <button type="button" className="nh-v2-button nh-v2-button-primary" onClick={start} disabled={pending}>
           {startLabel} <span aria-hidden="true">→</span>
         </button>
       </section>
