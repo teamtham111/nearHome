@@ -2,28 +2,10 @@
 
 import { findMissingResults, missingResultSentence } from "@/lib/missing-results";
 import Link from "next/link";
-import { useId, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 
-import type {
-  BenchmarkMeasurement,
-  ComparisonResponse,
-  ComponentResultData,
-  FairPriceComparable,
-  FairPriceData,
-  LocationBenchmarks,
-  ModelRollupData,
-  SessionListing,
-} from "@/lib/api";
-import {
-  COMPONENT_MEASUREMENT,
-  benchmarksEnabled,
-  comparisonSentence,
-  coverageNote,
-  formatMeasurementValue,
-  measurementFor,
-  measurementsForFeature,
-  tieNote,
-} from "@/lib/location-benchmarks";
+import type { ComparisonResponse, FairPriceComparable, FairPriceData, SessionListing } from "@/lib/api";
+import { benchmarksEnabled, measurementFor } from "@/lib/location-benchmarks";
 import { TIE_THRESHOLD } from "@/lib/methodology-scoring";
 import { buildTrips } from "@/lib/trips";
 import { FUTURE_VALUE_NAME, leaseTooShort, standardGain, valueInputs } from "@/lib/future-value";
@@ -47,32 +29,10 @@ import {
   getPriceAssessment,
   resolveAskingPrice,
 } from "@/lib/fair-price";
-import {
-  buildTransportExplanation,
-  buildTransportHeadline,
-  comparisonPosition,
-  componentByName,
-  displayScore,
-  formatDisplayScore,
-  lineName,
-  ratingForScore,
-  transferCoverageLabel,
-} from "@/lib/public-transport";
-import {
-  drivingComponent,
-  drivingExplanation,
-  drivingHeadline,
-  drivingStatus,
-  displayDrivingScore,
-  formatDrivingScore,
-  peakResult,
-  roadResult,
-  routeResult,
-  unavailableDrivingComponentNames,
-} from "@/lib/driving";
+import { displayScore, formatDisplayScore } from "@/lib/public-transport";
+import { displayDrivingScore, formatDrivingScore } from "@/lib/driving";
 import { measuredWalks } from "@/lib/check-a-place";
 import { CheckAPlace } from "@/components/check-a-place";
-import { ScoreRing } from "@/components/score-ring";
 import {
   BenchmarkCard,
   DRIVING_MEASURES,
@@ -371,16 +331,6 @@ function humanizeLabel(value: string) {
   return value.toLowerCase().replace(/_/g, " ").replace(/\b\w/g, (letter) => letter.toUpperCase());
 }
 
-function readableSource(value: string) {
-  const names: Record<string, string> = {
-    GOOGLE_ROUTES: "Google Routes",
-    HDB_TRANSACTIONS: "HDB resale transactions",
-    LTA_REFERENCE: "LTA reference data",
-    MOCK: "Demo estimate",
-  };
-  return names[value] ?? humanizeLabel(value);
-}
-
 function FairPricePanel({
   listingIds,
   listingNames,
@@ -598,348 +548,6 @@ function ComparableTable({ comparables, listing }: { comparables: FairPriceCompa
   );
 }
 
-function recordValue(value: unknown): Record<string, unknown> {
-  return value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : {};
-}
-
-function numberValue(value: unknown): number | null {
-  return typeof value === "number" && Number.isFinite(value) ? value : null;
-}
-
-function naturalAccessLabel(path: Record<string, unknown>): string {
-  const mode = path.access_mode ?? path.path_type;
-  if (mode === "walk_to_bus" || mode === "walk_to_bus_stop") return `Walk to ${path.name ?? "a nearby bus stop"}`;
-  if (mode === "feeder_bus") return `Take a feeder bus to ${path.station_name ?? "an MRT station"}`;
-  if (mode === "direct_walk") return `Walk to ${path.station_name ?? "an MRT station"}`;
-  return "Use the best confirmed network-entry option";
-}
-
-function minutesText(minutes: number | null, status: "available" | "not_available" | "not_applicable") {
-  if (status === "not_applicable") return "Not applicable";
-  if (status === "not_available" || minutes == null) return "Not available";
-  return `${Math.round(minutes)} min`;
-}
-
-function accessStages(path: Record<string, unknown> | null) {
-  if (!path) return [];
-  const mode = path.access_mode ?? path.path_type;
-  const walk = numberValue(path.walk_to_boarding_stop_minutes ?? path.walk_minutes);
-  const wait = numberValue(path.scheduled_wait_proxy_minutes);
-  const inVehicle = numberValue(path.in_vehicle_minutes);
-  const stationEntry = numberValue(path.station_entry_minutes);
-  const total = numberValue(path.total_expected_minutes);
-  if (mode === "walk_to_bus" || mode === "walk_to_bus_stop") {
-    return [
-      ["Walk to bus stop", walk, walk == null ? "not_available" : "available"],
-      ["Typical waiting time", wait, wait == null ? "not_available" : "available"],
-      ["Feeder-bus journey", null, "not_applicable"],
-      ["Station-entry time", null, "not_applicable"],
-      ["Total network-entry time", total, total == null ? "not_available" : "available"],
-    ] as Array<[string, number | null, "available" | "not_available" | "not_applicable"]>;
-  }
-  if (mode === "feeder_bus") {
-    return [
-      ["Walk to bus stop", walk, walk == null ? "not_available" : "available"],
-      ["Typical waiting time", wait, wait == null ? "not_available" : "available"],
-      ["Feeder-bus journey", inVehicle, inVehicle == null ? "not_available" : "available"],
-      ["Station-entry time", stationEntry, stationEntry == null ? "not_available" : "available"],
-      ["Total network-entry time", total, total == null ? "not_available" : "available"],
-    ] as Array<[string, number | null, "available" | "not_available" | "not_applicable"]>;
-  }
-  return [
-    ["Walk to MRT", walk, walk == null ? "not_available" : "available"],
-    ["Typical waiting time", null, "not_applicable"],
-    ["Station-entry time", stationEntry, stationEntry == null ? "not_available" : "available"],
-    ["Total network-entry time", total, total == null ? "not_available" : "available"],
-  ] as Array<[string, number | null, "available" | "not_available" | "not_applicable"]>;
-}
-
-function accessExplanation(component: ComponentResultData, path: Record<string, unknown> | null): string {
-  const score = displayScore(component.score);
-  const total = numberValue(path?.total_expected_minutes);
-  if (total == null) return `The best confirmed network-entry option is ${score.rating?.toLowerCase() ?? "not available"}; the journey details are incomplete.`;
-  if (score.rating === "Excellent" || score.rating === "Good") return `The best available option enters the network in about ${Math.round(total)} minutes.`;
-  return `The best available option requires about ${Math.round(total)} minutes before entering the public-transport network. A shorter walk or convenient feeder connection would score higher.`;
-}
-
-type CrossListingFactor = [string, (rollup: ModelRollupData | undefined) => number | null | undefined];
-
-function ShortlistedHomesComparison({
-  headingId,
-  listingIds,
-  listingNames,
-  byListing,
-  factors,
-}: {
-  headingId: string;
-  listingIds: string[];
-  listingNames: Record<string, string>;
-  byListing: Record<string, ModelRollupData>;
-  factors: CrossListingFactor[];
-}) {
-  if (listingIds.length < 2) return null;
-  return (
-    <section className="mt-4 rounded-lg border border-slate-200 bg-slate-50 p-3" aria-labelledby={headingId}>
-      <h5 id={headingId} className="font-medium text-slate-800">Compared with your shortlisted homes</h5>
-      <div className="mt-2 overflow-x-auto">
-        <table className="min-w-full text-sm">
-          <thead><tr className="border-b border-slate-200 text-left"><th className="px-2 py-2">Factor</th>{listingIds.map((id) => <th key={id} className="px-2 py-2">{listingNames[id]}</th>)}</tr></thead>
-          <tbody>
-            {factors.map(([label, getScore]) => {
-              const scores = listingIds.map((id) => getScore(byListing[id]));
-              return <tr key={label} className="border-b border-slate-100"><td className="px-2 py-2 font-medium">{label}</td>{listingIds.map((id, index) => <td key={id} className="px-2 py-2">{comparisonPosition(scores[index], scores)}</td>)}</tr>;
-            })}
-          </tbody>
-        </table>
-      </div>
-      <p className="mt-2 text-xs text-slate-500">Positions use the underlying scores; equal results within a small rounding tolerance are shown as ties.</p>
-    </section>
-  );
-}
-
-function PublicTransportComparison({ listingIds, listingNames, byListing }: { listingIds: string[]; listingNames: Record<string, string>; byListing: Record<string, ModelRollupData> }) {
-  const factors: CrossListingFactor[] = [
-    ["Overall public transport", (rollup: ModelRollupData | undefined) => rollup?.unrounded_score ?? rollup?.display_score ?? null],
-    ["Access", (rollup: ModelRollupData | undefined) => componentByName(rollup, "access")?.score ?? null],
-    ["Bus coverage", (rollup: ModelRollupData | undefined) => componentByName(rollup, "bus_coverage")?.score ?? null],
-    ["MRT reach", (rollup: ModelRollupData | undefined) => componentByName(rollup, "mrt_reach")?.score ?? null],
-    ["Route resilience", (rollup: ModelRollupData | undefined) => componentByName(rollup, "route_resilience")?.score ?? null],
-  ];
-  return <ShortlistedHomesComparison headingId="transport-comparison-heading" listingIds={listingIds} listingNames={listingNames} byListing={byListing} factors={factors} />;
-}
-
-function BenchmarkLines({ measurement }: { measurement: BenchmarkMeasurement }) {
-  const ties = tieNote(measurement.national);
-  const coverage = coverageNote(measurement);
-  return (
-    <div className="space-y-0.5 text-sm">
-      <p className="text-slate-600">{measurement.label}: <span className="font-medium text-slate-900">{formatMeasurementValue(measurement)}</span></p>
-      <p className="font-medium text-slate-900">{comparisonSentence(measurement, "national")}</p>
-      <p className="text-slate-700">{comparisonSentence(measurement, "town")}</p>
-      {ties && <p className="text-xs text-slate-500">{ties} in Singapore.</p>}
-      {coverage && <p className="text-xs text-amber-800">{coverage}</p>}
-    </div>
-  );
-}
-
-function LocationBenchmarkList({ benchmarks, featureSet }: { benchmarks: LocationBenchmarks | undefined; featureSet: BenchmarkMeasurement["feature_set"] }) {
-  const headingId = useId();
-  const measurements = measurementsForFeature(benchmarks, featureSet);
-  return (
-    <section className="mt-3 rounded-lg border border-slate-200 bg-slate-50 p-3" aria-labelledby={headingId}>
-      <h5 id={headingId} className="font-medium text-teal-800">How this block compares</h5>
-      {measurements.length === 0 ? (
-        <p className="mt-1 text-sm text-slate-600">Singapore and town comparisons are not published for this block yet. The measurements below are still shown.</p>
-      ) : (
-        <ul className="mt-2 space-y-3">{measurements.map((measurement) => <li key={measurement.key}><BenchmarkLines measurement={measurement} /></li>)}</ul>
-      )}
-      <p className="mt-2 text-xs text-slate-500">Each home is compared with other HDB residential blocks, counting each block once. Equal results share the same comparison.</p>
-    </section>
-  );
-}
-
-function ExpandableScoreRow({ title, component, children, benchmark }: { title: string; component: ComponentResultData | null; children: ReactNode; benchmark?: RowBenchmark }) {
-  const [isOpen, setIsOpen] = useState(false);
-  const detailsId = useId();
-  const score = displayScore(component?.score);
-  // ``benchmark === false`` means benchmarks are off: keep the existing score.
-  const useBenchmark = benchmark !== false && benchmark !== undefined;
-  return (
-    <section className="rounded-lg border border-slate-200 bg-white">
-      <button
-        type="button"
-        aria-expanded={isOpen}
-        aria-controls={detailsId}
-        aria-label={`${title} details`}
-        onClick={() => setIsOpen((open) => !open)}
-        className="flex w-full items-center gap-3 p-3 text-left focus:outline-none focus:ring-2 focus:ring-inset focus:ring-teal-600"
-      >
-        <span className="font-medium">{title}</span>
-        {useBenchmark ? (
-          <span className="ml-auto text-right text-sm text-slate-700">{benchmark ? comparisonSentence(benchmark, "national") : "Comparison not available"}</span>
-        ) : (
-          <>
-            <span className="text-sm text-slate-600">{score.rating ?? "Not available"}</span>
-            <span className="ml-auto text-sm font-semibold">{formatDisplayScore(score)}</span>
-          </>
-        )}
-        <svg className={`h-4 w-4 shrink-0 text-teal-700 transition-transform ${isOpen ? "rotate-180" : ""}`} viewBox="0 0 16 16" fill="none" aria-hidden="true">
-          <path d="m4 6 4 4 4-4" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" />
-        </svg>
-      </button>
-      {isOpen && <div id={detailsId} className="space-y-3 border-t border-slate-100 p-3">{useBenchmark && benchmark ? <BenchmarkLines measurement={benchmark} /> : null}{children}</div>}
-    </section>
-  );
-}
-
-type RowBenchmark = BenchmarkMeasurement | null | false;
-
-/** false: benchmarks off; otherwise the approved measurement (or null if missing). */
-function rowBenchmark(benchmarks: LocationBenchmarks | undefined, useBenchmarks: boolean, component: string): RowBenchmark {
-  if (!useBenchmarks) return false;
-  return measurementFor(benchmarks, COMPONENT_MEASUREMENT[component]);
-}
-
-function PublicTransportDetails({ rollup, benchmarks, useBenchmarks = false }: { rollup: ModelRollupData; benchmarks?: LocationBenchmarks; useBenchmarks?: boolean }) {
-  const breakdownHeadingId = useId();
-  const access = componentByName(rollup, "access");
-  const bus = componentByName(rollup, "bus_coverage");
-  const mrt = componentByName(rollup, "mrt_reach");
-  const resilience = componentByName(rollup, "route_resilience");
-  const accessValue = recordValue(access?.value);
-  const selectedPath = recordValue(accessValue.selected_access_path);
-  const accessEvidence = (access?.evidence ?? []).filter((item) => item.access_point_type || item.path_type);
-  const mrtEvidence = recordValue(mrt?.evidence?.[0]);
-  const busValue = recordValue(bus?.value);
-  const resilienceValue = recordValue(resilience?.value);
-  const fallbackExamples = Array.isArray(resilienceValue.fallback_examples) ? resilienceValue.fallback_examples : [];
-  const busCount = numberValue(busValue.direct_corridors);
-  const transferCount = numberValue(busValue.one_transfer_new_corridors);
-  const stationBuckets = recordValue(mrtEvidence.reachable_station_summaries);
-  const stationRows = [
-    ["Reachable without changing trains", numberValue(mrtEvidence.zero_transfer_30)],
-    ["Reachable with one train transfer", numberValue(mrtEvidence.one_transfer_30_incremental)],
-    ["Reachable with additional transfers", numberValue(mrtEvidence.multi_transfer_30_incremental)],
-  ];
-  return (
-    <section className="mt-3 rounded-lg border border-slate-200 bg-slate-50" aria-labelledby={breakdownHeadingId}>
-      <h5 id={breakdownHeadingId} className="border-b border-slate-200 p-3 font-medium text-teal-800">Transport breakdown</h5>
-      <div className="space-y-3 p-3">
-        <ExpandableScoreRow title="Access" component={access} benchmark={rowBenchmark(benchmarks, useBenchmarks, "access")}>
-          <p className="text-sm text-slate-600">How easily can you get from the home to a useful bus stop or MRT station?</p>
-          {access && <><p className="font-medium">Best network-entry option</p><p className="text-sm">{naturalAccessLabel(selectedPath)}</p><div className="overflow-x-auto"><table className="min-w-full text-sm"><tbody>{accessStages(selectedPath).map(([label, minutes, status]) => <tr key={label} className="border-b border-slate-100"><td className="py-2 pr-4">{label}</td><td className="py-2 text-right">{minutesText(minutes, status)}</td></tr>)}</tbody></table></div><p className="text-sm text-slate-700"><span className="font-medium">{useBenchmarks ? "Why:" : `Why it is ${ratingForScore(access.score)?.toLowerCase() ?? "unavailable"}:`}</span> {accessExplanation(access, selectedPath)}</p></>}
-          {accessEvidence.length > 1 && <details><summary className="cursor-pointer text-sm text-teal-700">View alternative access options</summary><ul className="mt-2 space-y-1 text-sm">{accessEvidence.slice(0, 8).map((entry, index) => <li key={`${String(entry.bus_stop_code ?? entry.station_name ?? index)}-${index}`}>{naturalAccessLabel(entry)}{numberValue(entry.total_expected_minutes) != null ? ` — about ${Math.round(numberValue(entry.total_expected_minutes) as number)} min` : ""}</li>)}</ul></details>}
-        </ExpandableScoreRow>
-        <ExpandableScoreRow title="Bus coverage" component={bus} benchmark={rowBenchmark(benchmarks, useBenchmarks, "bus_coverage")}>
-          <p className="text-sm text-slate-600">How many genuinely different areas can be reached using nearby bus services?</p>
-          <ul className="space-y-1 text-sm"><li><span className="font-medium">What you get:</span> {busCount == null ? "Not available" : `${busCount} distinct direct bus corridor${busCount === 1 ? "" : "s"}`}</li><li>{transferCoverageLabel(transferCount) ?? "Additional coverage not available"}</li><li>Multiple directions of travel where scheduled services support them</li></ul>
-          <p className="text-sm text-slate-700"><span className="font-medium">{useBenchmarks ? "Why:" : `Why it scores ${ratingForScore(bus?.score)?.toLowerCase() ?? "unavailable"}:`}</span> {bus?.strengths?.[0] ?? bus?.explanation ?? "Bus coverage evidence is unavailable."}</p>
-          <p className="text-sm text-slate-600"><span className="font-medium">Limitation:</span> One-transfer coverage is estimated from scheduled bus-route structure; transfers are not guaranteed to be equally fast throughout the day.</p>
-          {bus?.evidence?.length ? <details><summary className="cursor-pointer text-sm text-teal-700">View direct bus corridors</summary><ul className="mt-2 space-y-1 text-sm">{bus.evidence.map((corridor, index) => <li key={String(corridor.corridor_id ?? index)}>{Array.isArray(corridor.member_services) ? corridor.member_services.map((service) => recordValue(service).service).filter(Boolean).join(", ") : "Bus corridor"}{corridor.destination ? ` — ${String(corridor.destination)}` : ""}</li>)}</ul></details> : null}
-        </ExpandableScoreRow>
-        <ExpandableScoreRow title="MRT reach" component={mrt} benchmark={rowBenchmark(benchmarks, useBenchmarks, "mrt_reach")}>
-          <p className="text-sm text-slate-600">How well connected are you to the rail network after reaching a practical MRT station?</p>
-          <p className="font-medium">Best rail entry</p>
-          <p className="text-sm">{String(mrtEvidence.primary_station_name ?? mrtEvidence.primary_physical_station_id ?? "Not available")}</p>
-          <p className="text-sm text-slate-600">{Array.isArray(mrtEvidence.primary_station_lines) && mrtEvidence.primary_station_lines.length ? mrtEvidence.primary_station_lines.map((line) => lineName(String(line))).join(" · ") : "Rail lines not available"}</p>
-          <div className="overflow-x-auto"><table className="min-w-full text-sm"><tbody>{stationRows.map(([label, count]) => <tr key={String(label)} className="border-b border-slate-100"><td className="py-2 pr-4">{label}</td><td className="py-2 text-right">{count == null ? "Not available" : count}</td></tr>)}</tbody></table></div>
-          <p className="text-sm text-slate-700"><span className="font-medium">{useBenchmarks ? "Why:" : `Why it scores ${ratingForScore(mrt?.score)?.toLowerCase() ?? "unavailable"}:`}</span> {mrt?.explanation ?? "Rail reach evidence is unavailable."}</p>
-          <p className="text-sm text-slate-600"><span className="font-medium">Limitation:</span> These estimates use rail-network structure and approximate travel times. Walking, waiting, feeder travel and station-entry time are measured separately under Access.</p>
-          {Object.keys(stationBuckets).length > 0 && <details><summary className="cursor-pointer text-sm text-teal-700">View reachable MRT stations</summary><div className="mt-2 grid gap-2 md:grid-cols-2">{Object.entries(stationBuckets).map(([bucket, entries]) => <div key={bucket}><p className="font-medium capitalize">{bucket.replace(/_/g, " ")}</p><p className="text-sm text-slate-600">{Array.isArray(entries) ? entries.slice(0, 12).map((entry) => recordValue(entry).station_name).join(", ") : "Not available"}</p></div>)}</div></details>}
-        </ExpandableScoreRow>
-        <ExpandableScoreRow title="Route resilience" component={resilience} benchmark={rowBenchmark(benchmarks, useBenchmarks, "route_resilience")}>
-          <p className="text-sm text-slate-600">Do you have genuinely different alternatives when the usual route is inconvenient or unavailable?</p>
-          <p className="font-medium">Available alternatives</p>
-          <p className="text-sm">{fallbackExamples.length ? `${fallbackExamples.length} independent fallback option${fallbackExamples.length === 1 ? "" : "s"} found` : "No independent fallback options confirmed"}</p>
-          {fallbackExamples.length > 0 && <ul className="space-y-1 text-sm">{fallbackExamples.slice(0, 6).map((example, index) => <li key={index}>{String(recordValue(example).label ?? "Alternative route")}{recordValue(example).detail ? ` — ${String(recordValue(example).detail)}` : ""}</li>)}</ul>}
-          <p className="text-sm text-slate-700"><span className="font-medium">{useBenchmarks ? "Why:" : `Why it scores ${ratingForScore(resilience?.score)?.toLowerCase() ?? "unavailable"}:`}</span> {resilience?.explanation ?? "Resilience evidence is unavailable."}</p>
-          <p className="text-sm text-slate-600"><span className="font-medium">Limitation:</span> This measures structural alternatives. It does not predict live train disruptions, road congestion or temporary service problems.</p>
-        </ExpandableScoreRow>
-      </div>
-    </section>
-  );
-}
-
-function PublicTransportPanel({ listingIds, listingNames, byListing, benchmarks = {}, useBenchmarks = false }: { listingIds: string[]; listingNames: Record<string, string>; byListing: Record<string, ModelRollupData>; benchmarks?: Record<string, LocationBenchmarks>; useBenchmarks?: boolean }) {
-  return <div className="mt-3 space-y-3">{listingIds.map((id) => {
-    const rollup = byListing[id];
-    if (!rollup || !rollup.components?.length) return <div key={id} className="rounded-lg border border-slate-200 bg-slate-50 p-3"><h4 className="font-medium">{listingNames[id]}</h4><p className="mt-1 text-sm text-slate-700">Not assessed — verified route data is unavailable for this listing.</p></div>;
-    const overall = displayScore(rollup.display_score);
-    return <article key={id} className="rounded-lg border border-slate-200 bg-white p-4" aria-labelledby={`transport-${id}`}>
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <h4 id={`transport-${id}`} className="font-semibold">{listingNames[id]}</h4>
-        {!useBenchmarks && <ScoreRing score={overall.rawScore} label="Transport strength" size="md" partial={!rollup.is_complete} statusLabel={rollup.is_complete ? "Complete" : "Partial"} />}
-      </div>
-      <p className="mt-1 text-sm font-medium text-slate-800">{buildTransportHeadline(rollup)}</p>
-      <p className="mt-2 text-sm text-slate-600">{buildTransportExplanation(rollup)}</p>
-      {useBenchmarks && <LocationBenchmarkList benchmarks={benchmarks[id]} featureSet="public_transport" />}
-      <PublicTransportDetails rollup={rollup} benchmarks={benchmarks[id]} useBenchmarks={useBenchmarks} />
-    </article>;
-  })}<PublicTransportComparison listingIds={listingIds} listingNames={listingNames} byListing={byListing} /></div>;
-}
-
-const drivingFactorDefinitions = [
-  ["Major-road access", "major_road_access", "How quickly can you reach a useful expressway or major road from the home?", "This is a baseline estimated driving time (OneMap) to a validated entry onto an official major road. It is not adjusted for peak-hour traffic."],
-  ["Route flexibility", "route_connectivity", "Do you have alternative routes when one road is congested or disrupted?", "This considers the number of distinct major roads reached and whether the available routes meaningfully differ from one another."],
-  ["Estimated peak-hour delay", "peak_access_penalty", "How much longer might it take to reach the main road network at the morning peak?", "Typical-traffic driving times (Mapbox) from the block to its selected major-road entry and to the CBD, on a Tuesday at 8am compared with 11am. Measured once for every HDB block. It is an estimate, not a reliability guarantee."],
-] as const;
-
-function drivingComponentResult(component: ComponentResultData | null): string | null {
-  if (component?.name === "major_road_access") return roadResult(component);
-  if (component?.name === "route_connectivity") return routeResult(component);
-  if (component?.name === "peak_access_penalty") return peakResult(component);
-  return null;
-}
-
-function DrivingFactorRow({ name, component, benchmark = false }: { name: string; component: ComponentResultData | null; benchmark?: RowBenchmark }) {
-  const definition = drivingFactorDefinitions.find((item) => item[1] === name);
-  if (!definition) return null;
-  const [title, , question, explanation] = definition;
-  const result = drivingComponentResult(component);
-  const source = component?.source ? readableSource(component.source) : "Source unavailable";
-  return (
-    <ExpandableScoreRow title={title} component={component} benchmark={benchmark}>
-      <section>
-        <h6 className="text-sm font-medium">What it means</h6>
-        <p className="mt-1 text-sm text-slate-600">{question}</p>
-        <p className="mt-1 text-xs text-slate-500">{explanation}</p>
-        {component?.name === "peak_access_penalty" && <p className="mt-1 text-xs text-slate-500">This measures access to the wider road network, not the duration of a personal commute. Regular destination journeys are shown separately.</p>}
-      </section>
-      <section>
-        <h6 className="text-sm font-medium">Your result</h6>
-        <p className="mt-1 text-sm text-slate-800">{result ?? component?.explanation ?? "This component could not be assessed from the available evidence."}</p>
-      </section>
-      <section>
-        <h6 className="text-sm font-medium">Supporting details</h6>
-        <p className="mt-1 text-xs text-slate-500">{source} · {component?.confidence ? `${humanizeLabel(component.confidence)} confidence` : "Confidence unavailable"}</p>
-      </section>
-    </ExpandableScoreRow>
-  );
-}
-
-function DrivingBreakdown({ rollup, benchmarks, useBenchmarks = false }: { rollup: ModelRollupData; benchmarks?: LocationBenchmarks; useBenchmarks?: boolean }) {
-  const headingId = useId();
-  return (
-    <section className="mt-4 rounded-lg border border-slate-200 bg-slate-50" aria-labelledby={headingId}>
-      <h5 id={headingId} className="border-b border-slate-200 p-3 font-medium text-teal-800">Driving breakdown</h5>
-      <div className="space-y-3 p-3">
-        {drivingFactorDefinitions.map(([, name]) => <DrivingFactorRow key={name} name={name} component={drivingComponent(rollup, name)} benchmark={rowBenchmark(benchmarks, useBenchmarks, name)} />)}
-      </div>
-    </section>
-  );
-}
-
-function DrivingConnectivityComparison({ listingIds, listingNames, byListing }: { listingIds: string[]; listingNames: Record<string, string>; byListing: Record<string, ModelRollupData> }) {
-  const factors: CrossListingFactor[] = [
-    ["Overall driving connectivity", (rollup) => rollup?.unrounded_score ?? rollup?.display_score ?? null],
-    ["Major-road access", (rollup) => drivingComponent(rollup, "major_road_access")?.score ?? null],
-    ["Route flexibility", (rollup) => drivingComponent(rollup, "route_connectivity")?.score ?? null],
-    ["Estimated peak-hour delay", (rollup) => drivingComponent(rollup, "peak_access_penalty")?.score ?? null],
-  ];
-  return <ShortlistedHomesComparison headingId="driving-comparison-heading" listingIds={listingIds} listingNames={listingNames} byListing={byListing} factors={factors} />;
-}
-
-function DrivingPanel({ listingIds, listingNames, byListing, hasDestination, benchmarks = {}, useBenchmarks = false }: { listingIds: string[]; listingNames: Record<string, string>; byListing: Record<string, ModelRollupData>; hasDestination: boolean; benchmarks?: Record<string, LocationBenchmarks>; useBenchmarks?: boolean }) {
-  return <div className="mt-3 space-y-3">{listingIds.map((id) => {
-    const rollup = byListing[id];
-    if (!rollup || !rollup.components?.length) return <article key={id} className="rounded-lg border border-slate-200 bg-slate-50 p-3"><h4 className="font-medium">{listingNames[id]}</h4><p className="mt-1 text-sm text-slate-700">Not assessed — verified road and location data is unavailable for this listing.</p></article>;
-    const status = drivingStatus(rollup);
-    const score = displayDrivingScore(rollup.unrounded_score ?? rollup.display_score);
-    return <article key={id} className="rounded-lg border border-slate-200 bg-white p-4" aria-labelledby={`driving-${id}`}>
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <h4 id={`driving-${id}`} className="font-semibold">{listingNames[id]}</h4>
-        {!useBenchmarks && <ScoreRing score={status === "Unavailable" ? null : score.rawScore} label="Driving connectivity" size="md" partial={status === "Provisional"} statusLabel={status} />}
-      </div>
-      <p className="mt-1 text-sm font-medium text-slate-800">{drivingHeadline(rollup)}</p>
-      <p className="mt-2 text-sm text-slate-600">{drivingExplanation(rollup)}</p>
-      {useBenchmarks && <LocationBenchmarkList benchmarks={benchmarks[id]} featureSet="driving_baseline" />}
-      <DrivingBreakdown rollup={rollup} benchmarks={benchmarks[id]} useBenchmarks={useBenchmarks} />
-      {status === "Provisional" && !useBenchmarks && <div className="mt-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900"><p className="font-medium">Why the score is provisional</p><p className="mt-1">{unavailableDrivingComponentNames(rollup).map((name) => { const component = drivingComponent(rollup, name); return `${name.replace(/_/g, " ")} normally contributes ${Math.round((component?.weight ?? 0) * 100)}%`; }).join("; ")} is unavailable. NearHome calculated the displayed score using the available components and temporarily reweighted them for comparison.</p></div>}
-      {!hasDestination && <a className="text-sm font-medium text-teal-700 underline" href="#buyer-profile">Add a regular destination to compare journey times</a>}
-    </article>;
-  })}<DrivingConnectivityComparison listingIds={listingIds} listingNames={listingNames} byListing={byListing} /></div>;
-}
-
 function ResultSection({
   headingId,
   demoId,
@@ -1001,9 +609,6 @@ export function ComparisonView({ data, session, editHref }: Props) {
   // Driving is always shown; the transport choice only decides what comes first.
   const drivingFirst = session?.buyer_profile?.main_transport_mode === "MAINLY_DRIVING";
   const publicTransitJourneys = data.journey_results.filter((journey) => journey.mode !== "DRIVING");
-  const hasDrivingDestination = (session?.buyer_profile?.important_locations ?? []).some((location) =>
-    location.is_complete !== false && ["DRIVING", "BOTH"].includes(location.transport_mode ?? ""),
-  );
   const showSchools = session?.buyer_profile?.schools_matter === true;
   const observations = data.observations ?? [];
   const recommendationId = rec?.recommended_listing_id;
@@ -1177,7 +782,6 @@ export function ComparisonView({ data, session, editHref }: Props) {
       flats={flats}
       benchmarks={bench}
       measures={TRANSPORT_MEASURES}
-      fallback={<PublicTransportPanel listingIds={listingIds} listingNames={listingNames} byListing={data.transport_by_listing} benchmarks={locationBenchmarks} useBenchmarks={useBenchmarks} />}
     >
       {placeFlats.length > 0 && <CheckAPlace flats={placeFlats} />}
     </BenchmarkCard>
@@ -1193,7 +797,6 @@ export function ComparisonView({ data, session, editHref }: Props) {
       benchmarks={bench}
       measures={DRIVING_MEASURES}
       sideFor={sideForDriving(data.driving_by_listing)}
-      fallback={<DrivingPanel listingIds={listingIds} listingNames={listingNames} byListing={data.driving_by_listing} hasDestination={hasDrivingDestination} benchmarks={locationBenchmarks} useBenchmarks={useBenchmarks} />}
     />
   );
 

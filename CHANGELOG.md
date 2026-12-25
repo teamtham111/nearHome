@@ -13,6 +13,8 @@ and briefly describes the files or behavior changed.
   rail or HDB block data.
 - Removed "How each flat was measured" from the public transport and driving
   cards.
+- When none of the flats has a Singapore ranking, those cards now say so in one
+  line instead of showing the old score breakdowns.
 
 ## 2026-12-25 15:20:00 +08:00 (Asia/Singapore)
 

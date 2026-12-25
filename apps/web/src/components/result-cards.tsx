@@ -167,7 +167,6 @@ export function BenchmarkCard({
   benchmarks,
   measures,
   sideFor,
-  fallback,
   children,
 }: {
   id: string;
@@ -179,8 +178,6 @@ export function BenchmarkCard({
   measures: Array<{ key: string; label: string }>;
   /** Something to show beside a flat's value on one measure (e.g. an expressway sign). */
   sideFor?: (key: string, listingId: string) => ReactNode;
-  /** Shown instead of the ranked rows when no flat has a published block comparison. */
-  fallback: ReactNode;
   /** Anything the card shows under its measures. */
   children?: ReactNode;
 }) {
@@ -193,7 +190,7 @@ export function BenchmarkCard({
       {ranked ? (
         <RankedMeasures flats={flats} benchmarks={benchmarks} measures={measures} rows={measures} sideFor={sideFor} />
       ) : (
-        <div className="nh-rc-fallback">{fallback}</div>
+        <p className="nh-rc-unranked">We couldn&apos;t rank {flats.length === 1 ? "this block" : "these blocks"} yet.</p>
       )}
       {children}
     </section>
