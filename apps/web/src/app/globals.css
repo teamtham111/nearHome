@@ -2286,7 +2286,7 @@ a.nh-prev:focus-visible { outline: 3px solid var(--pine); outline-offset: 3px; }
 .nh-mp-measures button, .nh-mp-travel button { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 8px 14px; border: 1px solid var(--control); border-radius: 8px; background: var(--surface); color: var(--ink); font-size: 15px; line-height: 1.25; }
 .nh-mp-measures button[aria-pressed="true"], .nh-mp-travel button[aria-pressed="true"] { border-color: var(--pine); background: var(--pine); color: var(--surface); }
 .nh-mp-measures button:focus-visible, .nh-mp-sort button:focus-visible, .nh-mp-travel button:focus-visible, .nh-mp-card:focus-visible, .nh-mp-chips button:focus-visible { outline: 3px solid var(--warn-mid); outline-offset: 2px; }
-.nh-mp-measures-box { position: relative; }
+.nh-mp-measures-box { position: relative; min-width: 0; }
 .nh-mp-measure { display: inline-flex; position: relative; }
 .nh-mp-measure.has-info > button:first-child { padding-right: 46px; }
 .nh-mp-measures .nh-mp-info { position: absolute; top: 0; right: 0; justify-content: center; width: 44px; padding: 0; border: 0; background: none; color: var(--muted); }
