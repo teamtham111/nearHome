@@ -50,8 +50,9 @@ function busAreas(home: LonLat, corridors: ReturnType<typeof directCorridors>): 
       const furthest = placed.reduce((far, stop) => (away(stop) > away(far) ? stop : far));
       const last = placed[placed.length - 1];
       // A loop comes back near the flat, so name the place where it turns back.
-      const tip = away(last) < 1500 && away(furthest) >= 1500 ? furthest : last;
-      return { number: ride.service.number, every: ride.service.every, partDay: ride.service.partDay, to: areaOf(tip), tip: tip.at, km: away(tip) / 1000, line: encodeLine(busLine(ride.stops)) };
+      const loop = away(last) < 1500 && away(furthest) >= 1500;
+      const tip = loop ? furthest : last;
+      return { number: ride.service.number, every: ride.service.every, partDay: ride.service.partDay, to: areaOf(tip), end: stopName(last), loop, tip: tip.at, km: away(tip) / 1000, line: encodeLine(busLine(ride.stops)) };
     }).sort(byNumber);
     const ends = new Map<string, number>();
     for (const bus of buses) ends.set(bus.to, (ends.get(bus.to) ?? 0) + 1);

@@ -3,6 +3,17 @@
 Project changes are recorded newest first. Each entry uses the local timestamp
 and briefly describes the files or behavior changed.
 
+## 2026-12-26 17:30:00 +08:00 (Asia/Singapore)
+
+- Direct buses: the list shows each place with its bus numbers. Tapping a place
+  shows each bus's last stop, and only those buses on the map.
+- Train accessibility: choose rides of up to 15, 30 or 45 min. A key on the map
+  and an "i" explain the coloured and faded stations. Blocks are still ranked on
+  30 min.
+- Investment potential says up front that it starts from our fair price
+  estimate, not the asking price, and shows that estimate for each flat.
+- On the map, the usual drive to a major road is dark green and the backup blue.
+
 ## 2026-12-26 12:25:00 +08:00 (Asia/Singapore)
 
 - Driving: the next nearest major road now has to be reached by a genuinely

@@ -13,7 +13,8 @@ const { colors: LINE_COLOURS, stations: STATIONS, segments: SEGMENTS } = diagram
 
 export interface RailScene {
   station: string;
-  /** Stations within the time limit, drawn at full strength. */
+  /** Longest train ride in minutes, and the stations within it, drawn at full strength. */
+  limit: number;
   within: Set<string>;
   picked: string | null;
 }
@@ -41,6 +42,7 @@ export class RailMap {
   private frame = 0;
   private hintTimer = 0;
   private station = "";
+  private limit = 0;
   private watcher: ResizeObserver | null = null;
   private parts: Element[];
   private pen = document.createElement("canvas").getContext("2d");
@@ -71,8 +73,8 @@ export class RailMap {
     }
   }
 
-  show({ station, within, picked }: RailScene) {
-    if (station !== this.station) this.build(station, within);
+  show({ station, limit, within, picked }: RailScene) {
+    if (station !== this.station || limit !== this.limit) this.build(station, limit, within);
     for (const stop of this.stops) stop.dot.classList.toggle("is-on", stop.name === picked);
   }
 
@@ -84,9 +86,12 @@ export class RailMap {
     for (const part of this.parts) part.remove();
   }
 
-  private build(station: string, within: Set<string>) {
+  private build(station: string, limit: number, within: Set<string>) {
+    // A new time limit recolours the same map, so it stays where the reader had zoomed to.
+    const kept = station === this.station ? this.view : null;
     this.station = station;
-    this.svg.setAttribute("aria-label", `MRT and LRT map, showing the stations within 30 minutes of ${station}`);
+    this.limit = limit;
+    this.svg.setAttribute("aria-label", `MRT and LRT map, showing the stations within ${limit} minutes of ${station}`);
     const seen = new Map<string, number>();
     const [faded, strong]: [string[], string[]] = [[], []];
     for (const { l, a, b, p } of SEGMENTS) {
@@ -119,7 +124,7 @@ export class RailMap {
     this.names.setAttribute("pointer-events", "none");
     this.art.append(this.names);
     this.labelled = 0;
-    if (this.host.clientWidth) { this.view = this.fit(); this.draw(); }
+    if (this.host.clientWidth) { this.view = kept ?? this.fit(); this.draw(); }
   }
 
   private get size() { return { width: this.host.clientWidth, height: this.host.clientHeight }; }

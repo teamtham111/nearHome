@@ -115,9 +115,9 @@ export function Item({ mark, colour, title, note, value, valueNote, below, on, o
   return <li><button type="button" className="nh-mp-item" aria-pressed={Boolean(on)} onClick={onPick}>{inside}</button></li>;
 }
 
-/** Every bus at a stop, each as a bus icon with its number. */
-export const BusNumbers = ({ buses }: { buses: string[] }) => (
-  <span className="nh-mp-buses" role="list" aria-label="Buses at this stop">
+/** Buses, each as a bus icon with its number. */
+export const BusNumbers = ({ buses, label = "Buses at this stop" }: { buses: string[]; label?: string }) => (
+  <span className="nh-mp-buses" role="list" aria-label={label}>
     {buses.map((bus) => (
       <span key={bus} role="listitem">
         <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 1.5h9A1.5 1.5 0 0 1 14 3v9.5h-1V14h-2v-1.5H5V14H3v-1.5H2V3a1.5 1.5 0 0 1 1.5-1.5ZM3.6 4v4h8.8V4ZM4 9.6v1.3h1.8V9.6Zm6.2 0v1.3H12V9.6Z" fill="currentColor" fillRule="evenodd" /></svg>
@@ -144,6 +144,3 @@ export function SectionShell({ id, demoId, title, intro, children, sectionRef }:
     </section>
   );
 }
-
-/** "50, 55 and 58" */
-export const listed = (items: string[]) => (items.length < 2 ? items.join("") : `${items.slice(0, -1).join(", ")} and ${items[items.length - 1]}`);

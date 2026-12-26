@@ -25,7 +25,8 @@ export function FutureValueCard({ flats }: { flats: ValueFlat[] }) {
   return (
     <section id="sec-value" data-demo-id="comparison-future-value" className="nh-card nh-rc-card" aria-labelledby="sec-value-heading">
       <h3 id="sec-value-heading" className="nh-rc-title">{FUTURE_VALUE_NAME}</h3>
-      <p className="nh-rc-intro">How much each flat could gain or lose on its fair price estimate, from the market and the shorter lease. The asking price isn&apos;t counted here; Fair price covers that.</p>
+      <p className="nh-rc-intro">How much each flat could gain or lose, from the market and the shorter lease.</p>
+      <p className="nh-vc-basis"><b>These figures start from our own fair price estimate, not the seller&apos;s asking price.</b> If you pay more than our estimate, your own gain would be smaller. If you pay less, it would be bigger.</p>
       <div className="nh-vc-controls">
         <div>
           <label htmlFor="vc-years">Years until you sell <output>{yearsLabel}</output></label>
@@ -46,15 +47,16 @@ export function FutureValueCard({ flats }: { flats: ValueFlat[] }) {
           return (
             <div key={flat.id} className={`nh-vc-flat${isBest ? " is-best" : ""}`}>
               <div className="nh-vc-head"><span className="nh-rc-flat">{flat.name}</span>{isBest && <span className="nh-vc-tag">{result.total < 0 ? "Smaller loss" : "Better gain"}</span>}</div>
+              {result && <p className="nh-vc-start">Our estimate today <b>{money(flat.estimate!)}</b><small>We start here, not from the asking price</small></p>}
               {result ? (
                 <>
                   <div>
                     <strong className={`nh-vc-gain ${tone(result.total)}`}>{signed(result.total)}</strong>
-                    <p className="nh-rc-fp-facts">on our {money(flat.estimate!)} estimate, or {signed(result.yearly)} a year. Worth about {money(result.value)} in {yearsLabel}.</p>
+                    <p className="nh-rc-fp-facts">from our estimate, or {signed(result.yearly)} a year. Worth about {money(result.value)} in {yearsLabel}.</p>
                   </div>
                   <div>
                     <div className="nh-vc-bar" aria-hidden="true"><i className={result.total < 0 ? "is-loss" : ""} style={{ left: `${result.total < 0 ? 50 - width : 50}%`, width: `${width}%` }} /><b /></div>
-                    <p className="nh-vc-barnote">Line marks today&apos;s fair price estimate</p>
+                    <p className="nh-vc-barnote">Line marks our estimate today</p>
                   </div>
                 </>
               ) : (

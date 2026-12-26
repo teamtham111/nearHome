@@ -6,8 +6,12 @@ export interface AreaBus {
   number: string;
   every: number | null;
   partDay: boolean;
-  /** Where this bus ends, and that stop's position. */
+  /** The area this bus takes you to, and where its line is labelled. */
   to: string;
+  /** Its last stop. */
+  end: string;
+  /** Whether it turns back at `to` and ends near the flat. */
+  loop: boolean;
   tip: LonLat;
   km: number;
   line: string;

@@ -18,6 +18,13 @@ describe("POST /api/maps", () => {
     expect(missing).toBeNull();
   });
 
+  it("says where each bus ends, and where a loop turns back", async () => {
+    const [bishan] = await flatsOf<TransportFlat>("transport", [{ address }]);
+    const bus = (number: string, to: string) => bishan!.areas.flatMap((area) => area.buses).find((item) => item.number === number && item.to === to);
+    expect(bus("156", "Clementi")).toMatchObject({ end: "Clementi interchange", loop: false });
+    expect(bus("53", "Changi Airport")).toMatchObject({ end: "Bishan interchange", loop: true });
+  });
+
   it("starts each drive near the flat, and draws the nearest major road when it is given", async () => {
     const [flat] = await flatsOf<DrivingFlat>("driving", [{ address, road: { name: "Marymount Road", at: [103.84185, 1.36041] } }]);
     expect(flat!.routes.map((route) => route.name)).toEqual(["Marymount Road", "Raffles Place", "Jurong East", "Tampines"]);
