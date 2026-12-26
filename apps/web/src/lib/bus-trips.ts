@@ -8,19 +8,25 @@ import { encodeLine, metresBetween, type LonLat } from "@/lib/polyline";
  * after changing anything here or refreshing the bus data.
  */
 
-/** The areas, each at its MRT station. */
+/**
+ * Every HDB town and estate, each at its main bus and train hub, and the other places people often travel to. The
+ * Central Area is split into Bugis, Chinatown, City Hall and Raffles Place. Jurong West's hub is Boon Lay, Bukit
+ * Timah's is Beauty World and Geylang's is Aljunied; Bukit Merah and Tengah are at their bus interchanges.
+ */
 export const AREAS: Array<[string, LonLat]> = [
   ["Ang Mo Kio", [103.84956, 1.36993]], ["Bedok", [103.92998, 1.32398]], ["Bishan", [103.85006, 1.35102]],
-  ["Boon Lay", [103.70606, 1.3386]], ["Bugis", [103.85561, 1.30026]], ["Bukit Batok", [103.74957, 1.34903]],
-  ["Bukit Panjang", [103.76119, 1.37956]], ["Buona Vista", [103.79036, 1.30628]], ["Changi Airport", [103.98788, 1.35748]],
-  ["Chinatown", [103.84314, 1.28396]], ["Choa Chu Kang", [103.74408, 1.38537]], ["City Hall", [103.85254, 1.29299]],
-  ["Clementi", [103.76519, 1.31512]], ["HarbourFront", [103.82056, 1.26531]], ["Hougang", [103.89226, 1.37033]],
-  ["Jurong East", [103.74237, 1.33303]], ["Marine Parade", [103.90498, 1.30261]], ["Novena", [103.84383, 1.32044]],
-  ["Orchard", [103.83225, 1.30398]], ["Pasir Ris", [103.94928, 1.37304]], ["Paya Lebar", [103.89226, 1.31725]],
-  ["Punggol", [103.90207, 1.40455]], ["Queenstown", [103.80608, 1.29455]], ["Raffles Place", [103.85146, 1.28393]],
-  ["Sembawang", [103.82005, 1.44905]], ["Sengkang", [103.89548, 1.39169]], ["Serangoon", [103.87107, 1.35105]],
-  ["Tampines", [103.94514, 1.3533]], ["Tiong Bahru", [103.827, 1.28619]], ["Toa Payoh", [103.8475, 1.33263]],
-  ["Woodlands", [103.78607, 1.43682]], ["Yishun", [103.83501, 1.42944]],
+  ["Bugis", [103.85561, 1.30026]], ["Bukit Batok", [103.74957, 1.34903]], ["Bukit Merah", [103.81722, 1.2821]],
+  ["Bukit Panjang", [103.76119, 1.37956]], ["Bukit Timah", [103.77575, 1.3409]], ["Buona Vista", [103.79036, 1.30628]],
+  ["Changi Airport", [103.98788, 1.35748]], ["Chinatown", [103.84314, 1.28396]], ["Choa Chu Kang", [103.74408, 1.38537]],
+  ["City Hall", [103.85254, 1.29299]], ["Clementi", [103.76519, 1.31512]], ["Geylang", [103.88291, 1.31643]],
+  ["HarbourFront", [103.82056, 1.26531]], ["Hougang", [103.89226, 1.37033]], ["Jurong East", [103.74237, 1.33303]],
+  ["Jurong West", [103.70606, 1.3386]], ["Kallang", [103.87139, 1.31149]], ["Marine Parade", [103.90498, 1.30261]],
+  ["Novena", [103.84383, 1.32044]], ["Orchard", [103.83225, 1.30398]], ["Pasir Ris", [103.94928, 1.37304]],
+  ["Paya Lebar", [103.89226, 1.31725]], ["Punggol", [103.90207, 1.40455]], ["Queenstown", [103.80608, 1.29455]],
+  ["Raffles Place", [103.85146, 1.28393]], ["Sembawang", [103.82005, 1.44905]], ["Sengkang", [103.89548, 1.39169]],
+  ["Serangoon", [103.87107, 1.35105]], ["Tampines", [103.94514, 1.3533]], ["Tengah", [103.73597, 1.3627]],
+  ["Tiong Bahru", [103.827, 1.28619]], ["Toa Payoh", [103.8475, 1.33263]], ["Woodlands", [103.78607, 1.43682]],
+  ["Yishun", [103.83501, 1.42944]],
 ];
 
 const BUS_KMH = 17;

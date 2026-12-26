@@ -5,8 +5,8 @@ and briefly describes the files or behavior changed.
 
 ## 2026-12-27 01:15:00 +08:00 (Asia/Singapore)
 
-- "Direct buses" and "Areas with one bus change" now count the same 32 areas,
-  from the same stops and within the same time, so the count with a change
+- "Direct buses" and "Areas with one bus change" now count the same 37 areas,
+  all the HDB towns plus places such as Orchard and Changi Airport, from the same stops and within the same time, so the count with a change
   can never be lower than the direct one. Every HDB block was checked. Both have
   the 30, 45, 60 or 90 min choice, are ranked for each time, and the 60 min counts
   are used in the public transport score. Publish the benchmarks before the web.

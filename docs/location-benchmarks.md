@@ -170,7 +170,7 @@ Each is a separate comparison; there is no overall Public Transport or
 Driving ranking and the bus measurements are never combined.
 
 The counts of areas come from the LTA bus data, not from a stored block result, and need no routing requests. Both
-check the same 32 areas from the same stops (a 10 min walk) with the same time limit, so allowing a change never
+check the same 37 areas from the same stops (a 10 min walk) with the same time limit, so allowing a change never
 gives fewer areas than direct buses alone. `node apps/web/scripts/rank-bus-areas.mjs` writes them with the same code
 as the results page's map and stops if a block breaks that rule; run it, then `publish`, after refreshing the bus
 data. In a buyer's public transport score they replace the two corridor counts, which are still ranked and are used

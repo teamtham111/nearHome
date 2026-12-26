@@ -56,7 +56,7 @@ const LAYERS: LayerSpecification[] = [
 
 const TOWNS: Array<[string, number, number]> = [
   ["Jurong East", 103.7424, 1.333], ["Choa Chu Kang", 103.7441, 1.3854], ["Woodlands", 103.7861, 1.4368], ["Yishun", 103.835, 1.4294], ["Ang Mo Kio", 103.8496, 1.37], ["Bishan", 103.8485, 1.351],
-  ["Toa Payoh", 103.8476, 1.3327], ["Orchard", 103.8322, 1.304], ["City Hall", 103.8525, 1.2932], ["Bukit Merah", 103.8204, 1.2822], ["Clementi", 103.7649, 1.3151], ["Boon Lay", 103.7061, 1.3387],
+  ["Toa Payoh", 103.8476, 1.3327], ["Orchard", 103.8322, 1.304], ["City Hall", 103.8525, 1.2932], ["Bukit Merah", 103.8204, 1.2822], ["Clementi", 103.7649, 1.3151], ["Jurong West", 103.7061, 1.3387],
   ["Bukit Panjang", 103.7634, 1.3786], ["Serangoon", 103.8735, 1.3499], ["Hougang", 103.8924, 1.3713], ["Sengkang", 103.8952, 1.3917], ["Punggol", 103.9022, 1.4053], ["Tampines", 103.9455, 1.3532],
   ["Pasir Ris", 103.9493, 1.373], ["Bedok", 103.9302, 1.324], ["Changi Airport", 103.9883, 1.3573], ["Paya Lebar", 103.8927, 1.3181], ["Sembawang", 103.8201, 1.4491], ["Bukit Batok", 103.7496, 1.349], ["HarbourFront", 103.8215, 1.2655],
 ];

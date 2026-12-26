@@ -103,8 +103,8 @@ export function MethodologyWalkthrough() {
         <p className="nh-method-question">Each line is measured for every HDB block in Singapore and ranked on its own. The headline &ldquo;Top X%&rdquo; for public transport is the average of the five.</p>
         <MeasureTable rows={[
           ["Walking and waiting time to your quickest bus or train", "walk plus typical wait", "min", "Shorter is better"],
-          ["Areas within 60 min by direct bus", "out of 32 areas, with walking and waiting", "count", "More is better"],
-          ["Areas within 60 min by bus, changing once at most", "the same 32 areas, so never fewer than by direct bus", "count", "More is better"],
+          ["Areas within 60 min by direct bus", "out of 37 areas, with walking and waiting", "count", "More is better"],
+          ["Areas within 60 min by bus, changing once at most", "the same 37 areas, so never fewer than by direct bus", "count", "More is better"],
           ["Stations within 30 min by train", "", "count", "More is better"],
           ["Walking and waiting time if your usual stop is down", "best route that doesn't share your usual stop or line", "min", "Shorter is better"],
         ]} />

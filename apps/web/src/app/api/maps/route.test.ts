@@ -35,7 +35,7 @@ describe("POST /api/maps", () => {
 
   it("finds bus trips that change at the stop where the first bus drops you", async () => {
     const [bishan] = await flatsOf<TransportFlat>("transport", [{ address }]);
-    expect(bishan!.trips).toHaveLength(32);
+    expect(bishan!.trips).toHaveLength(37);
     expect(bishan!.trips.find((trip) => trip.name === "Bishan")).toMatchObject({ walk: expect.any(Number), ways: [] });
     for (const { at, ways } of bishan!.trips) {
       for (const { minutes, legs } of ways) {
