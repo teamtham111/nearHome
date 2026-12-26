@@ -21,15 +21,15 @@ const inYears = (year: number) => (year === 0 ? "Today" : `In ${year} ${year ===
 function placeLabels({ path, years, width, asking, x, y }: { path: ValuePoint[]; years: number; width: number; asking: number | null; x: (year: number) => number; y: (value: number) => number }) {
   const last = path[path.length - 1];
   const narrow = width < 340;
-  const leaseLines = narrow ? ["Market with", "lease decay"] : ["Market with lease decay"];
-  const leaseWidth = narrow ? 72 : 148;
+  const leaseLines = narrow ? ["Market value with", "lease decay"] : ["Market value with lease decay"];
+  const leaseWidth = narrow ? 110 : 186;
   const nameX = Math.max(x(last.year), LEFT + leaseWidth + 4);
   /** The heights a line passes through between two points across the graph. */
   const heights = (key: "value" | "market", from: number, to: number) => {
     const under = path.filter((point) => x(point.year) >= from - 12 && x(point.year) <= to + 12);
     return (under.length ? under : [last]).map((point) => y(point[key]));
   };
-  const marketY = Math.min(...heights("market", nameX - 72, nameX)) - 8;
+  const marketY = Math.min(...heights("market", nameX - 108, nameX)) - 8;
   let leaseY = Math.max(...heights("value", nameX - leaseWidth, nameX)) + 18;
   const tall = (leaseLines.length - 1) * 15;
   if (asking !== null && y(asking) > leaseY - 14 && y(asking) < leaseY + tall + 5) leaseY = y(asking) + 16;
@@ -41,7 +41,7 @@ function placeLabels({ path, years, width, asking, x, y }: { path: ValuePoint[];
   let priceY = Math.min(...heights("value", from, to)) - 10;
   const sold = path.find((point) => point.year === years);
   if (sold && y(sold.value) - y(sold.market) < 28) priceY = Math.min(...heights("market", from, to)) - 9;
-  if (to > nameX - 74 && Math.abs(priceY - marketY) < 16) priceY = marketY - 16;
+  if (to > nameX - 110 && Math.abs(priceY - marketY) < 16) priceY = marketY - 16;
   return { nameX, marketY, leaseY, leaseLines, price: { x: priceX, y: priceY, textAnchor: right ? ("start" as const) : ("end" as const) } };
 }
 
@@ -118,7 +118,7 @@ export function ValueGraph({ path, years, range, estimate, asking }: { path: Val
         )}
         {!seen && (
           <>
-            <text className="is-name" x={label.nameX} y={label.marketY} textAnchor="end">Market only</text>
+            <text className="is-name" x={label.nameX} y={label.marketY} textAnchor="end">Market value only</text>
             {label.leaseLines.map((words, index) => <text key={words} className="is-name" x={label.nameX} y={label.leaseY + index * 15} textAnchor="end">{words}</text>)}
           </>
         )}
@@ -127,7 +127,7 @@ export function ValueGraph({ path, years, range, estimate, asking }: { path: Val
       {seen && (
         <div className="nh-vg-tip" style={x(seen.year) > width / 2 ? { right: width - x(seen.year) + 10 } : { left: x(seen.year) + 10 }}>
           <b>{inYears(seen.year)}: {short(seen.value)}</b>
-          {seen.year > 0 && <span>Market only: {short(seen.market)}</span>}
+          {seen.year > 0 && <span>Market value only: {short(seen.market)}</span>}
           {seen.year > 0 && <span>Lost to the lease: {short(Math.max(0, seen.market - seen.value))}</span>}
         </div>
       )}

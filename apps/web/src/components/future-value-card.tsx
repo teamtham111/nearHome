@@ -10,6 +10,7 @@ const VALUE_INFO = (
   <div>
     <p>This is about the flat itself, whatever anyone asks for it. It starts from our market estimate, adds market growth, and takes away what the shorter lease costs.</p>
     <p>The asking price isn&apos;t used here, so an overpriced flat can still show a gain.</p>
+    <p>Only this question counts in your ranking, always over 10 years in the middle market. Moving the sliders doesn&apos;t change it.</p>
   </div>
 );
 const PURCHASE_INFO = (
@@ -17,10 +18,17 @@ const PURCHASE_INFO = (
     <p>This is about your own money. It compares the asking price with what the flat might sell for later.</p>
     <p>The later price is the same one as in the question above. Only the starting point changes, from our estimate to the asking price.</p>
     <p>If the asking price is above our estimate, you start behind, and the gap looks largest in the first few years.</p>
+    <p>It leaves out loan interest, fees, renovation and inflation.</p>
   </div>
 );
 
 const SPEEDS = [["Slow", 1], ["Middle", STANDARD_GROWTH], ["Fast", 4.2]] as const;
+
+const SPEED_REASONS = [
+  ["Slow, 1.0% a year", "2010 to 2020.", "The weakest 10 years since 2000. We chose it because prices fell for six of those years, so it shows what a long slump does."],
+  ["Middle, 2.4% a year", "1996 to 2026.", "Almost 30 years, starting from a peak. We chose it because it covers two long falls and two strong rises, so no single good or bad spell decides it."],
+  ["Fast, 4.2% a year", "2016 to 2026.", "The last 10 years. We chose it because it’s the most recent stretch and includes the sharp rise from 2020 to 2025."],
+] as const;
 
 const plain = (value: number) => Math.round(value).toLocaleString("en-SG");
 const money = (value: number) => `$${plain(Math.round(value / 1000) * 1000)}`;
@@ -97,8 +105,8 @@ export function FutureValueCard({ flats }: { flats: ValueFlat[] }) {
         </div>
       </div>
       <ul className="nh-vg-keys" aria-label="What the lines mean">
-        <li><i className="is-market" />Market only</li>
-        <li><i className="is-value" />Market with lease decay</li>
+        <li><i className="is-market" />Market value only</li>
+        <li><i className="is-value" />Market value with lease decay</li>
         <li><i className="is-lease" />Lost to lease decay</li>
         {rows.some((row) => row.purchase) && <li><i className="is-asking" />Asking price</li>}
       </ul>
@@ -148,7 +156,13 @@ export function FutureValueCard({ flats }: { flats: ValueFlat[] }) {
             </div>
         ))}
       </div>
-      <p className="nh-rc-fp-facts">A projection, not a promise. It leaves out loan interest, fees, renovation and inflation. Slow is the weakest 10 years since 2000, middle is the average since the 1996 peak, and fast is the last 10 years. The {FUTURE_VALUE_NAME} priority always uses 10 years and the middle market, and only the first question, so moving these controls or a high asking price doesn&apos;t change it.</p>
+      <div className="nh-vc-why-speeds">
+        <h4>Where slow, middle and fast come from</h4>
+        <p>All three are how fast HDB resale prices really grew on average, from HDB&apos;s Resale Price Index. Future prices may differ.</p>
+        <dl>
+          {SPEED_REASONS.map(([name, period, reason]) => <div key={name}><dt>{name}</dt><dd><b>{period}</b> {reason}</dd></div>)}
+        </dl>
+      </div>
     </section>
   );
 }

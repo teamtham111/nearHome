@@ -313,7 +313,7 @@ export function TransportSection({ flats, benchmarks, rollups, open, onOpen, chi
   const shown = flat && details(measure, flat, rollup, picked, limit, tripLimit, pick);
   const waiting = <MapWaiting query={query} found={Boolean(flat)} />;
   return (
-    <SectionShell id="sec-transport" demoId="comparison-transport" title="Public transport" intro="How each block compares with every HDB block in Singapore. More filled blocks is better." sectionRef={section}>
+    <SectionShell id="sec-transport" demoId="comparison-transport" title="Public transport" intro="How each block compares with every HDB block in Singapore." sectionRef={section}>
       <MeasureButtons label="What to compare" options={options} value={measure} onChange={setMeasure} />
       {measure === "train" && (
         <div className="nh-mp-sort is-limit" role="group" aria-label="Longest train ride">
