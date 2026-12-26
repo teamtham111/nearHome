@@ -2192,15 +2192,21 @@ a.nh-prev:focus-visible { outline: 3px solid var(--pine); outline-offset: 3px; }
 /* Results page: back button and "Save this comparison" */
 .nh-results-top { display: grid; gap: 10px; }
 .nh-results-top-row { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; }
-.nh-save { display: grid; justify-items: end; gap: 3px; }
+.nh-save { display: grid; justify-items: end; gap: 3px 10px; }
+.nh-save:has(.nh-give-feedback) { grid-template-columns: auto auto; justify-content: end; }
+.nh-save .nh-save-hint { grid-column: 1 / -1; }
 .nh-save-button { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 16px; border: 1.5px solid var(--pine); border-radius: 999px; background: #ffffff; color: var(--pine); font-weight: 700; font-size: 14px; cursor: pointer; }
 .nh-save-button:hover { background: var(--pine-light); }
 .nh-save-button:focus-visible { outline: 3px solid var(--pine-on); outline-offset: 2px; }
 .nh-save-button.is-done { border-color: var(--better); background: var(--better); color: #ffffff; }
 .nh-save-hint { color: var(--muted); font-size: 12px; }
-.nh-give-feedback { min-height: 40px; margin-top: 5px; padding: 0 16px; border: 1px solid var(--line); border-radius: 999px; background: #ffffff; color: var(--body); font-size: 14px; font-weight: 600; }
+.nh-give-feedback { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 16px; border: 1.5px solid var(--line); border-radius: 999px; background: #ffffff; color: var(--ink); font-size: 14px; font-weight: 600; }
 .nh-give-feedback:hover { background: var(--pine-light); }
 .nh-give-feedback:focus-visible { outline: 3px solid var(--pine-on); outline-offset: 2px; }
+@media (max-width: 640px) {
+  .nh-save:has(.nh-give-feedback) { width: 100%; column-gap: 8px; }
+  .nh-give-feedback, .nh-save-button { padding: 0 12px; white-space: nowrap; }
+}
 .nh-save-note { justify-self: end; max-width: 460px; margin: 0; padding: 10px 12px; border-radius: 10px; background: var(--pine-light); color: var(--pine-dark); font-size: 14px; }
 .nh-save-link { display: block; margin: 4px 0; font-family: ui-monospace, Menlo, monospace; font-size: 12.5px; word-break: break-all; user-select: all; }
 .nh-saved-banner { margin: 0; padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; background: #ffffff; color: var(--body); font-size: 14px; }
