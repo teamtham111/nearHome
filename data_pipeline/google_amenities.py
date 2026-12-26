@@ -120,7 +120,7 @@ def street(address: str) -> str:
     """"Blk 47 Lor 6 Toa Payoh, #01-138, Singapore 310047" -> "Lor 6 Toa Payoh"."""
     for part in re.sub(r"\(?\bS(ingapore)?\b\)?\s*\d{6}\b", "", address).split(","):
         part = re.sub(r"^\s*(blk|block)?\s*\d+[A-Za-z]?(?:[-/]\d+[A-Za-z]?)?\s+", "", part, flags=re.IGNORECASE).strip()
-        if len(part) < 60 and re.search(r"[A-Za-z]{3}", part) and not re.search(r"#|https?:|singapore|^\s*(level|unit|blk|block)\b", part, re.IGNORECASE):
+        if len(part) < 60 and re.search(r"[A-Za-z]{3}", part) and not re.search(r"#|https?:|singapore|\btel\b|\d{7}|\bfloor\b|^\s*(level|unit|blk|block)\b", part, re.IGNORECASE):
             return part
     return ""
 
@@ -141,7 +141,7 @@ def _calm(word: re.Match[str]) -> str:
 
 def tidy_name(name: str) -> str:
     """The place's own name, without slogans, repeats in other scripts or shouting."""
-    slogan = r"\s*[|｜]\s*|\s+[-–—:]\s+(?=.*\b(?:gp|chas|health screening|24|after hours|clinic near|doctor|open daily)\b)"
+    slogan = r"\s*[|｜]\s*|\s+[-–—:]\s+(?=.*\b(?:gp|chas|health screening|24|after hours|clinic near|doctor|open daily|child friendly|pain management)\b)"
     name = OTHER_SCRIPTS.sub(" ", re.split(slogan, name, flags=re.IGNORECASE)[0])
     name = re.sub(r"\bpte\.? ?(ltd|td|limited)\b\.?|\([^()]*\bchas\b[^()]*\)|\bchas\b( clinic)?", " ", name, flags=re.IGNORECASE)
     if name.count("(") > name.count(")"):
@@ -169,29 +169,42 @@ def _words(name: str) -> set[str]:
     return set(plain) - {"the", "and", "clinic", "clinics", "medical", "family", "surgery", "centre", "center", "group", "singapore", "at", "dr", "drs", "health", "healthcare"}
 
 
+def _unit(place: dict[str, Any]) -> str | None:
+    found = re.search(r"#\s*([A-Z]?\d+)\s*-\s*(\w+)", place.get("formattedAddress", ""), re.IGNORECASE)
+    return "-".join(part.upper().lstrip("0") for part in found.groups()) if found else None
+
+
+def _same_clinic(a: GooglePlace, a_unit: str | None, b: GooglePlace, b_unit: str | None) -> bool:
+    """Neighbouring clinics often share only an area name, so different units need the very same name."""
+    if a.name.casefold() == b.name.casefold():
+        return True
+    ours, theirs = _words(a.name), _words(b.name)
+    if a_unit and b_unit:
+        return a_unit == b_unit and bool(ours and theirs) and (ours <= theirs or theirs <= ours)
+    return bool(ours) and ours == theirs
+
+
 def clinics(places: Iterable[dict[str, Any]]) -> list[GooglePlace]:
     found = [
-        GooglePlace(tidy_name(_name(p)), "Clinic", street(p.get("formattedAddress", "")), _spot(p))
+        (GooglePlace(tidy_name(_name(p)), "Clinic", street(p.get("formattedAddress", "")), _spot(p)), _unit(p))
         for p in places
         if _in_singapore(p) and p.get("businessStatus", "OPERATIONAL") == "OPERATIONAL" and family_clinic(p)
     ]
-    # Clinics first, so that a doctor listed by name at the same address counts as a repeat.
-    found = sorted((p for p in found if p.name), key=lambda p: (not MEDICAL_WORD.search(p.name), -len(p.detail), len(p.name), p.name, p.centre))
-    kept: list[GooglePlace] = []
-    for place in found:
+
+    def order(item: tuple[GooglePlace, str | None]) -> tuple[Any, ...]:
+        # Clinics first, so that a doctor listed by name at the same address counts as a repeat.
+        place = item[0]
+        return not MEDICAL_WORD.search(place.name), -len(place.detail), len(place.name), place.name, place.centre
+
+    kept: list[tuple[GooglePlace, str | None]] = []
+    for place, unit in sorted((item for item in found if item[0].name), key=order):
         person = not MEDICAL_WORD.search(place.name)
-        words = _words(place.name)
-        repeat = False
-        for other in kept:
-            distance = metres(place.centre, other.centre)
-            theirs = _words(other.name)
-            alike = place.name.casefold() == other.name.casefold() or (words and theirs and (words <= theirs or theirs <= words))
-            if distance <= (80 if alike else 40 if person else 0):
-                repeat = True
-                break
-        if not repeat:
-            kept.append(place)
-    return kept
+        if not any(
+            metres(place.centre, other.centre) <= (80 if _same_clinic(place, unit, other, other_unit) else 40 if person else -1)
+            for other, other_unit in kept
+        ):
+            kept.append((place, unit))
+    return [place for place, _ in kept]
 
 
 def supermarkets(places: Iterable[dict[str, Any]]) -> list[GooglePlace]:

@@ -103,6 +103,17 @@ def test_one_clinic_listed_several_ways_counts_once() -> None:
     assert sorted(place.name for place in found) == ["Chua Family Clinic", "Tan Medical Clinic"]
 
 
+def test_neighbours_that_share_an_area_name_are_both_kept() -> None:
+    def at(name, unit, north=0.0):
+        return _google(name, north=north, address=f"Blk 1 Bedok South Ave 1, #{unit}, Singapore 460001")
+
+    neighbours = [at("Bedok Medical Centre", "01-65"), at("Carelite Medical Clinic (Bedok)", "01-67", 10)]
+    assert len(clinics(neighbours)) == 2
+    # The same unit is one clinic, and so is the same name at two units.
+    assert len(clinics([at("Carelite Clinic", "01-67"), at("Carelite Medical Clinic (Bedok)", "1-67", 10)])) == 1
+    assert len(clinics([at("Carelite Clinic", "01-67"), at("CARELITE CLINIC", "01-69", 10)])) == 1
+
+
 def test_an_odd_google_type_needs_a_clear_name() -> None:
     assert len(clinics([_google("Soh Well Clinic & Surgery", kind="skin_care_clinic")])) == 1
     assert clinics([_google("Glow Clinic", kind="skin_care_clinic")]) == []
