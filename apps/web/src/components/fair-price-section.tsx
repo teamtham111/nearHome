@@ -40,12 +40,11 @@ const ORDERS: Array<{ key: Order; text: string }> = [{ key: "recent", text: "Mos
 const short = (price: number) => `$${Math.round(price / 1000)}k`;
 
 /** Our estimate for each flat, then every similar sale: one list by price or date, and the blocks and floors they sold on. */
-export function FairPriceSection({ flats, listings, fairPrice, status, details, open, onOpen }: OpenFlat & {
+export function FairPriceSection({ flats, listings, fairPrice, status, open, onOpen }: OpenFlat & {
   flats: MapFlat[];
   listings: SessionListing[];
   fairPrice: Record<string, FairPriceData>;
   status: string;
-  details: ReactNode;
 }) {
   const section = useRef<HTMLElement>(null);
   const near = useNearView(section);
@@ -84,7 +83,7 @@ export function FairPriceSection({ flats, listings, fairPrice, status, details, 
   if (own) items.splice(order === "recent" ? 0 : place < 0 ? items.length : place, 0, own);
   const blockSales = row.found?.block_recent_sales ?? [];
   return (
-    <SectionShell id="sec-fair-price" demoId="comparison-fair-price" title="Market estimate" intro="Our estimate of what each flat would sell for, from a model trained on HDB resale records. The percentage is how far the asking price is above or below it. Then similar flats that sold, on the blocks and floors where they sold." sectionRef={section}>
+    <SectionShell id="sec-fair-price" demoId="comparison-fair-price" title="Market estimate" intro="Our estimate of what each flat would sell for, from a model trained on HDB resale records. It is not an official HDB valuation. The percentage is how far the asking price is above or below it. Then similar flats that sold, on the blocks and floors where they sold." sectionRef={section}>
       {pending ? (
         <p className="text-sm text-slate-600">The estimate appears once each flat&apos;s sales records have been checked.</p>
       ) : (
@@ -124,10 +123,6 @@ export function FairPriceSection({ flats, listings, fairPrice, status, details, 
           )}
         </>
       )}
-      <details className="nh-rc-more">
-        <summary>How the estimate was made</summary>
-        <div className="mt-3">{details}</div>
-      </details>
     </SectionShell>
   );
 }

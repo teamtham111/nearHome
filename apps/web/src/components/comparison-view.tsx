@@ -4,7 +4,7 @@ import { findMissingResults, missingResultSentence } from "@/lib/missing-results
 import Link from "next/link";
 import { useMemo, useState, type CSSProperties, type ReactNode } from "react";
 
-import type { ComparisonResponse, FairPriceComparable, FairPriceData, SessionListing } from "@/lib/api";
+import type { ComparisonResponse, SessionListing } from "@/lib/api";
 import { benchmarksEnabled, measurementFor } from "@/lib/location-benchmarks";
 import { TIE_THRESHOLD } from "@/lib/methodology-scoring";
 import { buildTrips } from "@/lib/trips";
@@ -16,24 +16,7 @@ import { NearbyAmenities, useAmenities } from "@/components/nearby-amenities";
 import { SchoolsSection } from "@/components/schools-section";
 import { TransportSection } from "@/components/transport-section";
 import { TripsCard } from "@/components/trips-card";
-import {
-  buildComparableReason,
-  buildConfidenceExplanation,
-  buildFilterSummary,
-  buildPriceExplanation,
-  buildValuationLimitations,
-  comparableLeaseDisplay,
-  comparableDate,
-  displayedComparables,
-  eligibleComparableCount,
-  fairPriceModelDisplayName,
-  formatValuationDifference,
-  getComparableMatchLabel,
-  getHumanReadableEvidenceSource,
-  leaseDisplay,
-  getPriceAssessment,
-  resolveAskingPrice,
-} from "@/lib/fair-price";
+import { formatValuationDifference, resolveAskingPrice } from "@/lib/fair-price";
 import { displayScore, formatDisplayScore } from "@/lib/public-transport";
 import { displayDrivingScore, formatDrivingScore } from "@/lib/driving";
 import { measuredWalks } from "@/lib/check-a-place";
@@ -314,223 +297,6 @@ function budgetDifferenceClass(value: unknown) {
 
 function humanizeLabel(value: string) {
   return value.toLowerCase().replace(/_/g, " ").replace(/\b\w/g, (letter) => letter.toUpperCase());
-}
-
-function FairPricePanel({
-  listingIds,
-  listingNames,
-  listings,
-  fairPriceByListing,
-  status,
-}: {
-  listingIds: string[];
-  listingNames: Record<string, string>;
-  listings: SessionListing[];
-  fairPriceByListing: Record<string, FairPriceData>;
-  status: string;
-}) {
-  if (status === "AWAITING_ENRICHMENT" || status === "NOT_STARTED") {
-    return (
-      <p className="mt-2 text-sm text-slate-600">
-        {status === "NOT_STARTED"
-          ? "Run enrichment to calculate market estimates."
-          : "Awaiting transaction enrichment."}{" "}
-        This is an analytical estimate, not an official HDB valuation.
-      </p>
-    );
-  }
-
-  const listingById = Object.fromEntries(listings.map((listing) => [listing.listing_id, listing]));
-
-  return (
-    <div className="mt-4 space-y-3">
-      {listingIds.map((id) => {
-        const fp = fairPriceByListing[id];
-        const listing = listingById[id];
-        if (!fp) {
-          return (
-            <div key={id} className="rounded-lg border border-slate-200 bg-white p-3">
-              <h4 className="font-medium">{listingNames[id] ?? id.slice(0, 8)}</h4>
-              <p className="text-sm text-slate-500">No market estimate yet</p>
-            </div>
-          );
-        }
-        if (fp.status === "INSUFFICIENT_EVIDENCE") {
-          return (
-            <div key={id} className="rounded-lg border border-amber-200 bg-amber-50 p-3">
-              <h4 className="font-medium">{listingNames[id] ?? id.slice(0, 8)}</h4>
-              <p className="mt-1 text-sm text-amber-800">No reliable estimate is available yet.</p>
-              <p className="mt-1 text-xs text-amber-700">
-                {buildConfidenceExplanation(fp)}
-              </p>
-            </div>
-          );
-        }
-        const askingPrice = resolveAskingPrice(listing, fp);
-        const difference = formatValuationDifference(askingPrice, fp.central_estimate);
-        const assessment = getPriceAssessment(difference.percentage);
-        const priceExplanation = buildPriceExplanation(askingPrice, fp, difference);
-        const strongestComparables = displayedComparables(fp);
-        const limitations = buildValuationLimitations(fp, listing);
-        return (
-          <details key={id} className="rounded-lg border border-slate-200 bg-white p-3">
-            <summary className="cursor-pointer list-none rounded focus:outline-none focus:ring-2 focus:ring-teal-600">
-              <div className="flex flex-wrap items-start justify-between gap-3">
-                <div>
-                  <h4 className="font-medium">{listingNames[id] ?? id.slice(0, 8)}</h4>
-                  <p className="mt-1 text-sm text-slate-700">
-                    <span className="font-semibold">Estimated value: {formatCurrency(fp.central_estimate)}</span>
-                    <span className="mx-2 text-slate-400">·</span>
-                    {difference.kind === "unavailable" ? "Asking price unavailable" : `Asking price: ${formatCurrency(askingPrice)}`}
-                  </p>
-                  <p className="mt-1 text-sm font-medium text-slate-800">{difference.label}</p>
-                  <p className="mt-1 text-sm text-slate-700">{assessment?.label ?? "Assessment unavailable"}</p>
-                </div>
-                <span className="text-sm text-teal-700">See valuation evidence</span>
-              </div>
-              <p className="mt-2 text-xs text-slate-600">
-                Likely range: {fp.range_low != null && fp.range_high != null ? `${formatCurrency(fp.range_low)} – ${formatCurrency(fp.range_high)}` : "Unavailable"}
-                <span className="mx-2 text-slate-400">·</span>
-                Confidence: {fp.confidence ? fp.confidence.toLowerCase() : "unavailable"}
-              </p>
-            </summary>
-            <div className="mt-4 space-y-5 border-t border-slate-100 pt-4">
-              <section aria-labelledby={`valuation-summary-${id}`}>
-                <h5 id={`valuation-summary-${id}`} className="text-base font-semibold">Estimated market value</h5>
-                <p className="mt-1 text-lg font-semibold">{formatCurrency(fp.central_estimate)}</p>
-                <p className="mt-1 text-sm text-slate-700">
-                  Likely range: {fp.range_low != null && fp.range_high != null ? `${formatCurrency(fp.range_low)} – ${formatCurrency(fp.range_high)}` : "Unavailable"}
-                </p>
-                <div className="mt-3 overflow-x-auto">
-                  <table className="min-w-full text-sm">
-                    <thead>
-                      <tr className="border-b border-slate-200 text-left">
-                        <th className="px-2 py-2 font-medium">Asking price</th>
-                        <th className="px-2 py-2 font-medium">Difference from estimate</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      <tr>
-                        <td className="px-2 py-2">{difference.kind === "unavailable" ? "Unavailable" : formatCurrency(askingPrice)}</td>
-                        <td className="px-2 py-2">{difference.label}</td>
-                      </tr>
-                    </tbody>
-                  </table>
-                </div>
-                <h6 className="mt-4 font-semibold">{assessment?.label ?? "Pricing assessment unavailable"}</h6>
-                {priceExplanation && <p className="mt-1 text-sm text-slate-700">{priceExplanation}</p>}
-                {assessment && <p className="mt-1 text-sm text-slate-600">{assessment.explanation}</p>}
-                <p className="mt-3 text-sm font-medium">Confidence: {fp.confidence ? fp.confidence.toLowerCase() : "unavailable"}</p>
-                <p className="mt-1 text-sm text-slate-600">{buildConfidenceExplanation(fp)}</p>
-              </section>
-
-              <section aria-labelledby={`why-estimate-${id}`}>
-                <h5 id={`why-estimate-${id}`} className="text-base font-semibold">Why this estimate?</h5>
-                <p className="mt-1 text-sm text-slate-700">{buildFilterSummary(fp, listing)}</p>
-                <div className="mt-3 overflow-x-auto">
-                  <table className="min-w-full text-sm">
-                    <tbody>
-                      <tr className="border-b border-slate-100"><th className="px-2 py-2 text-left font-medium">Town</th><td className="px-2 py-2">{fp.town ?? "Not confirmed"}</td></tr>
-                      <tr className="border-b border-slate-100"><th className="px-2 py-2 text-left font-medium">Flat type</th><td className="px-2 py-2">{listing?.flat_type ?? "Not provided"}</td></tr>
-                      <tr className="border-b border-slate-100"><th className="px-2 py-2 text-left font-medium">Flat model</th><td className="px-2 py-2">{fp.flat_model_used ?? listing?.flat_model ?? "Not provided"}</td></tr>
-                      <tr className="border-b border-slate-100"><th className="px-2 py-2 text-left font-medium">Estimated remaining lease</th><td className="px-2 py-2">{leaseDisplay(fp, listing)}</td></tr>
-                      <tr><th className="px-2 py-2 text-left font-medium">Storey</th><td className="px-2 py-2">{listing?.storey_range ?? "Not provided"}</td></tr>
-                    </tbody>
-                  </table>
-                </div>
-              </section>
-
-              <section aria-labelledby={`property-info-${id}`}>
-                <h5 id={`property-info-${id}`} className="text-base font-semibold">Property information</h5>
-                <div className="mt-2 space-y-1 text-sm text-slate-700">
-                  <p><strong>Estimated remaining lease:</strong> {leaseDisplay(fp, listing)}</p>
-                  {fp.remaining_lease_estimate?.lease_commencement_year != null && <p><strong>Lease commenced:</strong> {fp.remaining_lease_estimate.lease_commencement_year}</p>}
-                  <p><strong>Source:</strong> {getHumanReadableEvidenceSource(fp.remaining_lease_estimate?.source ?? fp.remaining_lease_source)}</p>
-                  {(fp.remaining_lease_estimate?.as_of_date ?? fp.remaining_lease_as_of_date) && <p><strong>Data checked:</strong> {fp.remaining_lease_estimate?.as_of_date ?? fp.remaining_lease_as_of_date}</p>}
-                </div>
-              </section>
-
-              <section aria-labelledby={`comparables-${id}`}>
-                <h5 id={`comparables-${id}`} className="text-base font-semibold">Similar recent transactions</h5>
-                {strongestComparables.length > 0 ? (
-                  <>
-                    <p className="mt-1 text-sm text-slate-600">
-                      {fp.method === "FIVE_TRANSACTION_AVERAGE"
-                        ? `Average resale price across these ${strongestComparables.length} recent nearby transactions.`
-                        : `${strongestComparables.length} closest match${strongestComparables.length === 1 ? "" : "es"} shown from ${eligibleComparableCount(fp)?.toLocaleString("en-SG") ?? "the eligible"} eligible record${eligibleComparableCount(fp) === 1 ? "" : "s"}. These examples provide market context; the estimate is not calculated by averaging only these ${strongestComparables.length} transactions.`}
-                    </p>
-                    <ComparableTable comparables={strongestComparables} listing={listing} />
-                    <details className="mt-3">
-                      <summary className="cursor-pointer text-sm text-teal-700">How these were selected · How the estimate works</summary>
-                      <p className="mt-2 text-sm text-slate-600">
-                        {fp.method === "FIVE_TRANSACTION_AVERAGE"
-                          ? "The comparison value is the arithmetic average of the five recent nearby sales shown above. It is a reference point, not an official valuation, and does not adjust for floor, renovation or other property-specific differences."
-                          : `${fairPriceModelDisplayName(fp) ? `This ${fairPriceModelDisplayName(fp)} estimate is generated from patterns in historical HDB resale transactions.` : "This estimate is generated from patterns in historical HDB resale transactions."} The transactions shown here are the ${strongestComparables.length} closest recent matches and are provided to help you judge whether the estimate appears reasonable. They are not the only records considered by the valuation system, and the estimate is not calculated by simply averaging these transactions.`}
-                      </p>
-                    </details>
-                  </>
-                ) : (
-                  <p className="mt-1 text-sm text-slate-600">No comparable transactions are available for display.</p>
-                )}
-              </section>
-
-              {limitations.length > 0 && (
-                <section aria-labelledby={`limitations-${id}`}>
-                  <h5 id={`limitations-${id}`} className="text-base font-semibold">What could affect the valuation?</h5>
-                  <div className="mt-2 space-y-3">
-                    {limitations.map((limitation) => (
-                      <div key={limitation.title}>
-                        <h6 className="font-medium">{limitation.title}</h6>
-                        <p className="mt-1 text-sm text-slate-600">{limitation.description}</p>
-                      </div>
-                    ))}
-                  </div>
-                </section>
-              )}
-            </div>
-          </details>
-        );
-      })}
-      <p className="text-xs text-slate-500">NearHome never presents its market estimate as an official HDB valuation.</p>
-    </div>
-  );
-}
-
-function ComparableTable({ comparables, listing }: { comparables: FairPriceComparable[]; listing: SessionListing | undefined }) {
-  return (
-    <div className="mt-2 overflow-x-auto">
-      <table className="min-w-full text-sm">
-        <thead>
-          <tr className="border-b border-slate-200 text-left">
-            <th className="px-2 py-2 font-medium">Transaction</th>
-            <th className="px-2 py-2 font-medium">Sale price</th>
-            <th className="px-2 py-2 font-medium">Floor area</th>
-            <th className="px-2 py-2 font-medium">Remaining lease</th>
-            <th className="px-2 py-2 font-medium">Storey</th>
-            <th className="px-2 py-2 font-medium">Similarity</th>
-          </tr>
-        </thead>
-        <tbody>
-          {comparables.map((comparable, index) => (
-            <tr key={String(comparable.transaction_id ?? `${comparable.transaction_date}-${comparable.block}-${index}`)} className="border-b border-slate-100 align-top">
-              <td className="px-2 py-2">
-                {comparable.address ?? `${comparable.block ?? "—"} ${comparable.street ?? ""}`.trim()} · {comparableDate(comparable)}
-                <details className="mt-1">
-                  <summary className="cursor-pointer text-xs text-teal-700">Why this is comparable</summary>
-                  <p className="mt-1 text-xs text-slate-600">{buildComparableReason(comparable, listing)}</p>
-                </details>
-              </td>
-              <td className="px-2 py-2">{comparable.resale_price != null ? formatCurrency(comparable.resale_price) : "Unavailable"}</td>
-              <td className="px-2 py-2">{comparable.floor_area_sqm != null ? `${comparable.floor_area_sqm} sqm` : "Not available"}</td>
-              <td className="px-2 py-2">{comparableLeaseDisplay(comparable)}</td>
-              <td className="px-2 py-2">{comparable.storey_range ?? "Not available"}</td>
-              <td className="px-2 py-2">{getComparableMatchLabel(comparable.similarity)}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-  );
 }
 
 function ResultSection({
@@ -885,7 +651,6 @@ export function ComparisonView({ data, session, editHref, tripsSessionId }: Prop
           listings={session?.listings ?? []}
           fairPrice={data.fair_price_by_listing}
           status={data.fair_price_status}
-          details={<FairPricePanel listingIds={listingIds} listingNames={listingNames} listings={session?.listings ?? []} fairPriceByListing={data.fair_price_by_listing} status={data.fair_price_status} />}
         />}
 
         <FutureValueCard flats={valueFlats} />

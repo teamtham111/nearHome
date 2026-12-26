@@ -537,13 +537,6 @@ test.describe("NearHome manual comparison (no external API)", () => {
     await expect(page.getByText("weighted_comparables_v3")).toHaveCount(0);
     await expect(page.getByText(/effective weighted|similarity 0\.07692|View raw evidence/i)).toHaveCount(0);
 
-    await page.getByText("See valuation evidence").first().click();
-    await expect(page.getByText("Why this estimate?").first()).toBeVisible();
-    await expect(page.getByText("Similar recent transactions").first()).toBeVisible();
-    await expect(page.getByText(/6 closest matches shown from 209 eligible records/).first()).toBeVisible();
-    await expect(page.getByText("Very similar").first()).toBeVisible();
-    await expect(page.getByText(/View all comparable transactions|View all transactions/i)).toHaveCount(0);
-
     await expect(page.getByText("Transport breakdown").first()).toBeVisible();
     await expect(page.getByText("View transport details")).toHaveCount(0);
     const accessButton = page.getByRole("button", { name: "Access details" }).first();

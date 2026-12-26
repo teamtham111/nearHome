@@ -14,7 +14,7 @@ it("sorts similar sales by price, or by date with the newest first and this flat
   const [listing] = session.listings;
   render(
     <QueryClientProvider client={new QueryClient()}>
-      <FairPriceSection flats={[{ id: listing.listing_id, name: "Flat A", address: "1 A Street" }]} listings={session.listings} fairPrice={comparison.fair_price_by_listing} status="COMPLETE" details={null} open={0} onOpen={() => {}} />
+      <FairPriceSection flats={[{ id: listing.listing_id, name: "Flat A", address: "1 A Street" }]} listings={session.listings} fairPrice={comparison.fair_price_by_listing} status="COMPLETE" open={0} onOpen={() => {}} />
     </QueryClientProvider>,
   );
   const rows = () => screen.getAllByRole("listitem").map((row) => row.querySelector("b")?.textContent);
