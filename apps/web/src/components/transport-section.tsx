@@ -48,7 +48,7 @@ const DIRECT_INFO = (
   <div>
     <p>We check the same {AREA_COUNT} towns for every flat: every HDB town, plus busy places such as Orchard and Changi Airport, which we count as towns too. We count the ones a single bus takes you to in the time you choose. Towns within a 15 min walk count too.</p>
     <p>Buses can leave from any stop within a 10 min walk. A town counts once, however many buses go there.</p>
-    <p>“Towns with one bus change” uses the same towns, stops and times, so it is never lower than this.</p>
+    <p>“Towns reachable with one bus change” uses the same towns, stops and times, so it is never lower than this.</p>
     <p>{BUS_TIMES}</p>
     <p>Every HDB block is ranked on this count for each time. The overall public transport score uses the 60 min count.</p>
   </div>
@@ -56,7 +56,7 @@ const DIRECT_INFO = (
 const CHANGE_INFO = (
   <div>
     <p>We check the same {AREA_COUNT} towns for every flat: every HDB town, plus busy places such as Orchard and Changi Airport, which we count as towns too. We count the ones you can reach by bus in the time you choose, changing once at most. Towns within a 15 min walk count too.</p>
-    <p>This starts from the towns you reach by direct bus and adds the ones you gain by changing, so it is never lower than “Direct buses”.</p>
+    <p>This starts from the towns you reach by direct bus and adds the ones you gain by changing, so it is never lower than “Towns reachable via direct buses”.</p>
     <p>You start from any bus stop within a 10 min walk and change at the stop where you get off. We don&apos;t count changes that need a walk to another stop.</p>
     <p>{BUS_TIMES}</p>
     <p>Every HDB block is ranked on this count for each time. The overall public transport score uses the 60 min count.</p>
@@ -228,7 +228,7 @@ function details(measure: Measure, flat: TransportFlat, rollup: ModelRollupData 
         : second ? <><b>{found.trip.name}</b>, about {found.way.minutes} min: bus {first.bus} to {changeStop(first.to)}, then bus {second.bus} from the same stop.</>
           : buses.length === 1 ? <>Bus <b>{buses[0].number}</b> goes to {found.trip.name} in about {buses[0].minutes} min.</> : <><b>{buses.length} buses</b> go to {found.trip.name}. Each colour is one bus.</>,
       list: {
-        title: changing ? "Towns you can reach by bus" : "Towns you can reach by direct bus",
+        title: changing ? "Towns reachable with one bus change" : "Towns reachable via direct buses",
         body: (changing ? count : directCount) === 0 ? <p className="nh-mp-hint">None of the {AREA_COUNT} towns in this time.</p> : (
           <>
             <p className="nh-mp-hint">Tap a town to see {changing ? "its buses and where to change" : "where each bus ends"}.</p>
@@ -302,7 +302,7 @@ export function TransportSection({ flats, benchmarks, rollups, open, onOpen, chi
   const counts = measure === "train" && limit !== RANKED_LIMIT ? flats.map((_, index) => { const item = query.data?.[index]; return item ? stationsWithin(item, limit).length : null; }) : null;
   const countTones = counts && tonesFor(counts, true);
   const options: Array<{ key: Measure; text: string; info?: ReactNode }> = [
-    { key: "first", text: "Nearest stop", info: NEAREST_INFO }, { key: "direct", text: "Direct buses", info: DIRECT_INFO }, { key: "change", text: "Towns with one bus change", info: CHANGE_INFO }, { key: "train", text: "Train accessibility", info: TRAIN_INFO }, { key: "backup", text: "Backup bus stop / MRT station", info: BACKUP_INFO },
+    { key: "first", text: "Nearest stop", info: NEAREST_INFO }, { key: "direct", text: "Towns reachable via direct buses", info: DIRECT_INFO }, { key: "change", text: "Towns reachable with one bus change", info: CHANGE_INFO }, { key: "train", text: "Train accessibility", info: TRAIN_INFO }, { key: "backup", text: "Backup bus stop / MRT station", info: BACKUP_INFO },
   ];
   const picture = useMemo(() => flat && transportPicture(measure, flat, rollup, picked, tripLimit), [measure, flat, rollup, picked, tripLimit]);
   const rail = useMemo(() => flat && { station: flat.station, limit, within: new Set(stationsWithin(flat, limit)), picked: measure === "train" ? picked : null }, [flat, limit, measure, picked]);

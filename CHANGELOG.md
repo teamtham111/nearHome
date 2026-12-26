@@ -12,8 +12,8 @@ and briefly describes the files or behavior changed.
   API before the web.
 - Editing the priorities keeps the trips added on the comparison page.
 - Each similar sale shows its floor area beside its floors.
-- The places counted for "Direct buses" and "Towns with one bus change" are called
-  towns instead of areas, everywhere on the site.
+- The bus counts are called "Towns reachable via direct buses" and "Towns reachable with one bus change",
+  so the places they count are towns instead of areas, everywhere on the site.
 - In the Investment potential graph, "Market value with lease decay" sits next to its
   line and above the asking price (`lib/graph-labels.ts`).
 - The "i" on "Nearest stop" is one short paragraph.
@@ -23,15 +23,15 @@ and briefly describes the files or behavior changed.
 
 ## 2026-12-27 01:15:00 +08:00 (Asia/Singapore)
 
-- "Direct buses" and "Towns with one bus change" now count the same 37 towns,
+- "Towns reachable via direct buses" and "Towns reachable with one bus change" now count the same 37 towns,
   all the HDB towns plus places such as Orchard and Changi Airport, from the same stops and within the same time, so the count with a change
   can never be lower than the direct one. Every HDB block was checked. Both have
   the 30, 45, 60 or 90 min choice, are ranked for each time, and the 60 min counts
   are used in the public transport score. Publish the benchmarks before the web.
-- Tapping a town under "Direct buses" shows each bus, its last stop and the time.
+- Tapping a town under "Towns reachable via direct buses" shows each bus, its last stop and the time.
 - "Nearest major road" and "Peak hour" have an "i" that explains them.
-- "Towns with one bus change" draws a coloured line to every town, like "Direct
-  buses". Tapping a town shows both buses and where to change.
+- "Towns reachable with one bus change" draws a coloured line to every town, like
+  "Towns reachable via direct buses". Tapping a town shows both buses and where to change.
 - A school the buyer chose is marked with a yellow star.
 - The boxes behind bus numbers fit the number.
 - "Fair price" is now called "Market estimate" everywhere on the site.
@@ -76,7 +76,7 @@ and briefly describes the files or behavior changed.
   different path that avoids at least a third of the usual drive. It can be the
   same road by another path. Blocks with none say "No backup available" and
   rank last.
-- "Nearest stop", "Direct buses", "Towns with one bus change", "Backup bus
+- "Nearest stop", "Towns reachable via direct buses", "Towns reachable with one bus change", "Backup bus
   stop / MRT station" and "Next nearest major road" have an "i" that explains how
   each is worked out.
 - The sample comparison uses the measured drives of its two blocks.
