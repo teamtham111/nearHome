@@ -225,6 +225,10 @@ class EnrichmentRepository:
         # Use the imported UTC singleton for the retrieval timestamp.
         now = datetime.now(UTC)
         if existing:
+            existing.requested_day_type = requested_day_type
+            existing.requested_time_local = requested_time_local
+            existing.timezone = timezone
+            existing.provider = provider
             existing.duration_seconds = duration_seconds
             existing.difference_from_fastest_seconds = difference_from_fastest_seconds
             existing.is_fastest = is_fastest

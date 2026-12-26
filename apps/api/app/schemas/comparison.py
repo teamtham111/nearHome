@@ -41,6 +41,10 @@ class HardRequirementInput(BaseModel):
     important_location_id: UUID | None = None
 
 
+# Saved places a comparison can have. Each is timed from every flat.
+MAX_TRIPS = 5
+
+
 class ImportantLocationInput(BaseModel):
     label: str
     place_id: str | None = None
@@ -52,12 +56,28 @@ class ImportantLocationInput(BaseModel):
     transport_mode: JourneyMode | None = None
 
 
+class TripTimeInput(BaseModel):
+    usual_day_type: DayType
+    departure_time_local: time
+
+
+class TripInput(TripTimeInput):
+    """A place added on the comparison page. It is timed by public transport and by car."""
+
+    label: str = Field(min_length=1, max_length=100)
+    place_id: str = Field(min_length=1, max_length=255)
+    formatted_address: str = Field(min_length=1, max_length=500)
+    # Singapore only, which is all the route providers cover.
+    latitude: float = Field(ge=1.1, le=1.5)
+    longitude: float = Field(ge=103.5, le=104.2)
+
+
 class BuyerProfileInput(BaseModel):
     max_budget: float = Field(gt=0)
     priorities: list[PriorityInput] = Field(min_length=1, max_length=3)
     main_transport_mode: MainTransportMode
     hard_requirements: list[HardRequirementInput] = Field(default_factory=list)
-    important_locations: list[ImportantLocationInput] = Field(default_factory=list)
+    important_locations: list[ImportantLocationInput] = Field(default_factory=list, max_length=MAX_TRIPS)
     schools_matter: bool = False
     named_schools: list[str] = Field(default_factory=list, max_length=10)
     # Backward-compatible input for clients using the original single-school field.

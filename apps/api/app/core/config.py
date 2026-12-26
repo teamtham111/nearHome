@@ -161,6 +161,9 @@ class Settings(BaseSettings):
     enrichment_daily_cap_per_client: int = 40
     # New Google Places requests a day per network address. Stored answers do not count.
     places_daily_cap_per_client: int = 200
+    # Trips added or changed on the comparison page a day per network address.
+    # Each one can send a OneMap and a Mapbox request for every flat.
+    trip_changes_daily_cap_per_client: int = 100
 
     # Hard usage counters for metered providers (app/services/provider_usage.py).
     # Each request is counted in the database *before* it is sent, and once a

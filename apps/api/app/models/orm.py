@@ -73,7 +73,10 @@ class BuyerProfileORM(Base):
 
     session: Mapped[ComparisonSessionORM] = relationship(back_populates="buyer_profile")
     hard_requirements: Mapped[list[HardRequirementORM]] = relationship(back_populates="buyer_profile")
-    important_locations: Mapped[list[ImportantLocationORM]] = relationship(back_populates="buyer_profile")
+    # In the order they were saved. Rows saved before 2026-12-27 have no time, and come first.
+    important_locations: Mapped[list[ImportantLocationORM]] = relationship(
+        back_populates="buyer_profile", order_by="ImportantLocationORM.confirmed_at.asc().nulls_first()"
+    )
 
 
 class HardRequirementORM(Base):

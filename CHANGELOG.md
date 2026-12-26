@@ -3,6 +3,17 @@
 Project changes are recorded newest first. Each entry uses the local timestamp
 and briefly describes the files or behavior changed.
 
+## 2026-12-27 02:35:00 +08:00 (Asia/Singapore)
+
+- "Your trips" on the comparison page: add up to five places, change a trip's day
+  or time, and remove one. Only that trip is timed again, with one OneMap and one
+  Mapbox request for each flat, and times from the last 14 days are reused.
+  New API routes: `POST`, `PUT` and `DELETE` on `/sessions/{id}/trips`. Deploy the
+  API before the web.
+- Editing the priorities keeps the trips added on the comparison page.
+- "Give feedback" under "Save this comparison" opens the rating pop-up.
+- The meaning of slow, middle and fast growth is in an "i" on the slider.
+
 ## 2026-12-27 01:15:00 +08:00 (Asia/Singapore)
 
 - "Direct buses" and "Areas with one bus change" now count the same 37 areas,

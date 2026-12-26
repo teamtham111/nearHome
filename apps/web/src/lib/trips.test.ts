@@ -33,6 +33,12 @@ describe("buildTrips", () => {
     expect(address("588D ANG MO KIO STREET 52 SINGAPORE 564588")).toBe("588D Ang Mo Kio Street 52");
   });
 
+  it("lists trips in the order the places were saved", () => {
+    const gym = { ...transit("a", 10), important_location_id: "gym" };
+    const trips = buildTrips({ journey_results: [gym, transit("a", 30)], regular_destination_journeys: [] }, ["a"], [...work, { important_location_id: "gym", label: "Gym" }]);
+    expect(trips.map((trip) => trip.label)).toEqual(["Work", "Gym"]);
+  });
+
   it("falls back to the destination name when the saved place is missing", () => {
     const [trip] = buildTrips({ journey_results: [], regular_destination_journeys: [drive("a", 20), drive("b", 24)] }, ["a", "b"]);
     expect(trip).toMatchObject({ label: "Raffles Place", address: null });

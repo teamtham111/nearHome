@@ -43,8 +43,9 @@ export function comparisonLink(sessionId: string) {
  * The row above the results: the back button on the left and, once the
  * comparison is ready, "Save this comparison" on the right. Saving copies a
  * link that reopens this comparison on any device; there are no accounts.
+ * "Give feedback" sits under it.
  */
-export function ResultsTopBar({ sessionId, backLabel, showSave }: { sessionId: string; backLabel: string; showSave: boolean }) {
+export function ResultsTopBar({ sessionId, backLabel, showSave, onFeedback }: { sessionId: string; backLabel: string; showSave: boolean; onFeedback?: () => void }) {
   const [state, setState] = useState<"idle" | "copied" | "failed">("idle");
 
   async function save() {
@@ -61,6 +62,7 @@ export function ResultsTopBar({ sessionId, backLabel, showSave }: { sessionId: s
               <BookmarkIcon /> {state === "copied" ? "Link copied" : "Save this comparison"}
             </button>
             <small id="nh-save-hint" className="nh-save-hint">Get a link to reopen it later</small>
+            {onFeedback && <button type="button" className="nh-give-feedback" onClick={onFeedback}>Give feedback</button>}
           </div>
         )}
       </div>

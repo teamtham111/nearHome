@@ -29,6 +29,7 @@ export default function SessionComparisonPage() {
   const demoResultsStep = isDemo && activeDemoStep?.stage === 5 && activeDemoStep.id !== "results-loading";
   const enrichmentStorageKey = `nearhome:enrichment-job:${sessionId}`;
   const autoRunTriggered = useRef(false);
+  const [feedbackRequests, setFeedbackRequests] = useState(0);
   const [activeEnrichmentJobId, setActiveEnrichmentJobId] = useState<string | null>(null);
   const [comparisonReady, setComparisonReady] = useState(!runRequested);
   // True when this tab opened the comparison straight from a saved link,
@@ -173,6 +174,7 @@ export default function SessionComparisonPage() {
           sessionId={sessionId}
           backLabel={isEnriching ? "← Back to your flats" : "← Edit flats or priorities"}
           showSave={!isDemo && !isEnriching && session.listing_count >= 2 && Boolean(comparisonQuery.data)}
+          onFeedback={comparisonQuery.data?.demo_mode ? undefined : () => setFeedbackRequests((count) => count + 1)}
         />
         <div className="mt-1">
           <p className="nh-section-kicker">Step 3 of 3</p>
@@ -222,8 +224,8 @@ export default function SessionComparisonPage() {
         </div>
       ) : (
         <>
-          <ComparisonView data={comparisonQuery.data} session={session} editHref={isDemo ? undefined : `/session/${sessionId}`} />
-          {!isDemo && !comparisonQuery.data.demo_mode && <RatingPrompt sessionId={sessionId} />}
+          <ComparisonView data={comparisonQuery.data} session={session} editHref={isDemo ? undefined : `/session/${sessionId}`} tripsSessionId={isDemo || !session.buyer_profile ? undefined : sessionId} />
+          {!isDemo && !comparisonQuery.data.demo_mode && <RatingPrompt sessionId={sessionId} requests={feedbackRequests} />}
         </>
       )}
     </div>

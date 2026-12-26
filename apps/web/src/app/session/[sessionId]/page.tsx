@@ -226,6 +226,7 @@ export default function SessionPage() {
 
   const savedListings = sessionQuery.data?.listings ?? [];
   const listingCount = sessionQuery.data?.listing_count ?? 0;
+  const otherLocations = (sessionQuery.data?.buyer_profile?.important_locations ?? []).slice(1);
   const hasSavedProfile = Boolean(profileSaved || sessionQuery.data?.profile_saved);
 
   const profileForm = useForm<ProfileForm>({
@@ -373,13 +374,15 @@ export default function SessionPage() {
             },
           ]
         : [];
+      // This form edits the first saved place. Trips added on the comparison page are saved again as they are.
+      const other_locations = otherLocations.map(({ label, place_id, formatted_address, latitude, longitude, usual_day_type, departure_time_local, transport_mode }) => ({ label, place_id, formatted_address, latitude, longitude, usual_day_type, departure_time_local, transport_mode }));
       return saveBuyerProfile(sessionId, {
         max_budget: values.max_budget,
         main_transport_mode: values.main_transport_mode,
         priorities: [values.priority_1, values.priority_2, values.priority_3]
           .filter(Boolean)
           .map((priority_type) => ({ priority_type })),
-        important_locations,
+        important_locations: [...important_locations, ...other_locations],
         schools_matter: schoolsMatter,
         named_schools: namedSchools,
       });
@@ -833,6 +836,7 @@ export default function SessionPage() {
               <span className="text-sm text-slate-500">· optional</span>
             </div>
             <p className="mt-1 text-sm text-slate-600">Work, school or family. We&apos;ll time the trip from each flat.</p>
+            {otherLocations.length > 0 && <p className="mt-1 text-sm text-slate-600">Your other trips ({otherLocations.map((location) => location.label).join(", ")}) are kept. Change them on the comparison page.</p>}
             {!destinationOpen && !selectedPlace && (
               <button type="button" data-demo-id="destination-add" className="mt-4 nh-secondary" onClick={() => setDestinationOpen(true)} aria-expanded="false">+ Add a place</button>
             )}

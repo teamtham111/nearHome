@@ -408,6 +408,26 @@ export function saveBuyerProfile(sessionId: string, body: unknown) {
   });
 }
 
+export type DayType = "WEEKDAY" | "WEEKEND";
+/** `departure_time_local` is a Singapore clock time, such as "08:00". */
+export type TripTime = { usual_day_type: DayType; departure_time_local: string };
+export type NewTrip = TripTime & { label: string; place_id: string; formatted_address: string; latitude: number; longitude: number };
+
+// The reply comes after the trip is timed from every flat.
+const TRIP_TIMEOUT_MS = 120_000;
+
+export function addTrip(sessionId: string, trip: NewTrip) {
+  return apiFetch<{ important_location_id: string }>(`/api/v1/sessions/${sessionId}/trips`, { method: "POST", body: JSON.stringify(trip), timeoutMs: TRIP_TIMEOUT_MS });
+}
+
+export function changeTripTime(sessionId: string, tripId: string, time: TripTime) {
+  return apiFetch<{ important_location_id: string }>(`/api/v1/sessions/${sessionId}/trips/${tripId}`, { method: "PUT", body: JSON.stringify(time), timeoutMs: TRIP_TIMEOUT_MS });
+}
+
+export function deleteTrip(sessionId: string, tripId: string) {
+  return apiFetch<void>(`/api/v1/sessions/${sessionId}/trips/${tripId}`, { method: "DELETE" });
+}
+
 export function addManualListing(sessionId: string, body: unknown) {
   return apiFetch(`/api/v1/sessions/${sessionId}/listings/manual`, {
     method: "POST",

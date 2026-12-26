@@ -1,5 +1,8 @@
 import type { ComparisonResponse } from "@/lib/api";
 
+/** The most trips a comparison can have. The API has the same limit (MAX_TRIPS). */
+export const MAX_TRIPS = 5;
+
 export type TripTone = "better" | "middle" | "worse" | "neutral";
 export type TripValue = { listingId: string; minutes: number | null; tone: TripTone; note: string; share: number };
 export type TripMode = { mode: "PUBLIC_TRANSPORT" | "DRIVING"; label: string; values: TripValue[] };
@@ -51,7 +54,10 @@ export function buildTrips(
 ): Trip[] {
   const transit = data.journey_results.filter((journey) => journey.mode !== "DRIVING");
   const driving = data.regular_destination_journeys ?? [];
-  const ids = [...new Set([...transit, ...driving].map((journey) => journey.important_location_id))];
+  const timed = new Set([...transit, ...driving].map((journey) => journey.important_location_id));
+  // In the order the places were saved.
+  const saved = places.flatMap((place) => place.important_location_id ?? []).filter((id) => timed.has(id));
+  const ids = [...new Set([...saved, ...timed])];
 
   return ids.map((id) => {
     const place = places.find((item) => item.important_location_id === id);

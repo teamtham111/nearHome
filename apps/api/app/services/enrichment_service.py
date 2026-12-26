@@ -30,7 +30,7 @@ from app.domain.enums import (
     MainTransportMode,
     Provenance,
 )
-from app.domain.models import BuyerProfile, ConfirmedListing, JourneyEstimate
+from app.domain.models import BuyerProfile, ConfirmedListing, ImportantLocation, JourneyEstimate
 from app.domain.transport_models import ComponentResult, ModelRollup
 from app.engines.driving.engine import (
     assemble_driving_rollup,
@@ -831,6 +831,14 @@ class EnrichmentService:
         self.repo.upsert_run(lid, EnrichmentType.PROPERTY_DATA.value, EnrichmentStatus.SUCCEEDED.value)
 
         return {"listing_id": str(lid), "town": town, "lat": lat, "lng": lng}
+
+    def time_trip(self, session_id: UUID, trip: ImportantLocation) -> None:
+        """Time one saved place from every flat, leaving everything else about the comparison as it is."""
+        session = self.session_repo.get_session(session_id)
+        profile = self.session_repo.get_buyer_profile(session_id)
+        if session is None or profile is None:
+            return
+        self._enrich_journeys(session.listings, replace(profile, important_locations=[trip]), simulate_delay=False)
 
     def _enrich_journeys(
         self, listings: list[ConfirmedListingORM], profile: BuyerProfile, simulate_delay: bool

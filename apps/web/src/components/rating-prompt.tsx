@@ -1,7 +1,7 @@
 "use client";
 
 import { useMutation } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { saveSessionFeedback } from "@/lib/api";
 
@@ -26,13 +26,16 @@ function markPrompted() {
   }
 }
 
-/** A small corner popup asking for a 1–5 star rating, then an optional comment and reply email. Shown once per browser. */
+/** A small corner popup asking for a 1–5 star rating, then an optional comment and reply email. Shown once per browser, and again whenever `requests` goes up. */
 export function RatingPrompt({
   sessionId,
+  requests = 0,
   delayMs = 8000,
   onSave = saveSessionFeedback,
 }: {
   sessionId: string;
+  /** How many times the buyer has asked to give feedback. */
+  requests?: number;
   delayMs?: number;
   onSave?: typeof saveSessionFeedback;
 }) {
@@ -51,12 +54,30 @@ export function RatingPrompt({
   useEffect(() => {
     if (alreadyPrompted()) return;
     const timer = window.setTimeout(() => {
+      // The buyer may have asked to give feedback in the meantime.
+      if (alreadyPrompted()) return;
       // Mark as soon as it is shown, so leaving the page also counts as the one showing.
       markPrompted();
       setOpen(true);
     }, delayMs);
     return () => window.clearTimeout(timer);
   }, [delayMs]);
+
+  const [answered, setAnswered] = useState(0);
+  if (requests > answered) {
+    setAnswered(requests);
+    setStep("rate");
+    setRating(null);
+    setComment("");
+    setOpen(true);
+  }
+
+  const dialog = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!requests) return;
+    markPrompted();
+    dialog.current?.focus();
+  }, [requests]);
 
   useEffect(() => {
     if (!open) return;
@@ -104,9 +125,11 @@ export function RatingPrompt({
 
   return (
     <div
+      ref={dialog}
+      tabIndex={-1}
       role="dialog"
       aria-labelledby="rating-prompt-title"
-      className="nh-rating-prompt fixed inset-x-4 bottom-4 z-40 rounded-xl border border-[var(--nh-border)] bg-[var(--nh-surface)] p-4 shadow-lg sm:inset-x-auto sm:right-6 sm:bottom-6 sm:w-80"
+      className="nh-rating-prompt focus:outline-none fixed inset-x-4 bottom-4 z-40 rounded-xl border border-[var(--nh-border)] bg-[var(--nh-surface)] p-4 shadow-lg sm:inset-x-auto sm:right-6 sm:bottom-6 sm:w-80"
     >
       <button
         type="button"

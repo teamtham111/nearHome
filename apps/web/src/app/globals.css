@@ -2062,6 +2062,55 @@ body[data-demo-embedded="true"] .nh-landing-why { display: none; }
 .nh-trip-flats { display: none; }
 .nh-trip-bar { overflow: hidden; height: 8px; border-radius: 4px; background: var(--divider); }
 .nh-trip-bar i { display: block; height: 100%; border-radius: 4px; background: currentColor; }
+.nh-trip.is-busy .nh-trip-row { opacity: .45; transition: opacity .2s; }
+.nh-trip-set { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; margin-left: auto; }
+.nh-trip-set > span { color: var(--muted); font-size: 14px; }
+.nh-trip-head:has(.nh-trip-set) { flex-wrap: wrap; }
+.nh-trip-place { flex: 1 1 200px; }
+.nh-day-pick { display: flex; min-width: 0; margin: 0; padding: 3px; border: 1px solid var(--line); border-radius: 999px; background: #ffffff; }
+.nh-day-pick label { position: relative; display: block; cursor: pointer; }
+.nh-day-pick label > span { display: grid; min-height: 38px; padding: 0 16px; place-items: center; border-radius: 999px; color: var(--body); font-size: 15px; font-weight: 600; }
+.nh-day-pick label:hover > span { background: var(--paper); }
+.nh-day-pick :checked + span, .nh-day-pick label:hover :checked + span { background: var(--pine); color: #ffffff; }
+.nh-time-pick { display: flex; align-items: center; padding: 3px; border: 1px solid var(--line); border-radius: 999px; background: #ffffff; }
+.nh-time-pick button { display: grid; flex: none; width: 44px; height: 38px; place-items: center; border-radius: 999px; background: color-mix(in srgb, var(--pine) 12%, #ffffff); color: var(--pine); }
+.nh-time-pick button:hover { background: color-mix(in srgb, var(--pine) 22%, #ffffff); }
+.nh-time-pick input { width: 106px; min-height: 38px; padding: 0 6px; border: 0; background: none; color: var(--ink); font-size: 16px; font-weight: 600; font-variant-numeric: tabular-nums; text-align: center; }
+.nh-time-pick input::-webkit-calendar-picker-indicator { display: none; }
+.nh-time-pick input::-webkit-datetime-edit { display: flex; justify-content: center; }
+.nh-trip-cut { display: grid; width: 44px; height: 44px; place-items: center; border-radius: 8px; color: var(--muted); }
+.nh-trip-cut:hover { background: var(--divider); color: var(--ink); }
+.nh-trip-cut:disabled { opacity: .4; }
+.nh-trip-status { color: var(--muted); font-size: 14px; }
+.nh-trip-status:empty { display: none; }
+.nh-trip-error { color: var(--worse); font-size: 14px; }
+.nh-trip-head > .nh-trip-status, .nh-trip-head > .nh-trip-error { flex-basis: 100%; text-align: right; }
+.nh-trip-add { justify-self: start; min-height: 44px; padding: 0 18px; border: 1px dashed var(--pine); border-radius: 8px; background: #ffffff; color: var(--pine); font-weight: 600; }
+.nh-trip-add:hover { background: var(--paper); }
+.nh-trip-new { display: grid; gap: 14px; padding: 16px 18px; border: 1px solid var(--pine); border-radius: 10px; }
+.nh-trip-new h4 { color: var(--ink); font-size: 17px; font-weight: 600; }
+.nh-trip-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr)); align-items: start; gap: 14px; }
+.nh-trip-fields > label, .nh-trip-ask, .nh-trip-where { display: grid; justify-items: start; gap: 4px; color: var(--body); font-size: 15px; font-weight: 600; }
+.nh-trip-fields > label > input, .nh-trip-where > input { width: 100%; min-height: 46px; padding: 0 12px; border: 1px solid #8f948c; border-radius: 8px; background: #ffffff; color: var(--ink); font-size: 16px; font-weight: 400; }
+.nh-trip-where { grid-column: 1 / -1; }
+.nh-trip-where ul { width: 100%; overflow: hidden; border: 1px solid var(--line); border-radius: 8px; background: #ffffff; font-weight: 400; }
+.nh-trip-where li button { width: 100%; min-height: 44px; padding: 8px 12px; text-align: left; }
+.nh-trip-where li button:hover { background: var(--paper); }
+.nh-trip-where li + li { border-top: 1px solid var(--divider); }
+.nh-trip-where .nh-trip-status { font-weight: 400; }
+.nh-trip-google { padding: 6px 12px; color: #5e5e5e; font-size: 12px; text-align: right; }
+.nh-trip-buttons { display: flex; gap: 8px; }
+.nh-trip-set :is(button, input):focus-visible, .nh-trip-new :is(button, input):focus-visible, .nh-trip-add:focus-visible, .nh-day-pick :focus-visible + span { outline: 3px solid var(--warn-mid); outline-offset: 2px; }
+@media (max-width: 640px) {
+  .nh-trip-head:has(.nh-trip-set) { position: relative; }
+  .nh-trip-head .nh-trip-place { padding-right: 44px; }
+  .nh-trip-cut { position: absolute; top: 10px; right: 8px; }
+  .nh-trip-set { width: 100%; }
+  .nh-trip-set > span { display: none; }
+  .nh-trip-set .nh-day-pick, .nh-trip-set .nh-time-pick { flex: 1 0 100%; justify-content: space-between; }
+  .nh-trip-set .nh-day-pick label { flex: 1; }
+  .nh-trip-head > .nh-trip-status, .nh-trip-head > .nh-trip-error { text-align: left; }
+}
 .nh-trip-foot { color: var(--muted); font-size: 13px; }
 @media (min-width: 761px) {
   .nh-trip.is-wide .nh-trip-row { grid-template-columns: 180px repeat(var(--flats), minmax(0, 1fr)); }
@@ -2149,6 +2198,9 @@ a.nh-prev:focus-visible { outline: 3px solid var(--pine); outline-offset: 3px; }
 .nh-save-button:focus-visible { outline: 3px solid var(--pine-on); outline-offset: 2px; }
 .nh-save-button.is-done { border-color: var(--better); background: var(--better); color: #ffffff; }
 .nh-save-hint { color: var(--muted); font-size: 12px; }
+.nh-give-feedback { min-height: 40px; margin-top: 5px; padding: 0 16px; border: 1px solid var(--line); border-radius: 999px; background: #ffffff; color: var(--body); font-size: 14px; font-weight: 600; }
+.nh-give-feedback:hover { background: var(--pine-light); }
+.nh-give-feedback:focus-visible { outline: 3px solid var(--pine-on); outline-offset: 2px; }
 .nh-save-note { justify-self: end; max-width: 460px; margin: 0; padding: 10px 12px; border-radius: 10px; background: var(--pine-light); color: var(--pine-dark); font-size: 14px; }
 .nh-save-link { display: block; margin: 4px 0; font-family: ui-monospace, Menlo, monospace; font-size: 12.5px; word-break: break-all; user-select: all; }
 .nh-saved-banner { margin: 0; padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; background: #ffffff; color: var(--body); font-size: 14px; }

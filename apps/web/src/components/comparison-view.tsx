@@ -46,6 +46,8 @@ interface Props {
   data: ComparisonResponse;
   /** Where "Change them" goes: the session page, which has the priorities. */
   editHref?: string;
+  /** The comparison whose trips can be added to and changed. Left out for samples and the demo. */
+  tripsSessionId?: string;
   session?: {
     listings: SessionListing[];
     buyer_profile?: {
@@ -562,7 +564,7 @@ function ResultSection({
   );
 }
 
-export function ComparisonView({ data, session, editHref }: Props) {
+export function ComparisonView({ data, session, editHref, tripsSessionId }: Props) {
   const listingIds = [...new Set(data.immediate_metrics.map((m) => m.listing_id))];
   const listingNames = Object.fromEntries(
     (session?.listings ?? []).map((l) => [l.listing_id, l.display_name]),
@@ -913,6 +915,7 @@ export function ComparisonView({ data, session, editHref }: Props) {
           trips={buildTrips(data, listingIds, locations)}
           listingIds={listingIds}
           nameOf={nameOf}
+          sessionId={tripsSessionId}
           timeLabel={(dayType, time) => { const label = dayTimeLabel(dayType, time); return `${label[0].toUpperCase()}${label.slice(1).replace(" ", ", ")}`; }}
         />
 

@@ -2,15 +2,16 @@
 
 from __future__ import annotations
 
-from datetime import date
+from datetime import UTC, date, datetime, timedelta
 from uuid import UUID
 
+from sqlalchemy import select
 from sqlalchemy.orm import Session, joinedload
 
 from app.core.config import settings
 from app.core.utils import content_hash, normalize_address
-from app.domain.enums import DataStatus, PropertyCategory, Provenance
-from app.domain.models import BuyerProfile, ConfirmedListing
+from app.domain.enums import DataStatus, JourneyMode, PropertyCategory, Provenance
+from app.domain.models import BuyerProfile, ConfirmedListing, ImportantLocation
 from app.models.orm import (
     BuyerProfileORM,
     ComparisonSessionORM,
@@ -24,8 +25,10 @@ from app.models.orm import (
 from app.repositories.mappers import (
     buyer_profile_from_orm,
     confirmed_listing_from_orm,
+    important_location_from_orm,
     listing_input_from_orm,
 )
+from app.schemas.comparison import MAX_TRIPS, TripInput, TripTimeInput
 from app.services.smart_paste.flat_attributes import normalize_flat_type, resolve_flat_property_details
 
 MAX_LISTINGS_PER_SESSION = 5
@@ -136,7 +139,8 @@ class SessionRepository:
                 )
             )
 
-        for loc in profile.important_locations:
+        saved_at = datetime.now(UTC)
+        for position, loc in enumerate(profile.important_locations):
             self.db.add(
                 ImportantLocationORM(
                     id=loc.important_location_id,
@@ -150,7 +154,8 @@ class SessionRepository:
                     departure_time_local=loc.departure_time_local,
                     timezone=loc.timezone,
                     transport_mode=loc.transport_mode.value if loc.transport_mode else None,
-                    confirmed_at=loc.confirmed_at,
+                    # Saved places are listed in this order.
+                    confirmed_at=loc.confirmed_at or saved_at + timedelta(microseconds=position),
                     is_complete=loc.is_complete,
                 )
             )
@@ -368,6 +373,55 @@ class SessionRepository:
         if not session or not session.buyer_profile:
             return None
         return buyer_profile_from_orm(session.buyer_profile)
+
+    def add_trip(self, session_id: UUID, trip: TripInput) -> ImportantLocation | None:
+        """Save one more place for the buyer, or return None if they already have the most allowed."""
+        session = self.get_session(session_id)
+        if session is None or session.buyer_profile is None:
+            raise ValueError("Session has no buyer profile")
+        if len(session.buyer_profile.important_locations) >= MAX_TRIPS:
+            return None
+        orm = ImportantLocationORM(
+            buyer_profile_id=session.buyer_profile.id,
+            label=trip.label,
+            place_id=trip.place_id,
+            formatted_address=trip.formatted_address,
+            latitude=trip.latitude,
+            longitude=trip.longitude,
+            usual_day_type=trip.usual_day_type.value,
+            departure_time_local=trip.departure_time_local,
+            transport_mode=JourneyMode.BOTH.value,
+            confirmed_at=datetime.now(UTC),
+            is_complete=True,
+        )
+        self.db.add(orm)
+        self.db.commit()
+        self.db.expire_all()
+        return important_location_from_orm(orm)
+
+    def _trip(self, session_id: UUID, trip_id: UUID) -> ImportantLocationORM | None:
+        return self.db.scalar(
+            select(ImportantLocationORM)
+            .join(BuyerProfileORM, ImportantLocationORM.buyer_profile_id == BuyerProfileORM.id)
+            .where(ImportantLocationORM.id == trip_id, BuyerProfileORM.session_id == session_id)
+        )
+
+    def set_trip_time(self, session_id: UUID, trip_id: UUID, when: TripTimeInput) -> ImportantLocation | None:
+        orm = self._trip(session_id, trip_id)
+        if orm is None:
+            return None
+        orm.usual_day_type = when.usual_day_type.value
+        orm.departure_time_local = when.departure_time_local
+        self.db.commit()
+        return important_location_from_orm(orm)
+
+    def delete_trip(self, session_id: UUID, trip_id: UUID) -> bool:
+        orm = self._trip(session_id, trip_id)
+        if orm is None:
+            return False
+        self.db.delete(orm)
+        self.db.commit()
+        return True
 
     def save_recommendation_trace(self, session_id: UUID, trace_json: dict, inputs_hash: str) -> None:
         row = RecommendationTraceORM(
