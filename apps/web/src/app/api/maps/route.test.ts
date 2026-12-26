@@ -1,5 +1,9 @@
+import { readFileSync } from "node:fs";
+
 import { describe, expect, it } from "vitest";
 
+import { areasWithin, busesWithin } from "@/components/transport-section";
+import { TRIP_LIMITS } from "@/lib/bus-area-ranks";
 import { metresBetween, decodeLine } from "@/lib/polyline";
 import type { DrivingFlat, SalesFlat, SchoolsFlat, TransportFlat } from "@/lib/flat-maps-types";
 import { POST } from "./route";
@@ -9,13 +13,24 @@ const flatsOf = async <T,>(map: string, flats: unknown[]) => (await (await ask({
 const address = "Blk 214 Bishan Street 23, Singapore";
 
 describe("POST /api/maps", () => {
-  it("counts direct bus areas and stations the way the ranking does", async () => {
-    // The ranking engine gives 9 and 14 areas for these two blocks.
+  it("counts areas and stations the way the ranking does", async () => {
     const [bishan, serangoon, missing] = await flatsOf<TransportFlat>("transport", [{ address }, { address: "Blk 206 Serangoon Central" }, { address: "1 Nowhere Road" }]);
-    expect([bishan!.areas.length, serangoon!.areas.length]).toEqual([9, 14]);
+    const ranked = (JSON.parse(readFileSync("../../data_pipeline/fixtures/bus_area_counts.json", "utf8")) as { blocks: Record<string, [number, number]> }).blocks;
+    const counts = (flat: TransportFlat) => { const { directCount, count } = areasWithin(flat, 60); return [directCount, count]; };
+    expect(counts(bishan!)).toEqual(ranked["214|BISHAN STREET 23"]);
+    expect(counts(serangoon!)).toEqual(ranked["206|SERANGOON CENTRAL"]);
     expect([bishan!.station, serangoon!.station]).toEqual(["Bishan", "Serangoon"]);
     expect(Object.values(bishan!.trains).filter(([minutes]) => minutes <= 30)).toHaveLength(142);
     expect(missing).toBeNull();
+  });
+
+  it("never reaches fewer areas with a bus change than by direct bus", async () => {
+    const flats = await flatsOf<TransportFlat>("transport", [{ address }, { address: "Blk 206 Serangoon Central" }]);
+    for (const flat of flats) for (const limit of TRIP_LIMITS) {
+      const { directCount, count, direct } = areasWithin(flat!, limit);
+      expect(count).toBeGreaterThanOrEqual(directCount);
+      for (const { trip, way } of direct) expect(busesWithin(trip, limit)[0].minutes).toBe(way.minutes);
+    }
   });
 
   it("finds bus trips that change at the stop where the first bus drops you", async () => {
@@ -35,9 +50,9 @@ describe("POST /api/maps", () => {
 
   it("says where each bus ends, and where a loop turns back", async () => {
     const [bishan] = await flatsOf<TransportFlat>("transport", [{ address }]);
-    const bus = (number: string, to: string) => bishan!.areas.flatMap((area) => area.buses).find((item) => item.number === number && item.to === to);
-    expect(bus("156", "Clementi")).toMatchObject({ end: "Clementi interchange", loop: false });
-    expect(bus("53", "Changi Airport")).toMatchObject({ end: "Bishan interchange", loop: true });
+    const end = (number: string, area: string) => bishan!.trips.find((trip) => trip.name === area)!.buses.find((bus) => bus.number === number)?.end;
+    expect(end("156", "Clementi")).toBe("Clementi interchange");
+    expect(end("53", "Pasir Ris")).toBe("Changi Airport, then back to Bishan interchange");
   });
 
   it("starts each drive near the flat, and draws the nearest major road when it is given", async () => {

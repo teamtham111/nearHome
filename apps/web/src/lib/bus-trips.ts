@@ -1,4 +1,4 @@
-import type { BusLeg, BusTrip } from "@/lib/flat-maps-types";
+import type { AreaBus, BusLeg, BusTrip } from "@/lib/flat-maps-types";
 import { busLine, servicesByStop, stops, type BusService } from "@/lib/map-network";
 import { encodeLine, metresBetween, type LonLat } from "@/lib/polyline";
 
@@ -80,41 +80,43 @@ const ahead = cache((service: BusService) => {
   return next;
 });
 
+/** Every bus from a stop to each area ahead of it, with the wait. */
+function ridesFrom(code: string) {
+  return (servicesByStop().get(code) ?? []).flatMap(([service, from]) => {
+    const wait = waitFor(service);
+    return wait === null ? [] : [...ahead(service)[from]].map(([area, to]) => ({ area, ride: { service, from, to, minutes: wait + clock(service)[to] - clock(service)[from] } }));
+  });
+}
+
 const onwards = new Map<string, Map<number, Onward>>();
 /** The quickest single bus from a stop to each area, with the wait. */
 function onwardFrom(code: string) {
   let best = onwards.get(code);
   if (!best) {
     onwards.set(code, (best = new Map()));
-    for (const [service, from] of servicesByStop().get(code) ?? []) {
-      const wait = waitFor(service);
-      if (wait === null) continue;
-      for (const [area, to] of ahead(service)[from]) {
-        const minutes = wait + clock(service)[to] - clock(service)[from];
-        if (minutes < (best.get(area)?.minutes ?? Infinity)) best.set(area, { service, from, to, minutes });
-      }
-    }
+    for (const { area, ride } of ridesFrom(code)) if (ride.minutes < (best.get(area)?.minutes ?? Infinity)) best.set(area, ride);
   }
   return best;
 }
 
 interface Found { minutes: number; rides: Ride[] }
-export interface AreaReach { name: string; at: LonLat; walk: number | null; direct: Found | null; change: Found | null }
+/** `buses` are all the direct buses, each at its quickest, and `direct` is the quickest of them. */
+export interface AreaReach { name: string; at: LonLat; walk: number | null; buses: Onward[]; direct: Found | null; change: Found | null }
 
 /** The quickest trip to each area from these stops: on one bus, and with a change at the stop where you get off. */
 export function areasReached(home: LonLat, board: string[]): AreaReach[] {
-  const direct = new Map<number, Found>();
+  const direct = AREAS.map(() => new Map<string, Onward>());
   const change = new Map<number, Found>();
-  const keep = (into: Map<number, Found>, area: number, found: Found) => {
-    if (found.minutes <= MAX_TRIP && found.minutes < (into.get(area)?.minutes ?? Infinity)) into.set(area, found);
-  };
   // The soonest you can be at each stop on one bus.
   const soonest = new Map<string, { minutes: number; ride: Ride }>();
   for (const code of board) {
     const stop = stops().get(code);
     if (!stop) continue;
     const walk = walkTo(home, stop.at);
-    for (const [area, { minutes, ...ride }] of onwardFrom(code)) keep(direct, area, { minutes: walk + minutes, rides: [ride] });
+    for (const { area, ride } of ridesFrom(code)) {
+      const minutes = walk + ride.minutes;
+      if (minutes <= MAX_TRIP && minutes < (direct[area].get(ride.service.number)?.minutes ?? Infinity)) direct[area].set(ride.service.number, { ...ride, minutes });
+    }
     for (const [service, from] of servicesByStop().get(code) ?? []) {
       const wait = waitFor(service);
       if (wait === null) continue;
@@ -125,25 +127,29 @@ export function areasReached(home: LonLat, board: string[]): AreaReach[] {
     }
   }
   for (const [code, first] of soonest) {
-    for (const [area, { minutes, ...ride }] of onwardFrom(code)) {
-      if (ride.service.number !== first.ride.service.number) keep(change, area, { minutes: first.minutes + minutes, rides: [first.ride, ride] });
+    for (const [area, ride] of onwardFrom(code)) {
+      const minutes = first.minutes + ride.minutes;
+      if (ride.service.number !== first.ride.service.number && minutes <= MAX_TRIP && minutes < (change.get(area)?.minutes ?? Infinity)) change.set(area, { minutes, rides: [first.ride, ride] });
     }
   }
   return AREAS.map(([name, at], index) => {
     const walk = walkTo(home, at);
-    return { name, at, walk: walk <= NEARBY_WALK ? walk : null, direct: direct.get(index) ?? null, change: change.get(index) ?? null };
+    const buses = [...direct[index].values()].sort((a, b) => a.minutes - b.minutes);
+    return { name, at, walk: walk <= NEARBY_WALK ? walk : null, buses, direct: buses[0] ? { minutes: buses[0].minutes, rides: [buses[0]] } : null, change: change.get(index) ?? null };
   });
 }
 
-/** How many areas are within this many minutes, on foot, by direct bus or with one change. */
-export const countWithin = (reach: AreaReach[], limit: number) => reach.filter(({ walk, direct, change }) => walk !== null || [direct, change].some((found) => found && Math.round(found.minutes) <= limit)).length;
+/** How many areas are within this many minutes, on foot or by bus. Allowing a change only ever adds to the direct count. */
+export const countWithin = (reach: AreaReach[], limit: number, changes: 0 | 1) => reach.filter(({ walk, direct, change }) => walk !== null || [direct, changes ? change : null].some((found) => found && Math.round(found.minutes) <= limit)).length;
 
-/** The trips as the map needs them. A change slower than the direct bus is left out. */
-export function busTrips(home: LonLat, board: string[], stopName: (code: string) => string): BusTrip[] {
+/** The trips as the map needs them. A change slower than the direct bus is left out. `busEnd` says where a bus ends up, from its remaining stops. */
+export function busTrips(home: LonLat, board: string[], stopName: (code: string) => string, busEnd: (stops: string[]) => string): BusTrip[] {
   const leg = ({ service, from, to }: Ride): BusLeg => ({ bus: service.number, to: stopName(service.stops[to]), at: stops().get(service.stops[to])!.at, line: encodeLine(busLine(service.stops.slice(from, to + 1))) });
   const trip = (found: Found | null) => found && { minutes: Math.round(found.minutes), legs: found.rides.map(leg) };
-  return areasReached(home, board).map(({ name, at, walk, direct, change }) => ({
+  const areaBus = ({ service, from, to, minutes }: Onward): AreaBus => ({ number: service.number, minutes: Math.round(minutes), end: busEnd(service.stops.slice(from + 1)), line: encodeLine(busLine(service.stops.slice(from, to + 1))) });
+  return areasReached(home, board).map(({ name, at, walk, buses, direct, change }) => ({
     name, at, walk: walk === null ? null : Math.max(1, Math.round(walk)),
+    buses: walk !== null ? [] : buses.map(areaBus),
     ways: walk !== null ? [] : [trip(direct), !direct || (change && change.minutes < direct.minutes) ? trip(change) : null].flatMap((way) => way ?? []),
   }));
 }

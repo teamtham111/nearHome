@@ -108,7 +108,7 @@ function ValueSample({ name, estimate, leaseYears, playing }: { name: string; es
 }
 
 const pick = (measures: typeof TRANSPORT_MEASURES, keys: string[]) => measures.filter((measure) => keys.includes(measure.key));
-const TRANSPORT_ROWS = pick(TRANSPORT_MEASURES, ["pt_access_cost_minutes", "pt_direct_bus_corridors", "pt_mrt_stations_within_30_min"]);
+const TRANSPORT_ROWS = pick(TRANSPORT_MEASURES, ["pt_access_cost_minutes", "pt_direct_bus_areas_within_60_min", "pt_mrt_stations_within_30_min"]);
 
 export function FeatureCards() {
   const { comparison, session } = useMemo(() => buildResultsPreview("BOTH"), []);
@@ -134,12 +134,12 @@ export function FeatureCards() {
       <div className="nh-features">
         <FeatureCard
           title="Public transport"
-          intro="How soon you’re on a train or bus, and how far it takes you. Buses that run along the same road count as one corridor, so you see how many areas you can reach, not how many bus numbers."
+          intro="How soon you’re on a train or bus, and how far it takes you. We count the well-known areas you can reach by direct bus, not how many bus numbers stop nearby."
           note="Also ranked: areas with one bus change, and your backup if the usual stop is down."
         >
           {() => (
             <>
-              <TransportScene areas={measurementFor(first, "pt_direct_bus_corridors")?.value ?? 0} stations={measurementFor(first, "pt_mrt_stations_within_30_min")?.value ?? 0} />
+              <TransportScene areas={measurementFor(first, "pt_direct_bus_areas_within_60_min")?.value ?? 0} stations={measurementFor(first, "pt_mrt_stations_within_30_min")?.value ?? 0} />
               <RankedMeasures flats={flats} benchmarks={benchmarks} measures={TRANSPORT_MEASURES} rows={TRANSPORT_ROWS} />
             </>
           )}

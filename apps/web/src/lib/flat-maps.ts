@@ -2,7 +2,7 @@ import { directCorridors, sharedInterval } from "@/lib/bus-corridors";
 import { busTrips } from "@/lib/bus-trips";
 import { hdbBlock } from "@/lib/check-a-place";
 import type { DrivingFlat, DrivingRoute, EntryWay, SalesFlat, SchoolsFlat, TransportFlat } from "@/lib/flat-maps-types";
-import { buildings, busLine, drivesFrom, nearestJunction, stationNamed, stations, stops, trainRides, type BusStop, type Station } from "@/lib/map-network";
+import { buildings, drivesFrom, nearestJunction, stationNamed, stations, stops, trainRides, type BusStop, type Station } from "@/lib/map-network";
 import type { AmenityData } from "@/lib/nearby-amenities";
 import { encodeLine, metresBetween, type LonLat } from "@/lib/polyline";
 
@@ -11,7 +11,6 @@ export const WALK_DETOUR = 1.3;
 export const WALK_SPEED = 80;
 export const walkMinutes = (a: LonLat, b: LonLat) => (metresBetween(a, b) * WALK_DETOUR) / WALK_SPEED;
 
-const COVERAGE_WALK_METRES = 400;
 const MAX_STOP_WALK = 10;
 const MAX_STATION_WALK = 20;
 const STATION_ENTRY = 2;
@@ -34,37 +33,17 @@ function areaOf(stop: BusStop): string {
   return metresBetween(station.at, stop.at) <= 1500 ? station.name : inFull(stop.road).replace(/ Avenue \d+$/, "");
 }
 
-const listed = (names: string[]) => (names.length < 3 ? names.join(" and ") : `${names[0]}, ${names[1]} and ${names.length - 2} more`);
-
-const byNumber = (a: { number: string }, b: { number: string }) => a.number.localeCompare(b.number, "en", { numeric: true });
-
-function busAreas(home: LonLat, corridors: ReturnType<typeof directCorridors>): TransportFlat["areas"] {
-  const areas = corridors.map((group) => {
-    const longest = new Map<string, (typeof group)[number]>();
-    for (const ride of group) {
-      const known = longest.get(ride.service.number);
-      if (!known || ride.stops.length > known.stops.length) longest.set(ride.service.number, ride);
-    }
-    const buses = [...longest.values()].map((ride) => {
-      const placed = ride.stops.flatMap((code) => stops().get(code) ?? []);
-      const away = (stop: BusStop) => metresBetween(stop.at, home);
-      const furthest = placed.reduce((far, stop) => (away(stop) > away(far) ? stop : far));
-      const last = placed[placed.length - 1];
-      // A loop comes back near the flat, so name the place where it turns back.
-      const loop = away(last) < 1500 && away(furthest) >= 1500;
-      const tip = loop ? furthest : last;
-      return { number: ride.service.number, every: ride.service.every, partDay: ride.service.partDay, to: areaOf(tip), end: stopName(last), loop, tip: tip.at, km: away(tip) / 1000, line: encodeLine(busLine(ride.stops)) };
-    }).sort(byNumber);
-    const ends = new Map<string, number>();
-    for (const bus of buses) ends.set(bus.to, (ends.get(bus.to) ?? 0) + 1);
-    const order = [...ends].sort((a, b) => b[1] - a[1] || Math.max(...buses.filter((bus) => bus.to === b[0]).map((bus) => bus.km)) - Math.max(...buses.filter((bus) => bus.to === a[0]).map((bus) => bus.km)));
-    return { name: listed(order.map(([name]) => name)), buses };
-  });
-  // Two groups can end at the same place by different roads: tell them apart by a bus.
-  const names = areas.map((area) => area.name);
-  return areas
-    .map((area) => (names.filter((name) => name === area.name).length > 1 ? { ...area, name: `${area.name} (bus ${area.buses[0].number})` } : area))
-    .sort((a, b) => b.buses.length - a.buses.length || a.name.localeCompare(b.name));
+/** Where a bus ends up, from the stops left on its route. A plain stop also says which area it is in. */
+function busEnd(home: LonLat, codes: string[]): string {
+  const placed = codes.flatMap((code) => stops().get(code) ?? []);
+  const away = (stop: BusStop) => metresBetween(stop.at, home);
+  const furthest = placed.reduce((far, stop) => (away(stop) > away(far) ? stop : far));
+  const last = placed[placed.length - 1];
+  const end = stopName(last);
+  // A loop comes back near the flat, so name the place where it turns back.
+  if (away(last) < 1500 && away(furthest) >= 1500) return `${areaOf(furthest)}, then back to ${end}`;
+  const text = / (interchange|terminal)$/.test(end) || end.includes(areaOf(last)) ? end : `${end}, ${areaOf(last)}`;
+  return text[0].toUpperCase() + text.slice(1);
 }
 
 /** Ways into the network, costed the way the ranking does it: walking counts 1.25 times and waiting 1.5 times. */
@@ -92,21 +71,16 @@ const stopsNear = (home: LonLat, metres: number) => [...stops().values()].filter
 export const tripStops = (home: LonLat) => stopsNear(home, (MAX_STOP_WALK * WALK_SPEED) / WALK_DETOUR).map((stop) => stop.code);
 
 export interface TransportQuery {
-  /** Bus stops the ranking measured within 400 m, when it has. */
-  stops?: string[];
   /** The station the ranking starts train rides from, when it has one. */
   station?: string;
 }
 
 export function transportFlat(home: LonLat, query: TransportQuery = {}): TransportFlat {
   const near = stopsNear(home, 1100);
-  const board = query.stops ?? stopsNear(home, COVERAGE_WALK_METRES / WALK_DETOUR).map((stop) => stop.code);
-  const corridors = directCorridors(board);
   const station = (query.station && stationNamed(query.station)) || nearest(home, stations());
   return {
     at: home,
-    areas: busAreas(home, corridors),
-    trips: busTrips(home, tripStops(home), (code) => stopName(stops().get(code)!)),
+    trips: busTrips(home, tripStops(home), (code) => stopName(stops().get(code)!), (codes) => busEnd(home, codes)),
     ways: estimatedWays(home),
     spots: {
       ...Object.fromEntries(near.map((stop) => [stop.code, { at: stop.at, name: stopName(stop) }])),

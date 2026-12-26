@@ -103,8 +103,8 @@ export function MethodologyWalkthrough() {
         <p className="nh-method-question">Each line is measured for every HDB block in Singapore and ranked on its own. The headline &ldquo;Top X%&rdquo; for public transport is the average of the five.</p>
         <MeasureTable rows={[
           ["Walking and waiting time to your quickest bus or train", "walk plus typical wait", "min", "Shorter is better"],
-          ["Areas you can reach by direct bus", "different bus corridors", "count", "More is better"],
-          ["Areas within 60 min by bus, changing once at most", "out of 32 well-known areas, with walking and waiting", "count", "More is better"],
+          ["Areas within 60 min by direct bus", "out of 32 well-known areas, with walking and waiting", "count", "More is better"],
+          ["Areas within 60 min by bus, changing once at most", "the same 32 areas, so never fewer than by direct bus", "count", "More is better"],
           ["Stations within 30 min by train", "", "count", "More is better"],
           ["Walking and waiting time if your usual stop is down", "best route that doesn't share your usual stop or line", "min", "Shorter is better"],
         ]} />
@@ -122,7 +122,7 @@ export function MethodologyWalkthrough() {
 
       <section id="schools-rings" className="nh-method-section nh-mw" aria-labelledby="schools-rings-heading">
         <h2 id="schools-rings-heading">Schools near each flat</h2>
-        <p className="nh-method-question">Each flat sits in the middle of two rings, 1 km and 2 km. The dots are schools from the MOE school list, placed by direction and distance. Your school is the orange dot.</p>
+        <p className="nh-method-question">Each flat sits in the middle of two rings, 1 km and 2 km. The dots are schools from the MOE school list, placed by direction and distance. Your school is the star.</p>
         <p>Distances are straight-line. Living within 1 or 2 km doesn&apos;t guarantee a place, so check MOE&apos;s registration rules. Schools are not ranked across Singapore.</p>
       </section>
 

@@ -73,6 +73,25 @@ const hops = once(() => new Map(rows(raw.hops).map((row) => {
   return [`${from} ${to}`, line] as const;
 })));
 
+/** How long a detour off the road and back can be and still be left out of a bus's line. */
+const SPUR_METRES = 800;
+
+/** Drops short trips into a side road and back to the same point, which would draw as a knot. */
+function withoutSpurs(line: LonLat[]): LonLat[] {
+  const kept: LonLat[] = [];
+  for (const at of line) {
+    let back = kept.length - 1;
+    let metres = back >= 0 ? metresBetween(kept[back], at) : 0;
+    while (back >= 0 && metres <= SPUR_METRES && (kept[back][0] !== at[0] || kept[back][1] !== at[1])) {
+      if (back > 0) metres += metresBetween(kept[back - 1], kept[back]);
+      back -= 1;
+    }
+    if (back >= 0 && metres <= SPUR_METRES) kept.length = back + 1;
+    else kept.push(at);
+  }
+  return kept;
+}
+
 /** The roads a bus follows through these stops. */
 export function busLine(codes: string[]): LonLat[] {
   const placed = codes.filter((code) => stops().has(code));
@@ -81,7 +100,7 @@ export function busLine(codes: string[]): LonLat[] {
     const hop = hops().get(`${placed[i - 1]} ${placed[i]}`);
     line.push(...(hop ? decodeLine(hop) : [stops().get(placed[i])!.at]));
   }
-  return line;
+  return withoutSpurs(line);
 }
 
 /* ----------------------------------------------------------------- trains */

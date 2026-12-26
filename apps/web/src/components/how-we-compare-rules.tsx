@@ -76,7 +76,7 @@ function SchoolRings() {
 
 function CorridorDiagram() {
   return (
-    <svg className="nh-hw-diagram" viewBox="0 0 520 200" role="img" aria-label="Buses 52, 88 and 162 run along the same road to Toa Payoh and count as one corridor. Bus 410 goes to Ang Mo Kio and is a second corridor. The flat reaches 2 areas by direct bus, not 4.">
+    <svg className="nh-hw-diagram" viewBox="0 0 520 200" role="img" aria-label="Buses 52, 88 and 162 run along the same road to Toa Payoh and count as one corridor. Bus 410 goes to Ang Mo Kio and is a second corridor. The stop has 2 corridors, not 4.">
       <rect x="20" y="88" width="18" height="26" rx="2" fill="#182e2b" />
       <text x="29" y="132" fontSize="12" fill="#182e2b" textAnchor="middle">Home</text>
       <path d="M40 100H82" stroke="#8f948c" strokeDasharray="3 3" />
@@ -94,7 +94,7 @@ function CorridorDiagram() {
       <text x="200" y="142" fontSize="11" fill="#0f342e">Bus 410</text>
       <text x="200" y="166" fontSize="11" fill="#0f342e" fontWeight="600">Corridor 2</text>
       <text x="410" y="154" fontSize="12" fill="#182e2b">To Ang Mo Kio</text>
-      <text x="20" y="194" fontSize="12" fill="#586761">This flat reaches 2 areas by direct bus, not 4.</text>
+      <text x="20" y="194" fontSize="12" fill="#586761">This stop has 2 bus corridors, not 4.</text>
     </svg>
   );
 }
@@ -231,8 +231,8 @@ export function HowWeCompareRules() {
         <h3 className="nh-hw-sub">Public transport</h3>
         <dl className="nh-method-terms nh-hw-terms">
           <dt>Walking and waiting time to your quickest bus or train</dt><dd>The easiest of three ways in: walk to a bus corridor, walk to a station, or take a feeder bus to a station. Typical wait is half the gap between buses at the morning peak.</dd>
-          <dt>Areas you can reach by direct bus</dt><dd>Different bus corridors you can ride without changing, from every stop within a 400 m walk (about 5 minutes). A corridor only counts if its buses come at least every 15 minutes at the morning peak.</dd>
-          <dt>Areas within 60 min by bus, changing once at most</dt><dd>How many of 32 well-known areas around Singapore you can reach, counting the walk and the waits. You start from any stop within a 10 min walk and change at the stop where you get off. Areas within a 15 min walk count too.</dd>
+          <dt>Areas within 60 min by direct bus</dt><dd>How many of 32 well-known areas around Singapore one bus takes you to, counting the walk and the wait. You start from any stop within a 10 min walk, and each area counts once however many buses go there. Areas within a 15 min walk count too.</dd>
+          <dt>Areas within 60 min by bus, changing once at most</dt><dd>The same areas, stops and time limit, but you may change once, at the stop where you get off. So this is never fewer than the areas by direct bus.</dd>
           <dt>Stations within 30 min by train</dt><dd>MRT and LRT stations you can reach within 30 minutes on the train.</dd>
           <dt>Walking and waiting time if your usual stop is down</dt><dd>The best way in that uses a different stop or station and a different bus corridor or rail line.</dd>
         </dl>

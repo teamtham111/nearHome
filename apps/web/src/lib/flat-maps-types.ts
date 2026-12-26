@@ -2,18 +2,14 @@ import type { LonLat } from "@/lib/polyline";
 
 /* What /api/maps answers. Lines and dots are encoded polylines, to keep the answer small. */
 
+/** A direct bus to an area. */
 export interface AreaBus {
   number: string;
-  every: number | null;
-  partDay: boolean;
-  /** The area this bus takes you to, and where its line is labelled. */
-  to: string;
-  /** Its last stop. */
+  /** With the walk and the wait. */
+  minutes: number;
+  /** Where it ends up, or where a loop turns back. */
   end: string;
-  /** Whether it turns back at `to` and ends near the flat. */
-  loop: boolean;
-  tip: LonLat;
-  km: number;
+  /** The road it takes to the area. */
   line: string;
 }
 
@@ -26,6 +22,8 @@ export interface BusTrip {
   at: LonLat;
   /** Minutes on foot, when it is close enough to walk. It then has no buses. */
   walk: number | null;
+  /** Every direct bus, quickest first. */
+  buses: AreaBus[];
   /** On one bus, then with one change if that is quicker or the only way. Minutes include the walk and the waits. */
   ways: Array<{ minutes: number; legs: BusLeg[] }>;
 }
@@ -47,7 +45,6 @@ export interface EntryWay {
 
 export interface TransportFlat {
   at: LonLat;
-  areas: Array<{ name: string; buses: AreaBus[] }>;
   trips: BusTrip[];
   ways: EntryWay[];
   spots: Record<string, { at: LonLat; name: string }>;

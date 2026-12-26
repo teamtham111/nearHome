@@ -3,6 +3,19 @@
 Project changes are recorded newest first. Each entry uses the local timestamp
 and briefly describes the files or behavior changed.
 
+## 2026-12-27 01:15:00 +08:00 (Asia/Singapore)
+
+- "Direct buses" and "Areas with one bus change" now count the same 32 well-known
+  areas, from the same stops and within the same time, so the count with a change
+  can never be lower than the direct one. Every HDB block was checked. Both have
+  the 30, 45, 60 or 90 min choice, are ranked for each time, and the 60 min counts
+  are used in the public transport score. Publish the benchmarks before the web.
+- Tapping an area under "Direct buses" shows each bus, its last stop and the time.
+- "Nearest major road" and "Peak hour" have an "i" that explains them.
+- A school the buyer chose is marked with a star instead of another colour.
+- Bus lines no longer draw a knot where a bus turns into a side road and back.
+- `backup_roads paths` fills in the usual drives that were saved without a path.
+
 ## 2026-12-26 18:30:00 +08:00 (Asia/Singapore)
 
 - Nearby amenities can read its places from the database (`amenity_datasets`),

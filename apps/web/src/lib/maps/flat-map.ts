@@ -2,6 +2,7 @@ import type { LayerSpecification, Map as MapLibreMap, Marker } from "maplibre-gl
 
 import { GROUND, HALO, INK, MAP_CREDIT, MAP_FONT, ROAD_EDGES, ROAD_LINES, STREET_NAMES, byZoom, lineOf, loadMapLibre, mapStyle, pointAt, prefersStill, setData } from "@/lib/maps/map-style";
 import type { LonLat } from "@/lib/polyline";
+import { starPath } from "@/lib/star";
 
 /** What the street map draws for one flat and one measure. */
 export interface Picture {
@@ -16,7 +17,8 @@ export interface Picture {
   tags?: Array<{ at: LonLat; text: string; colour: string; order?: number }>;
   /** Circles around the flat, in metres. */
   rings?: number[];
-  pins?: Array<{ at: LonLat; text: string; colour: string; on?: boolean }>;
+  /** A `star` pin is a star instead of a circle. */
+  pins?: Array<{ at: LonLat; text: string; colour: string; on?: boolean; star?: boolean }>;
   /** What must be in view, besides the flat. */
   fit: LonLat[];
   /** How the view leaves room around that: tags need the most. */
@@ -45,7 +47,8 @@ const LAYERS: LayerSpecification[] = [
   { id: "numbers", type: "symbol", source: "numbers", layout: { "symbol-placement": "line", "symbol-spacing": 170, "text-field": ["get", "text"], "text-font": MAP_FONT, "text-size": 13, "text-rotation-alignment": "viewport", "icon-rotation-alignment": "viewport", ...PILL, "icon-text-fit-padding": [1, 3, 1, 3] } as never, paint: { "text-color": "#fff" } },
   { id: "tag-dots", type: "circle", source: "tags", paint: { "circle-radius": 5.5, "circle-color": "#fff", "circle-stroke-color": colour, "circle-stroke-width": 3 } },
   { id: "tags", type: "symbol", source: "tags", layout: { "text-field": ["get", "text"], "text-font": MAP_FONT, "text-size": 13.5, "text-max-width": 14, "text-variable-anchor": ["left", "right", "bottom", "top", "bottom-left", "bottom-right", "top-left", "top-right"], "text-radial-offset": 1.1, "text-justify": "auto", "symbol-sort-key": ["get", "order"], ...PILL } as never, paint: { "text-color": "#fff" } },
-  { id: "pins", type: "circle", source: "pins", layout: { "circle-sort-key": ["get", "order"] }, paint: { "circle-radius": on(17, 13), "circle-color": colour, "circle-stroke-color": on(INK, "#fff"), "circle-stroke-width": on(3, 2) } },
+  { id: "pins", type: "circle", source: "pins", filter: ["!", ["get", "star"]], layout: { "circle-sort-key": ["get", "order"] }, paint: { "circle-radius": on(17, 13), "circle-color": colour, "circle-stroke-color": on(INK, "#fff"), "circle-stroke-width": on(3, 2) } },
+  { id: "pin-stars", type: "symbol", source: "pins", filter: ["get", "star"], layout: { "icon-image": ["concat", "star ", ["get", "colour"], on(" on", "")] as never, "icon-size": on(1.2, 1), "icon-allow-overlap": true, "icon-ignore-placement": true, "symbol-sort-key": ["get", "order"] } },
   { id: "pin-text", type: "symbol", source: "pins", layout: { "text-field": ["get", "text"], "text-font": MAP_FONT, "text-size": 14, "text-allow-overlap": true, "symbol-sort-key": ["get", "order"] }, paint: { "text-color": "#fff" } },
   // Keeps other labels off the flat, which is an HTML marker the map doesn't know about.
   { id: "home", type: "symbol", source: "home", layout: { "icon-image": "blank", "icon-allow-overlap": true } },
@@ -137,6 +140,26 @@ function addPill(map: MapLibreMap, fill: string) {
   map.addImage(fill, pen.getImageData(0, 0, 24, 24), { pixelRatio: 2, stretchX: [[9, 15]], stretchY: [[9, 15]], content: [5, 4, 19, 20] });
 }
 
+/** A star in this colour with a white edge, or a dark one while it is picked. */
+function addStar(map: MapLibreMap, fill: string) {
+  for (const [name, edge] of [[`star ${fill}`, "#fff"], [`star ${fill} on`, INK]] as const) {
+    if (map.hasImage(name)) continue;
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = 96;
+    const pen = canvas.getContext("2d");
+    if (!pen) return;
+    pen.translate(48, 50);
+    pen.lineJoin = "round";
+    pen.lineWidth = 8;
+    pen.strokeStyle = edge;
+    pen.fillStyle = fill;
+    const star = new Path2D(starPath(41));
+    pen.stroke(star);
+    pen.fill(star);
+    map.addImage(name, pen.getImageData(0, 0, 96, 96), { pixelRatio: 2 });
+  }
+}
+
 function padding({ room, routes }: Picture, small: boolean) {
   if (room === "areas") return { top: 44, bottom: 44, left: small ? 76 : 110, right: small ? 76 : 130 };
   if (room === "rings") return { top: 14, bottom: 26, left: small ? 26 : 60, right: small ? 26 : 60 };
@@ -182,9 +205,10 @@ export class FlatMap {
     house.className = "nh-map-home";
     house.innerHTML = `<svg viewBox="-11 -11 22 22" aria-hidden="true"><path d="M-9 8v-9l9-8 9 8v9z" fill="${INK}" stroke="#fff" stroke-width="2"/></svg>`;
     this.marker = new maplibre.Marker({ element: house }).setLngLat(home).addTo(map);
-    map.on("click", "pins", (event) => { const index = event.features?.[0]?.properties.index; if (typeof index === "number") this.onPin(index); });
-    map.on("mouseenter", "pins", () => { map.getCanvas().style.cursor = "pointer"; });
-    map.on("mouseleave", "pins", () => { map.getCanvas().style.cursor = ""; });
+    const shapes = ["pins", "pin-stars"];
+    map.on("click", shapes, (event) => { const index = event.features?.[0]?.properties.index; if (typeof index === "number") this.onPin(index); });
+    map.on("mouseenter", shapes, () => { map.getCanvas().style.cursor = "pointer"; });
+    map.on("mouseleave", shapes, () => { map.getCanvas().style.cursor = ""; });
     map.on("load", () => {
       map.addImage("blank", { width: 34, height: 34, data: new Uint8Array(34 * 34 * 4) });
       this.loaded = true;
@@ -197,6 +221,7 @@ export class FlatMap {
     if (!map || !picture) return;
     const { home, routes = [], numbers = [], dots = [], walks = [], tags = [], rings = [], pins = [] } = picture;
     for (const { colour: fill } of [...numbers, ...tags]) addPill(map, fill);
+    for (const pin of pins) if (pin.star) addStar(map, pin.colour);
     const small = map.getContainer().clientWidth < 500;
     const circles = rings.map((metres) => ring(home, metres));
     setData(map, "dots", dots.map((dot) => pointAt(dot.at, { colour: dot.colour })));
@@ -205,7 +230,7 @@ export class FlatMap {
     setData(map, "walks", walks.map((walk) => lineOf(walk.line, { colour: walk.colour })));
     setData(map, "numbers", numbers.map((number) => lineOf(number.line, { text: number.text, colour: number.colour })));
     setData(map, "tags", tags.map((tag) => pointAt(tag.at, { text: tag.text, colour: tag.colour, order: tag.order ?? 0 })));
-    setData(map, "pins", pins.map((pin, index) => pointAt(pin.at, { index, text: pin.text, colour: pin.colour, on: Boolean(pin.on), order: pin.on ? 99 : -index })));
+    setData(map, "pins", pins.map((pin, index) => pointAt(pin.at, { index, text: pin.text, colour: pin.colour, on: Boolean(pin.on), star: Boolean(pin.star), order: pin.on ? 99 : pin.star ? 1 : -index })));
     setData(map, "home", [pointAt(home)]);
     setData(map, "towns", TOWNS.filter(([name]) => !tags.some((tag) => tag.text.includes(name))).map(([text, lon, lat]) => pointAt([lon, lat], { text })));
     this.marker?.setLngLat(home);

@@ -49,12 +49,11 @@ export function backupWay(ways: EntryWay[]): EntryWay | null {
   return others.find((way) => way.id !== usual.id && way.lines.length > 0 && !way.lines.some((line) => usual.lines.includes(line))) ?? null;
 }
 
-/** The bus stops the ranking counts direct buses from, and the station it starts train rides at. */
-export function rankedStarts(rollup: ModelRollupData | undefined): { stops?: string[]; station?: string } {
+/** The station the ranking starts train rides at. */
+export function rankedStart(rollup: ModelRollupData | undefined): { station?: string } {
   const { value } = component(rollup, "access");
-  const stops = rows(value.walkable_bus_stops).filter((stop) => (number(stop.walk_distance_metres) ?? Infinity) <= 400).flatMap((stop) => text(stop.bus_stop_code) ?? []);
   const station = text(row(value.primary_rail_entry).station_name);
-  return { ...(Array.isArray(value.walkable_bus_stops) ? { stops: [...new Set(stops)].slice(0, 60) } : {}), ...(station ? { station } : {}) };
+  return station ? { station } : {};
 }
 
 /** "UPPER SERANGOON ROAD" becomes "Upper Serangoon Road"; "PIE" stays. */

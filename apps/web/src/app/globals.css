@@ -2349,11 +2349,15 @@ button.nh-mp-item:focus-visible { outline: 3px solid var(--warn-mid); outline-of
 .nh-mp-item.is-place .nh-mp-buses { grid-column: 3; justify-content: flex-end; margin-top: 0; }
 .nh-mp-ends { display: grid; gap: 7px; padding: 6px 12px 12px 49px; }
 .nh-mp-ends li { display: grid; grid-template-columns: 52px minmax(0, 1fr); gap: 10px; align-items: baseline; color: var(--ink); font-size: 15px; line-height: 1.35; }
+.nh-mp-ends small { display: block; color: var(--muted); font-size: 14px; }
 .nh-mp-ends b { padding: 2px 4px; border-radius: 5px; color: #fff; font-size: 14px; font-weight: 700; text-align: center; }
 .nh-mp-buses svg { width: 14px; height: 14px; }
 .nh-mp-item.is-own { border-radius: 6px; background: #ffc21a; }
 .nh-mp-item.is-own small { color: #3b3000; }
 .nh-mp-mark { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; color: #fff; font-size: 14px; font-weight: 700; }
+.nh-mp-star { width: 38px; height: 38px; margin: -7px -6px -5px; }
+.nh-mp-star text { fill: #fff; font-size: 14px; font-weight: 700; }
+.nh-mp-star.is-key { display: inline-block; width: 18px; height: 18px; margin: 0 4px 0 0; vertical-align: -3px; }
 .nh-mp-mark:empty { width: 16px; height: 16px; margin: 2px 5px; border-radius: 4px; }
 .nh-mp-right { max-width: 190px; text-align: right; }
 .nh-mp-travel { display: grid; grid-template-columns: repeat(3, minmax(0, 210px)); gap: 8px; }

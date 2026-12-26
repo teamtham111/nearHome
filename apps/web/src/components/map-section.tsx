@@ -4,6 +4,7 @@ import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode,
 
 import { BlockIcons, type Tone } from "@/components/result-cards";
 import { toneClass, topBottomLabel } from "@/lib/percentile-labels";
+import { starPath } from "@/lib/star";
 
 /** As wide as .nh-mp-tip, so it stays inside the section. */
 const TIP_WIDTH = 440;
@@ -99,13 +100,18 @@ export function ListAndMap({ list, map, caption }: { list?: { title?: string; bo
   );
 }
 
+/** The buyer's own choice, as on the map. */
+export const Star = ({ colour, children }: { colour: string; children?: ReactNode }) => (
+  <svg className={children ? "nh-mp-star" : "nh-mp-star is-key"} viewBox="-20 -20 40 40" aria-hidden="true"><path d={starPath(19)} fill={colour} />{children && <text y="6" textAnchor="middle">{children}</text>}</svg>
+);
+
 /** One line of a list. With `onPick` it is a button that shows the item on the map. */
-export function Item({ mark, colour, title, note, value, valueNote, below, on, own, onPick }: {
-  mark?: ReactNode; colour?: string; title: ReactNode; note?: ReactNode; value?: ReactNode; valueNote?: ReactNode; below?: ReactNode; on?: boolean; own?: boolean; onPick?: () => void;
+export function Item({ mark, star, colour, title, note, value, valueNote, below, on, own, onPick }: {
+  mark?: ReactNode; star?: boolean; colour?: string; title: ReactNode; note?: ReactNode; value?: ReactNode; valueNote?: ReactNode; below?: ReactNode; on?: boolean; own?: boolean; onPick?: () => void;
 }) {
   const inside = (
     <>
-      <span className="nh-mp-mark" style={{ background: colour ?? "var(--pine)" }} aria-hidden="true">{mark}</span>
+      {star ? <Star colour={colour ?? "var(--pine)"}>{mark}</Star> : <span className="nh-mp-mark" style={{ background: colour ?? "var(--pine)" }} aria-hidden="true">{mark}</span>}
       <span><b>{title}</b>{note && <small>{note}</small>}</span>
       <span className="nh-mp-right"><b>{value}</b>{valueNote && <small>{valueNote}</small>}</span>
       {below}

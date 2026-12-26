@@ -2,7 +2,7 @@ import type { DrivingFlat, SalesFlat, SchoolsFlat, TransportFlat } from "@/lib/f
 import type { LonLat } from "@/lib/polyline";
 
 interface MapRequests {
-  transport: { flat: { stops?: string[]; station?: string }; answer: TransportFlat };
+  transport: { flat: { station?: string }; answer: TransportFlat };
   driving: { flat: { road?: { name: string; at: LonLat } }; answer: DrivingFlat };
   schools: { flat: { chosen?: string[] }; answer: SchoolsFlat };
   sales: { flat: { sales: Array<{ block: string; street: string }> }; answer: SalesFlat };

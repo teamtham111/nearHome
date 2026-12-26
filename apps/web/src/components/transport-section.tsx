@@ -10,7 +10,7 @@ import type { LocationBenchmarks, ModelRollupData } from "@/lib/api";
 import { TRIP_LIMITS, areasBetterThan, type TripLimit } from "@/lib/bus-area-ranks";
 import type { AreaBus, BusTrip, EntryWay, TransportFlat } from "@/lib/flat-maps-types";
 import { measurementFor } from "@/lib/location-benchmarks";
-import { backupWay, measuredWays, rankedStarts } from "@/lib/map-evidence";
+import { backupWay, measuredWays, rankedStart } from "@/lib/map-evidence";
 import { fetchMaps } from "@/lib/map-requests";
 import type { Picture } from "@/lib/maps/flat-map";
 import { AREA_COLOURS, BUS_COLOURS, INK, PINE, WARN_RED } from "@/lib/maps/map-style";
@@ -32,8 +32,13 @@ export function areasWithin(flat: TransportFlat, limit: number) {
   const nearby = flat.trips.filter((trip) => trip.walk !== null);
   const direct = reached.filter(({ way }) => way.legs.length === 1);
   const change = reached.filter(({ way }) => way.legs.length === 2);
-  return { reached, nearby, direct, change, count: nearby.length + reached.length };
+  // Both counts are of the same areas in the same time, so changing buses can only add to the direct count.
+  const directCount = nearby.length + direct.length;
+  return { reached, nearby, direct, change, directCount, count: directCount + change.length };
 }
+
+/** Every direct bus that gets to an area within this time, quickest first. */
+export const busesWithin = (trip: BusTrip, limit: number) => trip.buses.filter((bus) => bus.minutes <= limit);
 
 const NEAREST_INFO = (
   <div>
@@ -42,19 +47,22 @@ const NEAREST_INFO = (
     <p>Walking and waiting count a bit more than their real minutes when we choose, but the page shows the real time.</p>
   </div>
 );
+const BUS_TIMES = "Times are estimates: the walk to the stop, half the usual gap between buses at the morning peak for each bus, and the ride at 17 km/h. The walk at the other end isn't included.";
 const DIRECT_INFO = (
   <div>
-    <p>Each area is a group of buses that go the same way. More areas means more places you can reach without changing.</p>
-    <p>We count every bus stop within a 400 m walk, about 5 minutes. Buses that share at least 70% of the stops ahead, in the same order, count as one area, so several buses down the same road don&apos;t add up.</p>
-    <p>The buses in an area must together come at least every 15 min in the morning peak.</p>
+    <p>We check {AREA_COUNT} well-known areas around Singapore and count the ones a single bus takes you to in the time you choose. Areas within a 15 min walk count too.</p>
+    <p>Buses can leave from any stop within a 10 min walk. An area counts once, however many buses go there.</p>
+    <p>“Areas with one bus change” uses the same areas, stops and times, so it is never lower than this.</p>
+    <p>{BUS_TIMES}</p>
+    <p>Every HDB block is ranked on this count for each time. The overall public transport score uses the 60 min count.</p>
   </div>
 );
 const CHANGE_INFO = (
   <div>
     <p>We check {AREA_COUNT} well-known areas around Singapore and count the ones you can reach by bus in the time you choose, changing once at most. Areas within a 15 min walk count too.</p>
-    <p>Each area is counted once. If a direct bus gets there in time, it counts as direct. “More with one change” is only the extra areas you gain by changing.</p>
+    <p>This starts from the areas you reach by direct bus and adds the ones you gain by changing, so it is never lower than “Direct buses”.</p>
     <p>You start from any bus stop within a 10 min walk and change at the stop where you get off. We don&apos;t count changes that need a walk to another stop.</p>
-    <p>Times are estimates: the walk to the stop, half the usual gap between buses at the morning peak for each bus, and the ride at 17 km/h. The walk at the other end isn&apos;t included.</p>
+    <p>{BUS_TIMES}</p>
     <p>Every HDB block is ranked on this count for each time. The overall public transport score uses the 60 min count.</p>
   </div>
 );
@@ -74,7 +82,7 @@ const BACKUP_INFO = (
 
 type Measure = "first" | "direct" | "change" | "train" | "backup";
 const KEYS: Record<Measure, string> = {
-  first: "pt_access_cost_minutes", direct: "pt_direct_bus_corridors", change: "pt_bus_areas_within_60_min", train: "pt_mrt_stations_within_30_min", backup: "pt_backup_entry_cost_minutes",
+  first: "pt_access_cost_minutes", direct: "pt_direct_bus_areas_within_60_min", change: "pt_bus_areas_within_60_min", train: "pt_mrt_stations_within_30_min", backup: "pt_backup_entry_cost_minutes",
 };
 const OTHER_STOP = "#586761";
 const CHANGE_COLOUR = "#c25a00";
@@ -88,12 +96,6 @@ function minutes(way: EntryWay) {
 
 const byNumber = (a: string, b: string) => a.localeCompare(b, "en", { numeric: true });
 
-/** Where a bus ends up. A loop is named by the place where it turns back, and a plain stop says which area it is in. */
-export function busEnd({ to, end, loop }: Pick<AreaBus, "to" | "end" | "loop">) {
-  if (loop) return `${to}, then back to ${end}`;
-  const text = / (interchange|terminal)$/.test(end) || end.includes(to) ? end : `${end}, ${to}`;
-  return text[0].toUpperCase() + text.slice(1);
-}
 const areaColour = (index: number) => AREA_COLOURS[index % AREA_COLOURS.length];
 
 /** On its own, an area gives each of its buses a colour. */
@@ -115,18 +117,6 @@ export function oncePerStop(ways: EntryWay[]): EntryWay[] {
   return [...stops.values()];
 }
 
-/** Every place the direct buses end up, with the buses that go there. The ranking counts buses that share a route once, so its number can differ. */
-export function busPlaces(areas: TransportFlat["areas"]): TransportFlat["areas"] {
-  const places = new Map<string, Map<string, AreaBus>>();
-  for (const bus of areas.flatMap((area) => area.buses)) {
-    const buses = places.get(bus.to) ?? new Map<string, AreaBus>();
-    if (!buses.has(bus.number)) buses.set(bus.number, bus);
-    places.set(bus.to, buses);
-  }
-  return [...places].map(([name, buses]) => ({ name, buses: [...buses.values()].sort((a, b) => byNumber(a.number, b.number)) }))
-    .sort((a, b) => b.buses.length - a.buses.length || a.name.localeCompare(b.name));
-}
-
 /** Bus stops and train entries for one flat, with where they are. */
 function placedWays(flat: TransportFlat, rollup: ModelRollupData | undefined) {
   const all = measuredWays(rollup) ?? flat.ways;
@@ -137,16 +127,17 @@ function placedWays(flat: TransportFlat, rollup: ModelRollupData | undefined) {
 function transportPicture(measure: Measure, flat: TransportFlat, rollup: ModelRollupData | undefined, picked: string | null, tripLimit: number): Picture {
   const home = flat.at;
   if (measure === "direct") {
-    const shown = busPlaces(flat.areas).map((area, index) => ({ area, index })).filter(({ area }) => !picked || area.name === picked);
-    const buses = shown.flatMap(({ area, index }) => area.buses.map((bus, order) => ({ bus, line: decodeLine(bus.line), lane: picked ? order : index, colour: picked ? busColour(index, area.buses, order) : areaColour(index) })));
+    const shown = areasWithin(flat, tripLimit).direct.map(({ trip }, index) => ({ trip, index })).filter(({ trip }) => !picked || trip.name === picked);
+    // One line an area, by its quickest bus. A picked area shows every bus that goes there.
+    const buses = shown.flatMap(({ trip, index }) => {
+      const all = busesWithin(trip, tripLimit);
+      return (picked ? all : all.slice(0, 1)).map((bus, order) => ({ bus, line: decodeLine(bus.line), lane: picked ? order : index, colour: picked ? busColour(index, all, order) : areaColour(index) }));
+    });
     return {
-      home, room: "lines", apart: Boolean(picked), fit: buses.flatMap(({ line }) => line),
+      home, room: picked ? "lines" : "areas", apart: Boolean(picked), fit: [...shown.map(({ trip }) => trip.at), ...buses.flatMap(({ line }) => line)],
       routes: buses.map(({ line, lane, colour }) => ({ line, lane, colour })),
       numbers: picked ? buses.map(({ bus, line, colour }) => ({ line, colour, text: bus.number })) : [],
-      tags: shown.flatMap(({ area, index }) => {
-        const furthest = area.buses.reduce((far, bus) => (bus.km > far.km ? bus : far));
-        return picked || furthest.km >= 1.5 ? [{ at: furthest.tip, text: area.name, colour: areaColour(index), order: -furthest.km }] : [];
-      }),
+      tags: shown.map(({ trip, index }) => ({ at: trip.at, text: trip.name, colour: areaColour(index), order: index })),
     };
   }
   if (measure === "change") {
@@ -183,18 +174,18 @@ function WayItem({ way, name }: { way: EntryWay; name: string }) {
   return <Item title={way.kind === "station" ? `${name} station` : `Bus stop ${name}`} value={`${total} min`} note={way.kind === "station" ? "Train" : undefined} below={way.buses.length > 0 && <BusNumbers buses={[...way.buses].sort(byNumber)} />} valueNote={`${walk} min walk, ${wait} min ${way.kind === "station" ? "to enter" : "wait"}`} />;
 }
 
-/** A place with its bus numbers. Once picked, each bus says where it ends up. */
-function AreaItem({ area, index, on, onPick }: { area: TransportFlat["areas"][number]; index: number; on: boolean; onPick: () => void }) {
+/** An area with its direct buses. Once picked, each bus says where it ends up. */
+function AreaItem({ name, buses, index, on, onPick }: { name: string; buses: AreaBus[]; index: number; on: boolean; onPick: () => void }) {
   return (
     <li>
       <button type="button" className="nh-mp-item is-place" aria-pressed={on} aria-expanded={on} onClick={onPick}>
         <span className="nh-mp-mark" style={{ background: areaColour(index) }} aria-hidden="true" />
-        <span><b>{area.name}</b></span>
-        {!on && <BusNumbers buses={area.buses.map((bus) => bus.number)} label="Buses that go there" />}
+        <span><b>{name}</b><small>About {buses[0].minutes} min</small></span>
+        {!on && <BusNumbers buses={buses.map((bus) => bus.number).sort(byNumber)} label="Buses that go there" />}
       </button>
       {on && (
         <ul className="nh-mp-ends">
-          {area.buses.map((bus, order) => <li key={bus.number}><b style={{ background: busColour(index, area.buses, order) }}>{bus.number}</b><span>{busEnd(bus)}</span></li>)}
+          {buses.map((bus, order) => <li key={bus.number}><b style={{ background: busColour(index, buses, order) }}>{bus.number}</b><span>To {bus.end}<small>About {bus.minutes} min to {name}</small></span></li>)}
         </ul>
       )}
     </li>
@@ -216,21 +207,26 @@ function TripItems({ title, colour, items, picked, onPick }: { title: string; co
   );
 }
 
+const OnFoot = ({ trips }: { trips: BusTrip[] }) => trips.length > 0 && <><h5 className="nh-mp-group">On foot</h5><ul className="nh-mp-items">{trips.map((trip) => <Item key={trip.name} colour={OTHER_STOP} title={trip.name} value={`${trip.walk} min`} note="Walk" />)}</ul></>;
+
 /** The list and the words under the map for one flat and measure. */
 function details(measure: Measure, flat: TransportFlat, rollup: ModelRollupData | undefined, picked: string | null, limit: number, tripLimit: number, onPick: (item: string) => void): { list: { title: string; body: ReactNode } | null; caption: ReactNode } {
   if (measure === "direct") {
-    const places = busPlaces(flat.areas);
-    const area = places.find((item) => item.name === picked);
+    const { direct, nearby, directCount } = areasWithin(flat, tripLimit);
+    const found = direct.find(({ trip }) => trip.name === picked)?.trip;
+    const buses = found ? busesWithin(found, tripLimit) : [];
     return {
-      caption: area ? area.buses.length === 1 ? <>Bus <b>{area.buses[0].number}</b> goes to {busEnd(area.buses[0])}.</> : <><b>{area.buses.length} buses</b> go to {area.name}. Each colour is one bus.</> : <>Where the direct buses end up. Each colour is one place.</>,
+      caption: found ? buses.length === 1 ? <>Bus <b>{buses[0].number}</b> goes to {found.name} in about {buses[0].minutes} min.</> : <><b>{buses.length} buses</b> go to {found.name}. Each colour is one bus.</>
+        : <><b>{direct.length}</b> {direct.length === 1 ? "area" : "areas"} by direct bus within about {tripLimit} min, with walking and waiting. Each line is the quickest bus to that area.</>,
       list: {
-        title: "Where the direct buses go",
-        body: flat.areas.length === 0 ? <p className="nh-mp-hint">No bus stop within a short walk.</p> : (
+        title: "Areas you can reach by direct bus",
+        body: directCount === 0 ? <p className="nh-mp-hint">None of the {AREA_COUNT} areas in this time.</p> : (
           <>
-            <p className="nh-mp-hint">Tap a place to see each bus and its last stop. The number of areas above counts buses that share most of a route once, so it can differ.</p>
+            {direct.length > 0 && <p className="nh-mp-hint">Tap an area to see where each bus ends.</p>}
             <ul className="nh-mp-items">
-              {places.map((item, index) => <AreaItem key={item.name} area={item} index={index} on={item.name === picked} onPick={() => onPick(item.name)} />)}
+              {direct.map(({ trip }, index) => <AreaItem key={trip.name} name={trip.name} buses={busesWithin(trip, tripLimit)} index={index} on={trip.name === picked} onPick={() => onPick(trip.name)} />)}
             </ul>
+            <OnFoot trips={nearby} />
           </>
         ),
       },
@@ -249,7 +245,7 @@ function details(measure: Measure, flat: TransportFlat, rollup: ModelRollupData 
           <>
             <TripItems title="More areas with one change" colour={CHANGE_COLOUR} items={change} picked={picked} onPick={onPick} />
             <TripItems title="By direct bus" colour={PINE} items={direct} picked={picked} onPick={onPick} />
-            {nearby.length > 0 && <><h5 className="nh-mp-group">On foot</h5><ul className="nh-mp-items">{nearby.map((trip) => <Item key={trip.name} colour={OTHER_STOP} title={trip.name} value={`${trip.walk} min`} note="Walk" />)}</ul></>}
+            <OnFoot trips={nearby} />
           </>
         ),
       },
@@ -301,16 +297,17 @@ export function TransportSection({ flats, benchmarks, rollups, open, onOpen, chi
   const [limit, setLimit] = useState(RANKED_LIMIT);
   const [tripLimit, setTripLimit] = useState<TripLimit>(60);
   const [picked, pick] = usePick<string>(`${measure} ${open}`);
-  const requests = flats.map((flat) => ({ address: flat.address, ...rankedStarts(rollups[flat.id]) }));
+  const requests = flats.map((flat) => ({ address: flat.address, ...rankedStart(rollups[flat.id]) }));
   const query = useQuery({ queryKey: ["maps", "transport", requests], queryFn: ({ signal }) => fetchMaps("transport", requests, signal), enabled: near, staleTime: Infinity });
   const flat = query.data?.[open] ?? null;
   const rollup = rollups[flats[open].id];
 
   const measurements = flats.map(({ id }) => measurementFor(benchmarks[id], KEYS[measure]));
-  // Areas with one bus change are counted and ranked here, for the time chosen.
-  const areas = measure === "change" ? flats.map((_, index) => { const item = query.data?.[index]; return item ? areasWithin(item, tripLimit) : null; }) : null;
-  const pcts = areas ? areas.map((item) => (item ? areasBetterThan(item.count, tripLimit) : null)) : measurements.map(nationalPct);
-  const tones = tonesFor(areas ? areas.map((item) => item?.count) : pcts, true);
+  // Areas by bus are counted and ranked here, for the time chosen.
+  const byBus = measure === "direct" || measure === "change" ? measure : null;
+  const areas = byBus ? flats.map((_, index) => { const item = query.data?.[index]; if (!item) return null; const found = areasWithin(item, tripLimit); return { ...found, shown: byBus === "direct" ? found.directCount : found.count }; }) : null;
+  const pcts = areas && byBus ? areas.map((item) => (item ? areasBetterThan(item.shown, tripLimit, byBus) : null)) : measurements.map(nationalPct);
+  const tones = tonesFor(areas ? areas.map((item) => item?.shown) : pcts, true);
   // Only 30 min is ranked. Another time shows each flat's own count, coloured by which flat has more.
   const counts = measure === "train" && limit !== RANKED_LIMIT ? flats.map((_, index) => { const item = query.data?.[index]; return item ? stationsWithin(item, limit).length : null; }) : null;
   const countTones = counts && tonesFor(counts, true);
@@ -330,20 +327,20 @@ export function TransportSection({ flats, benchmarks, rollups, open, onOpen, chi
           {TRAIN_LIMITS.map((minutes) => <button key={minutes} type="button" aria-pressed={minutes === limit} onClick={() => setLimit(minutes)}>{minutes} min</button>)}
         </div>
       )}
-      {measure === "change" && (
+      {byBus && (
         <div className="nh-mp-sort is-limit" role="group" aria-label="Longest whole trip">
           <span>Whole trip up to</span>
           {TRIP_LIMITS.map((minutes) => <button key={minutes} type="button" aria-pressed={minutes === tripLimit} onClick={() => setTripLimit(minutes)}>{minutes} min</button>)}
         </div>
       )}
-      <h4 className="nh-mp-heading">{measure === "train" ? `Stations within ${limit} min by train` : measure === "change" ? `Areas within ${tripLimit} min by bus, changing once at most` : TRANSPORT_MEASURES.find(({ key }) => key === KEYS[measure])?.label}</h4>
+      <h4 className="nh-mp-heading">{measure === "train" ? `Stations within ${limit} min by train` : byBus ? `Areas within ${tripLimit} min by ${byBus === "direct" ? "direct bus" : "bus, changing once at most"}` : TRANSPORT_MEASURES.find(({ key }) => key === KEYS[measure])?.label}</h4>
       <FlatCards flats={flats} open={open} onOpen={onOpen} card={(index) => {
         if (counts && countTones) return { value: counts[index] === null ? "…" : `${counts[index]} stations`, tone: countTones[index], below: <small>Ranked on {RANKED_LIMIT} min only</small> };
         const rank = <RankBelow pct={pcts[index]} tone={tones[index]} />;
         if (!areas) return { value: measureText(measurements[index]), tone: tones[index], below: rank };
         const item = areas[index];
         if (!item) return { value: "…", tone: null };
-        return { value: `${item.count} ${item.count === 1 ? "area" : "areas"}`, tone: tones[index], below: <>{rank}<small>{item.direct.length} direct, {item.change.length} more with one change{item.nearby.length > 0 && `, ${item.nearby.length} on foot`}</small></> };
+        return { value: `${item.shown} ${item.shown === 1 ? "area" : "areas"}`, tone: tones[index], below: <>{rank}<small>{item.direct.length} {byBus === "direct" ? "by direct bus" : `direct, ${item.change.length} more with one change`}{item.nearby.length > 0 && `, ${item.nearby.length} on foot`}</small></> };
       }} />
       <ListAndMap
         list={shown && shown.list && { ...shown.list, title: `${flats[open].name}: ${shown.list.title}` }}
