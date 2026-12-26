@@ -11,7 +11,7 @@ and briefly describes the files or behavior changed.
   New API routes: `POST`, `PUT` and `DELETE` on `/sessions/{id}/trips`. Deploy the
   API before the web.
 - Editing the priorities keeps the trips added on the comparison page.
-- "Give feedback" beside "Save this comparison" opens the rating pop-up.
+- "Feedback" beside "Save this comparison" opens the rating pop-up.
 - The meaning of slow, middle and fast growth is in an "i" on the slider.
 
 ## 2026-12-27 01:15:00 +08:00 (Asia/Singapore)
