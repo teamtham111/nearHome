@@ -2264,7 +2264,7 @@ a.nh-prev:focus-visible { outline: 3px solid var(--pine); outline-offset: 3px; }
 .nh-vc-parts { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 12px; font-size: 14px; }
 .nh-vc-parts dt { color: var(--body); }
 .nh-vc-parts dd { font-weight: 600; text-align: right; }
-.nh-vc-parts dt:has(.nh-vc-lease) { display: flex; flex-wrap: wrap; align-items: center; gap: 0 10px; }
+.nh-vc-parts dt:has(.nh-vc-lease) { display: flex; flex-wrap: wrap; align-items: center; gap: 0 7px; }
 .nh-vc-parts dt:has(.nh-vc-lease) + dd { align-self: center; }
 .nh-vc-lease { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); white-space: nowrap; }
 .nh-vc-lease b { color: var(--ink); font-size: 15px; }
