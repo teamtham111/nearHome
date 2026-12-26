@@ -147,7 +147,7 @@ export function FeatureCards() {
         </FeatureCard>
         <FeatureCard
           title="Driving"
-          intro="How quickly you can get out of the estate and onto a major road, on a normal day, at the morning peak, and by a different route."
+          intro="How quickly you can get out of the estate and onto a major road, on a normal day, at the morning peak, and on a backup route."
           note="Timed along real routes. Being close to a road doesn’t count if there’s no way on."
         >
           {() => (

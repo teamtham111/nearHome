@@ -3,14 +3,13 @@
 import { useState, type CSSProperties, type ReactNode, type RefObject } from "react";
 
 import { BlockIcons, type Tone } from "@/components/result-cards";
-import { topBottomLabel } from "@/lib/percentile-labels";
+import { toneClass, topBottomLabel } from "@/lib/percentile-labels";
 
 export interface MapFlat { id: string; name: string; address: string }
 
 /** Which flat every section has open. */
 export interface OpenFlat { open: number; onOpen: (index: number) => void }
 
-const toneClass = (tone: Tone) => (tone === "better" ? "nh-rc-better" : tone === "worse" ? "nh-rc-worse" : "");
 
 /** The item tapped in a list or on a map. It is dropped when `about` (the flat and measure shown) changes. */
 export function usePick<T>(about: string): [T | null, (item: T) => void] {

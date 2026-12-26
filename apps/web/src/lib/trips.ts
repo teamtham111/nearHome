@@ -1,6 +1,6 @@
 import type { ComparisonResponse } from "@/lib/api";
 
-export type TripTone = "better" | "worse" | "neutral";
+export type TripTone = "better" | "middle" | "worse" | "neutral";
 export type TripValue = { listingId: string; minutes: number | null; tone: TripTone; note: string; share: number };
 export type TripMode = { mode: "PUBLIC_TRANSPORT" | "DRIVING"; label: string; values: TripValue[] };
 export type Trip = { id: string; label: string; address: string | null; dayType: string; time: string; modes: TripMode[]; sources: string[] };
@@ -28,6 +28,7 @@ function readMode(mode: TripMode["mode"], label: string, legs: Leg[], listingIds
   });
   const known = minutes.filter((value): value is number => value !== null);
   const fastest = Math.min(...known);
+  const slowest = Math.max(...known);
   const same = known.every((value) => value === fastest);
   return {
     mode,
@@ -37,7 +38,7 @@ function readMode(mode: TripMode["mode"], label: string, legs: Leg[], listingIds
       if (value === null) return { tone: "neutral", note: "We couldn't time this trip." };
       if (known.length < 2) return { tone: "neutral", note: "" };
       if (same) return { tone: "neutral", note: "Same time" };
-      return value === fastest ? { tone: "better", note: "Fastest" } : { tone: "worse", note: `${value - fastest} min longer` };
+      return value === fastest ? { tone: "better", note: "Fastest" } : { tone: value === slowest ? "worse" : "middle", note: `${value - fastest} min longer` };
     },
   };
 }

@@ -61,7 +61,7 @@ export function MethodologyWalkthrough() {
           <div className="nh-rc-better"><b>{topBottomLabel(68)}</b><BlockIcons betterThanPct={68} tone="better" size="lg" /><small>beats 68%</small></div>
           <div className="nh-rc-worse"><b>{topBottomLabel(41)}</b><BlockIcons betterThanPct={41} tone="worse" size="lg" /><small>beats 41%</small></div>
         </div>
-        <p className="nh-method-note">Green is the better flat on a line and red the weaker. Equal values get no colour.</p>
+        <p className="nh-method-note">Green is the better flat on a line and red the weaker. With three or more flats, amber is in between. Equal values get no colour.</p>
       </section>
 
       <section id="price-space" className="nh-method-section nh-mw" aria-labelledby="price-space-heading">
@@ -116,7 +116,7 @@ export function MethodologyWalkthrough() {
         <MeasureTable rows={[
           ["Drive to the nearest major road", "expressway or major road, at a normal hour", "min", "Shorter is better"],
           ["Extra time at the morning peak", "weekday 8 am compared with 11 am", "min", "Less is better"],
-          ["Extra time if you take a different route", "the best route that avoids most of the usual one", "min", "Less is better"],
+          ["Extra time on your backup route", "the best route that avoids most of the usual one", "min", "Less is better"],
         ]} />
       </section>
 

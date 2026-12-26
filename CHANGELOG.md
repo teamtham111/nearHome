@@ -3,6 +3,15 @@
 Project changes are recorded newest first. Each entry uses the local timestamp
 and briefly describes the files or behavior changed.
 
+## 2026-12-26 11:48:02 +08:00 (Asia/Singapore)
+
+- The "Fair price" section has a shorter name, and its similar sales can be
+  sorted by most recent or by highest price.
+- With three or more flats, results between the best and the weakest are amber
+  instead of black, on every line, card and trip.
+- Driving: "Backup route" is now "Backup route extra time", which is what it
+  measures.
+
 ## 2026-12-26 11:30:38 +08:00 (Asia/Singapore)
 
 - The comparison page now has a map in every section, with the flats as cards

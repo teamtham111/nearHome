@@ -679,6 +679,7 @@ body:has(.nh-demo-topbar) main:has([data-demo-id="comparison-results"]) { paddin
   --pine-on: #d7e6de;
   --better: #1e6b34;
   --better-light: #d6ecd0;
+  --middle: #8f5600;
   --worse: #b3261e;
   --worse-light: #f3d3c8;
   --warn: #a86a12;
@@ -1931,6 +1932,7 @@ body[data-demo-embedded="true"] .nh-landing-why { display: none; }
 
 /* ---- Results page cards (Top X% block icons, fair price range, school rings) ---- */
 .nh-rc-better { color: var(--better); }
+.nh-rc-middle { color: var(--middle); }
 .nh-rc-worse { color: var(--worse); }
 .nh-rc-card { display: grid; gap: 14px; scroll-margin-top: 90px; }
 .nh-rc-title { font-size: 1.25rem; font-weight: 600; color: var(--ink); }
@@ -1941,17 +1943,20 @@ body[data-demo-embedded="true"] .nh-landing-why { display: none; }
 .nh-rc-headline strong { font-family: var(--font-editorial); font-size: 34px; font-weight: 400; line-height: 1; }
 .nh-rc-headline small, .nh-rc-cell small { color: var(--muted); font-size: 12px; }
 .nh-rc-headline.nh-rc-better strong { color: var(--better); }
+.nh-rc-headline.nh-rc-middle strong { color: var(--middle); }
 .nh-rc-headline.nh-rc-worse strong { color: var(--worse); }
-.nh-rc-headline.nh-rc-better, .nh-rc-headline.nh-rc-worse { color: inherit; }
+.nh-rc-headline.nh-rc-better, .nh-rc-headline.nh-rc-middle, .nh-rc-headline.nh-rc-worse { color: inherit; }
 .nh-rc-rows { display: grid; }
 .nh-rc-row { display: grid; grid-template-columns: minmax(160px, 1fr) 2.4fr; gap: 14px; align-items: start; padding: 12px 0; border-top: 1px solid var(--divider); }
 .nh-rc-row-label { color: var(--body); font-size: 14px; font-weight: 600; }
 .nh-rc-cell { display: grid; gap: 4px; color: var(--ink); }
 .nh-rc-cell-value { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-weight: 600; font-size: 14px; }
 .nh-rc-cell.nh-rc-better .nh-rc-cell-value { color: var(--better); }
+.nh-rc-cell.nh-rc-middle .nh-rc-cell-value { color: var(--middle); }
 .nh-rc-cell.nh-rc-worse .nh-rc-cell-value { color: var(--worse); }
 .nh-rc-blocks { display: inline-flex; gap: 3px; color: var(--pine); }
 .nh-rc-blocks.nh-rc-better { color: var(--better); }
+.nh-rc-blocks.nh-rc-middle { color: var(--middle); }
 .nh-rc-blocks.nh-rc-worse { color: var(--worse); }
 .nh-rc-block { width: 11px; height: 16px; fill: none; stroke: var(--control); stroke-width: 1; }
 .nh-rc-block path { stroke-width: 1; }
@@ -2000,6 +2005,7 @@ body[data-demo-embedded="true"] .nh-landing-why { display: none; }
 .nh-rc-range-estimate { position: absolute; top: 2px; width: 2px; height: 22px; margin-left: -1px; background: var(--pine-dark); }
 .nh-rc-range-asking { position: absolute; top: 6px; width: 14px; height: 14px; margin-left: -7px; border: 2px solid #ffffff; border-radius: 50%; background: var(--ink); box-shadow: 0 0 0 1px var(--ink); }
 .nh-rc-range-asking.nh-rc-better { background: var(--better); box-shadow: 0 0 0 1px var(--better); }
+.nh-rc-range-asking.nh-rc-middle { background: var(--middle); box-shadow: 0 0 0 1px var(--middle); }
 .nh-rc-range-asking.nh-rc-worse { background: var(--worse); box-shadow: 0 0 0 1px var(--worse); }
 .nh-rc-sales-wrap { margin-top: 10px; overflow-x: auto; }
 .nh-rc-sales { width: 100%; font-size: 13px; border-collapse: collapse; }
@@ -2283,7 +2289,10 @@ a.nh-prev:focus-visible { outline: 3px solid var(--pine); outline-offset: 3px; }
 .nh-mp-measures, .nh-mp-chips { display: flex; flex-wrap: wrap; gap: 8px; }
 .nh-mp-measures button, .nh-mp-travel button { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 8px 14px; border: 1px solid var(--control); border-radius: 8px; background: var(--surface); color: var(--ink); font-size: 15px; line-height: 1.25; }
 .nh-mp-measures button[aria-pressed="true"], .nh-mp-travel button[aria-pressed="true"] { border-color: var(--pine); background: var(--pine); color: var(--surface); }
-.nh-mp-measures button:focus-visible, .nh-mp-travel button:focus-visible, .nh-mp-card:focus-visible, .nh-mp-chips button:focus-visible { outline: 3px solid var(--warn-mid); outline-offset: 2px; }
+.nh-mp-measures button:focus-visible, .nh-mp-sort button:focus-visible, .nh-mp-travel button:focus-visible, .nh-mp-card:focus-visible, .nh-mp-chips button:focus-visible { outline: 3px solid var(--warn-mid); outline-offset: 2px; }
+.nh-mp-sort { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 0 12px 8px; color: var(--muted); font-size: 14px; }
+.nh-mp-sort button { min-height: 44px; padding: 6px 12px; border: 1px solid var(--control); border-radius: 8px; background: var(--surface); color: var(--ink); font-size: 15px; }
+.nh-mp-sort button[aria-pressed="true"] { border-color: var(--pine); background: var(--pine); color: var(--surface); }
 .nh-mp-heading { color: var(--ink); font-size: 17px; font-weight: 600; }
 .nh-mp-cards { display: grid; grid-template-columns: repeat(var(--flats), minmax(0, 1fr)); gap: 12px; }
 .nh-mp-card { display: grid; gap: 5px; align-content: start; min-width: 0; padding: 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--paper); color: var(--ink); line-height: 1.3; text-align: left; }

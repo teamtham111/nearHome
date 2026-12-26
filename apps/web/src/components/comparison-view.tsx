@@ -39,7 +39,8 @@ import { displayDrivingScore, formatDrivingScore } from "@/lib/driving";
 import { measuredWalks } from "@/lib/check-a-place";
 import { AMENITY_GROUPS } from "@/lib/nearby-amenities";
 import { CheckAPlace } from "@/components/check-a-place";
-import { DRIVING_MEASURES, TRANSPORT_MEASURES, groupPct, topBottomLabel } from "@/components/result-cards";
+import { DRIVING_MEASURES, TRANSPORT_MEASURES, groupPct, topBottomLabel, tonesFor, type Tone } from "@/components/result-cards";
+import { toneClass } from "@/lib/percentile-labels";
 
 interface Props {
   data: ComparisonResponse;
@@ -81,26 +82,11 @@ const PRIORITY_NAMES: Record<string, string> = {
   FUTURE_VALUE: FUTURE_VALUE_NAME,
 };
 
-type Mark = "better" | "worse" | null;
-
-/**
- * Marks the best value on a line better (green) and the worst weaker (red). Equal values, and lines
- * where fewer than two flats have a value, get no mark.
- */
-export function markLine(values: Array<number | null | undefined>, higherIsBetter: boolean): Mark[] {
-  const known = values.filter((value): value is number => typeof value === "number" && Number.isFinite(value));
-  if (known.length < 2) return values.map(() => null);
-  const best = higherIsBetter ? Math.max(...known) : Math.min(...known);
-  const worst = higherIsBetter ? Math.min(...known) : Math.max(...known);
-  if (best === worst) return values.map(() => null);
-  return values.map((value) => (typeof value !== "number" || !Number.isFinite(value) ? null : value === best ? "better" : value === worst ? "worse" : null));
-}
-
-function MarkedValue({ mark, children }: { mark: Mark; children: ReactNode }) {
+function MarkedValue({ mark, children }: { mark: Tone; children: ReactNode }) {
   if (!mark) return <span className="font-medium text-slate-900">{children}</span>;
   return (
-    <span className={`font-semibold ${mark === "better" ? "text-[var(--better)]" : "text-[var(--worse)]"}`}>
-      <span className="sr-only">{mark === "better" ? "Better: " : "Weaker: "}</span>
+    <span className={`font-semibold ${toneClass(mark)}`}>
+      <span className="sr-only">{{ better: "Better: ", middle: "In between: ", worse: "Weaker: " }[mark]}</span>
       {children}
     </span>
   );
@@ -869,7 +855,7 @@ export function ComparisonView({ data, session, editHref }: Props) {
                   <th role="rowheader" scope="colgroup" colSpan={listingIds.length + 1} className="px-4 py-2 text-left text-xs font-semibold text-slate-600">{group.title}</th>
                 </tr>
                 {group.lines.map((line) => {
-                  const marks = markLine(line.values, line.higherIsBetter);
+                  const marks = tonesFor(line.values, line.higherIsBetter);
                   return (
                     <tr key={line.key} role="row" className="border-b border-slate-100 align-top">
                       <th role="rowheader" scope="row" className="sticky left-0 bg-[var(--surface)] px-4 py-3 text-left font-medium text-slate-700">{line.label}</th>
@@ -887,7 +873,7 @@ export function ComparisonView({ data, session, editHref }: Props) {
           </table>
         </div>
         <p className="border-t border-slate-200 px-4 py-3 text-xs text-slate-500">
-          Green is the better flat on each line, red the weaker.{transportPct.some((pct) => pct !== null) || drivingPct.some((pct) => pct !== null) ? " \"Top 32%\" means the block does better than 68% of HDB blocks in Singapore." : ""} Tap an underlined name to jump to its section.
+          Green is the better flat on each line, red the weaker{listingIds.length > 2 ? ", and amber is in between" : ""}.{transportPct.some((pct) => pct !== null) || drivingPct.some((pct) => pct !== null) ? " \"Top 32%\" means the block does better than 68% of HDB blocks in Singapore." : ""} Tap an underlined name to jump to its section.
         </p>
       </section>
 

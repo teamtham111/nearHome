@@ -19,7 +19,7 @@ type Measure = "road" | "peak" | "backup";
 const KEYS: Record<Measure, string> = { road: "drive_major_road_baseline_minutes", peak: "drive_peak_delay_minutes", backup: "drive_route_flexibility_extra_minutes" };
 const PEAK = "#b04a12";
 const OTHER_ROUTE = "#1f5fbf";
-const OPTIONS: Array<{ key: Measure; text: string }> = [{ key: "road", text: "Nearest major road" }, { key: "peak", text: "Peak hour" }, { key: "backup", text: "Backup route" }];
+const OPTIONS: Array<{ key: Measure; text: string }> = [{ key: "road", text: "Nearest major road" }, { key: "peak", text: "Peak hour" }, { key: "backup", text: "Backup route extra time" }];
 
 const about = (minutes: number) => `${Math.max(1, Math.round(minutes))} min`;
 const extraText = (extra: number) => `${extra < 1 ? Math.max(0.1, extra).toFixed(1) : Math.round(extra)} min`;
@@ -84,7 +84,7 @@ export function DrivingSection({ flats, benchmarks, rollups, open, onOpen }: Ope
         ),
       }
     : {
-        title: measure === "peak" ? "A quiet hour against the morning peak" : "A different route to each place",
+        title: measure === "peak" ? "A quiet hour against the morning peak" : "The backup route to each place",
         body: shown.length === 0 ? <p className="nh-mp-hint">We haven&apos;t measured these drives yet.</p> : (
           <>
             <p className="nh-mp-hint">Tap a place to see only its drive.</p>
@@ -93,8 +93,8 @@ export function DrivingSection({ flats, benchmarks, rollups, open, onOpen }: Ope
                 <Item
                   key={route.key} title={route.name} on={picked === index} onPick={() => pick(index)} colour={measure === "peak" ? PEAK : OTHER_ROUTE}
                   note={`Usually ${about(route.usual)}`}
-                  value={route.extra === null ? "No other route" : `+${extraText(route.extra)}`}
-                  valueNote={route.extra === null ? "that is mostly separate" : `${about(route.usual + route.extra)} ${measure === "peak" ? "at 8 am" : "the other way"}`}
+                  value={route.extra === null ? "No backup route" : `+${extraText(route.extra)}`}
+                  valueNote={route.extra === null ? "that is mostly separate" : `${about(route.usual + route.extra)} ${measure === "peak" ? "at 8 am" : "by backup route"}`}
                 />
               ))}
             </ul>
@@ -105,9 +105,9 @@ export function DrivingSection({ flats, benchmarks, rollups, open, onOpen }: Ope
     ? road && <><b>{about(road.minutes)}</b> drive to {road.name} at a quiet hour.</>
     : measure === "peak"
       ? trip ? <>The drive to {trip.name} takes about <b>{extraText(trip.extra ?? 0)} longer</b> at the morning peak.</> : <>The same drives take longer at the morning peak. The figure at the top is the average over these places.</>
-      : trip ? (trip.extra === null ? <>There is no other route to {trip.name} that is mostly separate from the usual one.</> : <>The other route to {trip.name}, in blue, takes <b>{extraText(trip.extra)} longer</b> than the usual one, in green.</>) : <>Green is the usual route to each place. Blue is the best route that avoids most of it. The figure at the top is the average over these places.</>;
+      : trip ? (trip.extra === null ? <>There is no backup route to {trip.name} that is mostly separate from the usual one.</> : <>The backup route to {trip.name}, in blue, takes <b>{extraText(trip.extra)} longer</b> than the usual one, in green.</>) : <>Green is the usual route to each place. Blue is the backup route, the quickest one that avoids most of it. The figure at the top is the average over these places.</>;
   return (
-    <SectionShell id="sec-driving" demoId="comparison-driving" title="Driving and road access" intro="How quickly you reach a major road, and how much longer drives take at peak hour or by a different route. Each is compared with every HDB block in Singapore." sectionRef={section}>
+    <SectionShell id="sec-driving" demoId="comparison-driving" title="Driving and road access" intro="How quickly you reach a major road, and how much longer drives take at peak hour or on a backup route. Each is compared with every HDB block in Singapore." sectionRef={section}>
       <MeasureButtons label="What to compare" options={OPTIONS} value={measure} onChange={setMeasure} />
       <h4 className="nh-mp-heading">{DRIVING_MEASURES.find(({ key }) => key === KEYS[measure])?.label}</h4>
       <FlatCards flats={flats} open={open} onOpen={onOpen} card={(index) => ({ value: measureText(measurements[index]), tone: tones[index], below: <RankBelow pct={pcts[index]} tone={tones[index]} /> })} />

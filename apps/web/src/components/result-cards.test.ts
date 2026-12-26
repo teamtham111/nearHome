@@ -28,6 +28,7 @@ describe("tonesFor", () => {
   it("marks the best and worst, and nothing when equal or alone", () => {
     expect(tonesFor([3, 5], true)).toEqual(["worse", "better"]);
     expect(tonesFor([3, 5], false)).toEqual(["better", "worse"]);
+    expect(tonesFor([112, 65, 90, null], true)).toEqual(["better", "worse", "middle", null]);
     expect(tonesFor([4, 4], true)).toEqual([null, null]);
     expect(tonesFor([4, null], true)).toEqual([null, null]);
   });

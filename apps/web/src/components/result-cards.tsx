@@ -14,12 +14,8 @@ import { comparableDate } from "@/lib/fair-price";
 import { drivingComponent } from "@/lib/driving";
 
 export { topBottomLabel, tonesFor, fairPriceVerdict } from "@/lib/percentile-labels";
-import { topBottomLabel, tonesFor, type Tone } from "@/lib/percentile-labels";
+import { toneClass, topBottomLabel, tonesFor, type Tone } from "@/lib/percentile-labels";
 export type { Tone };
-
-function toneClass(tone: Tone) {
-  return tone === "better" ? "nh-rc-better" : tone === "worse" ? "nh-rc-worse" : "";
-}
 
 function BlockIcon({ filled }: { filled: boolean }) {
   return (
@@ -66,7 +62,7 @@ export const TRANSPORT_MEASURES: Array<{ key: string; label: string }> = [
 export const DRIVING_MEASURES: Array<{ key: string; label: string }> = [
   { key: "drive_major_road_baseline_minutes", label: "Drive to the nearest major road" },
   { key: "drive_peak_delay_minutes", label: "Extra time at the morning peak" },
-  { key: "drive_route_flexibility_extra_minutes", label: "Extra time if you take a different route" },
+  { key: "drive_route_flexibility_extra_minutes", label: "Extra time on your backup route" },
 ];
 
 export function measureText(measurement: BenchmarkMeasurement | null): string {
