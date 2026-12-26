@@ -5,6 +5,8 @@ import type { FairPriceData, SessionListing } from "./api";
 export const FUTURE_VALUE_NAME = "Investment potential";
 
 export const STANDARD_YEARS = 10;
+/** The furthest the card looks ahead. */
+export const MAX_YEARS = 15;
 /** Average yearly change of HDB's Resale Price Index from the 1996 peak to Q3 2026. */
 export const STANDARD_GROWTH = 2.4;
 /** Too few flats below this many years have sold to say what they are worth. */
@@ -61,6 +63,32 @@ export function projectValue(estimate: number, leaseYears: number, years: number
     /** The yearly market growth that makes up for the shorter lease. */
     breakEven: toPercent((1 / leaseChange) ** (1 / years) - 1),
   };
+}
+
+export type ValuePoint = { year: number; value: number; market: number };
+
+/**
+ * The flat's value at the end of each year, and what it would be with market growth alone. The
+ * gap between the two is what the shorter lease costs. Stops when the lease gets too short.
+ */
+export function valuePath(estimate: number, leaseYears: number, growthPercent: number): ValuePoint[] {
+  const points: ValuePoint[] = [];
+  for (let year = 0; year <= MAX_YEARS && !leaseTooShort(leaseYears, year); year += 1) {
+    const market = estimate * (1 + growthPercent / 100) ** year;
+    points.push({ year, market, value: (market * leaseValue(leaseYears - year)) / leaseValue(leaseYears) });
+  }
+  return points;
+}
+
+/** Says in words why the value rises or falls: market growth against the shorter lease. */
+export function growthAgainstLease({ market, lease, total }: { market: number; lease: number; total: number }) {
+  if (lease >= 0) return "The shorter lease makes no real difference yet, so the value follows the market.";
+  if (market < 0) return "The market is falling and the lease is getting shorter, so both pull the value down.";
+  if (market === 0) return "The market isn’t growing, so nothing makes up for the shorter lease.";
+  if (total === 0) return "Market growth and the shorter lease cancel out, so the value stays the same.";
+  return total > 0
+    ? "Market growth adds more than the shorter lease takes away, so the value rises."
+    : "The shorter lease takes away more than market growth adds, so the value falls.";
 }
 
 /** What the buyer gains on the price paid if the flat later sells for `value`, in percent. */

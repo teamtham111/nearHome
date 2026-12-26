@@ -3,7 +3,8 @@
 import { useState } from "react";
 import { InfoTitle } from "@/components/info-title";
 import { LeaseChange } from "@/components/lease-change";
-import { FUTURE_VALUE_NAME, MIN_LEASE, STANDARD_GROWTH, STANDARD_YEARS, leaseTooShort, projectValue, purchaseGain, type ValueFlat } from "@/lib/future-value";
+import { ValueGraph, type GraphRange } from "@/components/value-graph";
+import { FUTURE_VALUE_NAME, MAX_YEARS, MIN_LEASE, STANDARD_GROWTH, STANDARD_YEARS, growthAgainstLease, leaseTooShort, projectValue, purchaseGain, valuePath, type ValueFlat, type ValuePoint } from "@/lib/future-value";
 
 const VALUE_INFO = (
   <div>
@@ -40,6 +41,23 @@ function startNote(asking: number, estimate: number) {
     : `The asking price is ${money(-gap * 1000)} below our estimate, so you start ahead.`;
 }
 
+/** One range for every flat, as a share of its estimate, so the slopes can be compared. */
+function sharedRange(flats: { flat: ValueFlat; path: ValuePoint[] }[]): GraphRange {
+  const shares = flats.flatMap(({ flat, path }) => [
+    ...path.flatMap((point) => [point.value / flat.estimate!, point.market / flat.estimate!]),
+    ...(flat.asking ? [flat.asking / flat.estimate!] : []),
+  ]);
+  const low = Math.min(0.98, ...shares);
+  const high = Math.max(1.06, ...shares);
+  const space = (high - low) * 0.12;
+  return { low: low - space, high: high + space };
+}
+
+/** A bar for one side of market growth against the shorter lease, on a scale both sides share. */
+function Side({ points, scale }: { points: number; scale: number }) {
+  return <dd className="nh-vc-side" aria-hidden="true"><i className={points < 0 ? "is-loss" : ""} style={{ width: `${(Math.abs(points) / scale) * 100}%` }} /></dd>;
+}
+
 function Gain({ points, best }: { points: number; best: boolean }) {
   return <div className="nh-vc-head"><strong className={`nh-vc-gain ${tone(points)}`}>{signed(points)}</strong>{best && <span className="nh-vc-tag">{points < 0 ? "Smaller loss" : "Better gain"}</span>}</div>;
 }
@@ -51,12 +69,14 @@ export function FutureValueCard({ flats }: { flats: ValueFlat[] }) {
     const tooShort = leaseTooShort(flat.leaseYears, years);
     const ok = flat.estimate !== null && flat.leaseYears !== null && !tooShort;
     const result = ok ? projectValue(flat.estimate!, flat.leaseYears!, years, growth) : null;
-    return { flat, tooShort, result, purchase: result && flat.asking ? purchaseGain(flat.asking, result.value, years) : null };
+    const path = ok ? valuePath(flat.estimate!, flat.leaseYears!, growth) : [];
+    return { flat, tooShort, result, path, purchase: result && flat.asking ? purchaseGain(flat.asking, result.value, years) : null };
   });
   const totals = rows.flatMap((row) => (row.result ? [row.result.total] : []));
   const best = clearBest(totals);
   const bestPurchase = clearBest(rows.flatMap((row) => (row.purchase ? [row.purchase.total] : [])));
-  const scale = Math.max(30, ...totals.map((total) => Math.abs(total) * 1.05));
+  const scale = Math.max(1, ...rows.flatMap((row) => (row.result ? [Math.abs(row.result.market), Math.abs(row.result.lease)] : [])));
+  const range = sharedRange(rows.filter((row) => row.result));
   const yearsLabel = `${years} ${years === 1 ? "year" : "years"}`;
   return (
     <section id="sec-value" data-demo-id="comparison-future-value" className="nh-card nh-rc-card" aria-labelledby="sec-value-heading">
@@ -65,7 +85,7 @@ export function FutureValueCard({ flats }: { flats: ValueFlat[] }) {
       <div className="nh-vc-controls">
         <div>
           <label htmlFor="vc-years">Years until you sell <output>{yearsLabel}</output></label>
-          <input id="vc-years" type="range" min={1} max={15} value={years} onChange={(event) => setYears(Number(event.target.value))} />
+          <input id="vc-years" type="range" min={1} max={MAX_YEARS} value={years} onChange={(event) => setYears(Number(event.target.value))} />
         </div>
         <div>
           <label htmlFor="vc-growth">Market growth each year <output>{signed(growth)}</output></label>
@@ -75,10 +95,14 @@ export function FutureValueCard({ flats }: { flats: ValueFlat[] }) {
           </div>
         </div>
       </div>
+      <ul className="nh-vg-keys" aria-label="What the lines mean">
+        <li><i className="is-value" />The flat&apos;s value</li>
+        <li><i className="is-market" />With market growth alone</li>
+        <li><i className="is-lease" />Lost to the shorter lease</li>
+        {rows.some((row) => row.purchase) && <li><i className="is-asking" />Asking price</li>}
+      </ul>
       <div className="nh-vc-flats">
-        {rows.map(({ flat, result, purchase, tooShort }) => {
-          const width = result ? (Math.abs(result.total) / scale) * 50 : 0;
-          return (
+        {rows.map(({ flat, result, path, purchase, tooShort }) => (
             <div key={flat.id} className="nh-vc-flat">
               <span className="nh-rc-flat">{flat.name}</span>
               {result ? (
@@ -89,12 +113,15 @@ export function FutureValueCard({ flats }: { flats: ValueFlat[] }) {
                       <Gain points={result.total} best={result.total === best} />
                       <p className="nh-rc-fp-facts">in {yearsLabel}, or {signed(result.yearly)} a year. From our estimate of {money(flat.estimate!)} today to about {money(result.value)}.</p>
                     </div>
-                    <div className="nh-vc-bar" aria-hidden="true"><i className={result.total < 0 ? "is-loss" : ""} style={{ left: `${result.total < 0 ? 50 - width : 50}%`, width: `${width}%` }} /><b /></div>
+                    <ValueGraph path={path} years={years} range={range} estimate={flat.estimate!} asking={flat.asking ?? null} />
                     <dl className="nh-vc-parts">
-                      <dt>Market</dt><dd className={tone(result.market)}>{signed(result.market)}</dd>
+                      <dt>Market growth</dt><dd className={tone(result.market)}>{signed(result.market)}</dd>
+                      <Side points={result.market} scale={scale} />
                       <dt><LeaseChange leaseYears={flat.leaseYears!} years={years} /></dt><dd className={tone(result.lease)}>{signed(result.lease)}</dd>
+                      <Side points={result.lease} scale={scale} />
                       <dt className="is-total">Total</dt><dd className="is-total">{signed(result.total)}</dd>
                     </dl>
+                    <p className="nh-vc-why">{growthAgainstLease(result)}</p>
                     <p className="nh-rc-fp-facts">{result.breakEven > 0 ? `Holds its value if the market grows ${result.breakEven.toFixed(1)}% a year.` : "Holds its value even if the market stays flat."}</p>
                   </div>
                   <div className="nh-vc-part is-purchase">
@@ -118,8 +145,7 @@ export function FutureValueCard({ flats }: { flats: ValueFlat[] }) {
                 <p className="nh-rc-fp-facts">{tooShort ? `The lease would drop below ${MIN_LEASE} years, and too few flats that old have sold to estimate a value. Try fewer years.` : "This needs a market estimate and the remaining lease."}</p>
               )}
             </div>
-          );
-        })}
+        ))}
       </div>
       <p className="nh-rc-fp-facts">A projection, not a promise. It leaves out loan interest, fees, renovation and inflation. Slow is the weakest 10 years since 2000, middle is the average since the 1996 peak, and fast is the last 10 years. The {FUTURE_VALUE_NAME} priority always uses 10 years and the middle market, and only the first question, so moving these controls or a high asking price doesn&apos;t change it.</p>
     </section>

@@ -2212,6 +2212,7 @@ a.nh-prev:focus-visible { outline: 3px solid var(--pine); outline-offset: 3px; }
 .nh-vc-speeds button { min-height: 40px; padding: 0 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--body); font-size: 14px; font-weight: 600; }
 .nh-vc-speeds button[aria-pressed="true"] { border-color: var(--pine); background: var(--pine); color: var(--surface); }
 .nh-vc-flats { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr)); gap: 14px; }
+.nh-vc-flats:has(> :nth-child(4):last-child) { grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); }
 .nh-vc-flat { display: grid; align-content: start; gap: 12px; padding: 16px 18px; border: 1px solid var(--line); border-radius: 10px; }
 .nh-vc-head { display: flex; min-height: 26px; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; }
 .nh-vc-part { display: grid; align-content: start; gap: 12px; }
@@ -2231,6 +2232,34 @@ a.nh-prev:focus-visible { outline: 3px solid var(--pine); outline-offset: 3px; }
 .nh-vc-bar i { position: absolute; top: 7px; height: 18px; border-radius: 3px; background: var(--better); }
 .nh-vc-bar i.is-loss { background: var(--worse); }
 .nh-vc-bar b { position: absolute; top: 0; left: calc(50% - 1px); width: 2px; height: 32px; background: var(--ink); }
+.nh-vc-parts .nh-vc-side { grid-column: 1 / -1; height: 12px; margin-bottom: 4px; border-radius: 3px; background: var(--paper); }
+.nh-vc-side i { display: block; min-width: 2px; height: 100%; border-radius: 3px; background: var(--better); }
+.nh-vc-side i.is-loss { background: var(--worse); }
+.nh-vc-why { color: var(--ink); font-size: 15px; font-weight: 600; }
+.nh-vg { position: relative; height: 230px; touch-action: pan-y; }
+.nh-vg:focus-visible { outline: 3px solid var(--warn-mid); outline-offset: 2px; border-radius: 6px; }
+.nh-vg svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.nh-vg text { fill: var(--muted); font-size: 13px; }
+.nh-vg text.is-end { fill: var(--ink); font-size: 14px; font-weight: 700; paint-order: stroke; stroke: var(--surface); stroke-width: 4px; stroke-linejoin: round; }
+.nh-vg path, .nh-vg line { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.nh-vg .is-grid { stroke: var(--divider); }
+.nh-vg .is-sell { stroke: var(--ink); stroke-dasharray: 2 4; }
+.nh-vg .is-hair { stroke: var(--ink); }
+.nh-vg .is-asking { stroke: var(--ink); stroke-width: 2; stroke-dasharray: 6 5; stroke-linecap: butt; }
+.nh-vg .is-value { stroke: var(--pine); stroke-width: 3; }
+.nh-vg .is-market { stroke: var(--better); stroke-width: 1.5; }
+.nh-vg .is-later { opacity: .35; }
+.nh-vg .is-lease { fill: var(--worse); fill-opacity: .16; }
+.nh-vg circle { fill: var(--pine); stroke: var(--surface); stroke-width: 2; }
+.nh-vg-tip { position: absolute; z-index: 2; top: 0; padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); box-shadow: 0 4px 14px rgb(24 46 43 / .13); color: var(--body); font-size: 14px; line-height: 1.45; white-space: nowrap; pointer-events: none; }
+.nh-vg-tip b { color: var(--ink); }
+.nh-vg-tip span { display: block; }
+.nh-vg-keys { display: flex; flex-wrap: wrap; gap: 6px 22px; color: var(--body); font-size: 14px; }
+.nh-vg-keys li { display: flex; align-items: center; gap: 8px; }
+.nh-vg-keys i { flex: none; width: 24px; height: 0; border-top: 3px solid var(--pine); }
+.nh-vg-keys i.is-market { border-top: 2px solid var(--better); }
+.nh-vg-keys i.is-lease { height: 14px; border: 0; border-radius: 3px; background: color-mix(in srgb, var(--worse) 16%, transparent); }
+.nh-vg-keys i.is-asking { border-top: 2px dashed var(--ink); }
 .nh-vc-barnote { color: var(--muted); font-size: 13px; text-align: center; }
 .nh-vc-parts { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 12px; font-size: 14px; }
 .nh-vc-parts dt { color: var(--body); }

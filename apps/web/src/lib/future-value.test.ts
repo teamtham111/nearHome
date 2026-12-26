@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { buildResultsPreview } from "@/demo/fixtures";
 import type { FairPriceData } from "./api";
-import { leaseTooShort, projectValue, purchaseGain, standardGain, valueInputs } from "./future-value";
+import { growthAgainstLease, leaseTooShort, projectValue, purchaseGain, standardGain, valueInputs, valuePath } from "./future-value";
 import { futureValueScore } from "./methodology-scoring";
 
 describe("future value projection", () => {
@@ -25,6 +25,24 @@ describe("future value projection", () => {
     const { market, lease, total } = projectValue(691_794, 58, 10, 2.4);
     expect(market + lease).toBeCloseTo(total, 6);
     expect(lease).toBeLessThan(0);
+  });
+
+  it("draws a path that starts at the estimate and ends at the projected value", () => {
+    const path = valuePath(691_794, 58, 2.4);
+    expect(path).toHaveLength(16);
+    expect(path[0].value).toBe(691_794);
+    expect(path[10].value).toBeCloseTo(projectValue(691_794, 58, 10, 2.4).value, 4);
+    expect(path[10].market).toBeGreaterThan(path[10].value);
+    // A lease of 47 years drops below 40 after the seventh year.
+    expect(valuePath(600_000, 47, 2.4)).toHaveLength(8);
+  });
+
+  it("explains the gain or loss as market growth against the lease", () => {
+    const why = (growth: number, lease = 58) => growthAgainstLease(projectValue(691_794, lease, 10, growth));
+    expect(why(2.4)).toMatch(/so the value rises/);
+    expect(why(1)).toMatch(/takes away more .* so the value falls/);
+    expect(why(0)).toMatch(/isn’t growing/);
+    expect(why(-1)).toMatch(/both pull the value down/);
   });
 
   it("breaks even at the growth rate it reports", () => {
