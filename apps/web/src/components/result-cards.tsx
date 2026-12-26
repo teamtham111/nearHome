@@ -54,7 +54,7 @@ export function groupPct(benchmarks: LocationBenchmarks | undefined, keys: strin
 export const TRANSPORT_MEASURES: Array<{ key: string; label: string }> = [
   { key: "pt_access_cost_minutes", label: "Walking and waiting time to your quickest bus or train" },
   { key: "pt_direct_bus_corridors", label: "Areas you can reach by direct bus" },
-  { key: "pt_one_transfer_bus_corridors", label: "Areas reachable with one bus change" },
+  { key: "pt_bus_areas_within_60_min", label: "Areas within 60 min by bus, changing once at most" },
   { key: "pt_mrt_stations_within_30_min", label: "Stations within 30 min by train" },
   { key: "pt_backup_entry_cost_minutes", label: "Walking and waiting time if your usual stop is down" },
 ];

@@ -160,12 +160,19 @@ The paid Google path keeps plain nearest-first and is unchanged.
 | Time to enter the public-transport network | Access `selected_access_path.generalised_access_cost` | Lower |
 | Distinct direct bus corridors | Bus coverage `direct_corridors` | Higher |
 | Extra bus corridors with one same-stop transfer | Bus coverage `one_transfer_new_corridors` | Higher |
+| Well-known areas within 60 min by bus, changing once at most | `data_pipeline/fixtures/bus_area_counts.json`, one count for every registered block | Higher |
 | MRT/LRT stations within 30 rail minutes | MRT reach zero + one + multi-transfer buckets | Higher |
 | Backup entry time (best Access path with a different stop/station and a different corridor/line) | Access paths `generalised_access_cost`, shown as `total_expected_minutes` | Lower; none independent = worst, Access failed = unavailable |
 | Baseline estimated drive to a major road | Major-road access `baseline_duration_minutes` (OneMap baseline only) | Lower |
 
 Each is a separate comparison; there is no overall Public Transport or
-Driving ranking and the two bus measurements are never combined.
+Driving ranking and the bus measurements are never combined.
+
+The count of areas comes from the LTA bus data, not from a stored block result, and needs no routing requests.
+`node apps/web/scripts/rank-bus-areas.mjs` writes it with the same code as the results page's map; run it, then
+`publish`, after refreshing the bus data. In a buyer's public transport score it replaces the one-transfer corridor
+count, which is still ranked and is used only where a block has no count of areas. Deploy the API and run `publish`
+before the web.
 
 Status rules: `measured`; `worst` (Access calculated with no practical entry
 path — ranks below every value, ties with other such blocks); `unavailable`

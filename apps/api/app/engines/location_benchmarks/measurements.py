@@ -5,7 +5,10 @@ calculate, how to read it from the stored component result, and which
 direction is better. No new metric is introduced: every value below is a
 field the Public Transport or baseline Driving engines already produce.
 
-Only the nine approved measurements are ranked. Each is a separate
+One is not in a stored result: ``pt_bus_areas_within_60_min`` is worked out from
+the LTA bus data for every registered block and read from ``BUS_AREA_COUNTS``.
+
+Only the ten approved measurements are ranked. Each is a separate
 comparison; no overall transport or driving ranking is created and the two
 bus measurements are never combined.
 
@@ -15,8 +18,11 @@ with the reason, so the UI and docs can disclose them.
 
 from __future__ import annotations
 
+import json
 from collections.abc import Callable
 from dataclasses import dataclass
+from functools import cache
+from pathlib import Path
 from typing import Any, Literal
 
 from app.engines.driving.major_road_geometry import BACKUP_MAX_SHARED_FRACTION, shared_drive_fraction
@@ -27,6 +33,9 @@ FeatureSet = Literal["public_transport", "driving_baseline", "driving_route_flex
 # Bump when an extraction below changes meaning. Stored measurements carry the
 # feature-set calculation version; this version covers the extraction layer.
 MEASUREMENT_VERSION = "measurements-v6"
+
+# Written by apps/web/scripts/rank-bus-areas.mjs, which uses the same code as the results page's map.
+BUS_AREA_COUNTS = Path(__file__).resolve().parents[5] / "data_pipeline" / "fixtures" / "bus_area_counts.json"
 
 BASELINE_MEASUREMENT = "baseline_estimated_driving_time"
 # Mock routing is only ever used in demo mode, which is never published.
@@ -63,7 +72,8 @@ class MeasurementDefinition:
     label: str
     unit: str
     direction: Direction
-    extract: Callable[[dict[str, Any]], MeasuredValue]
+    # None when the value comes from ``block_table_values`` instead of a stored result.
+    extract: Callable[[dict[str, Any]], MeasuredValue] | None
     comparison_phrase: str = "Better than"
 
     @property
@@ -331,6 +341,15 @@ MEASUREMENTS: tuple[MeasurementDefinition, ...] = (
         _field("bus_coverage", "one_transfer_new_corridors"),
     ),
     MeasurementDefinition(
+        "pt_bus_areas_within_60_min",
+        "public_transport",
+        "bus_coverage",
+        "Well-known areas within 60 min by bus, changing once at most",
+        "areas",
+        "higher",
+        None,
+    ),
+    MeasurementDefinition(
         "pt_mrt_stations_within_30_min",
         "public_transport",
         "mrt_reach",
@@ -437,7 +456,7 @@ def extract_measurements(feature_set: str, payload: dict[str, Any]) -> dict[str,
     """Return ``{measurement_key: {value, status, reason}}`` for one feature set."""
     measured: dict[str, dict[str, Any]] = {}
     for definition in MEASUREMENTS:
-        if definition.feature_set != feature_set:
+        if definition.feature_set != feature_set or definition.extract is None:
             continue
         result = definition.extract(payload)
         measured[definition.key] = {
@@ -447,3 +466,15 @@ def extract_measurements(feature_set: str, payload: dict[str, Any]) -> dict[str,
             "display_value": result.display_value,
         }
     return measured
+
+
+@cache
+def _bus_area_counts() -> dict[str, int]:
+    return json.loads(BUS_AREA_COUNTS.read_text())["blocks"]
+
+
+def block_table_values(key: str) -> dict[str, float]:
+    """``{block_key: value}`` for a measurement that is worked out for every block at once."""
+    if key != "pt_bus_areas_within_60_min":
+        raise KeyError(key)
+    return {block: float(count) for block, count in _bus_area_counts().items()}

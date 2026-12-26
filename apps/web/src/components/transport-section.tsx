@@ -54,7 +54,7 @@ const CHANGE_INFO = (
     <p>We check {AREA_COUNT} well-known areas around Singapore and count the ones you can reach by bus in the time you choose, changing once at most. Areas within a 15 min walk count too.</p>
     <p>You start from any bus stop within a 10 min walk and change at the stop where you get off. We don&apos;t count changes that need a walk to another stop.</p>
     <p>Times are estimates: the walk to the stop, half the usual gap between buses at the morning peak for each bus, and the ride at 17 km/h. The walk at the other end isn&apos;t included.</p>
-    <p>Every HDB block is ranked on this count for each time. The overall public transport score still uses our older count of bus route groups.</p>
+    <p>Every HDB block is ranked on this count for each time. The overall public transport score uses the 60 min count.</p>
   </div>
 );
 const TRAIN_INFO = (
@@ -73,7 +73,7 @@ const BACKUP_INFO = (
 
 type Measure = "first" | "direct" | "change" | "train" | "backup";
 const KEYS: Record<Measure, string> = {
-  first: "pt_access_cost_minutes", direct: "pt_direct_bus_corridors", change: "pt_one_transfer_bus_corridors", train: "pt_mrt_stations_within_30_min", backup: "pt_backup_entry_cost_minutes",
+  first: "pt_access_cost_minutes", direct: "pt_direct_bus_corridors", change: "pt_bus_areas_within_60_min", train: "pt_mrt_stations_within_30_min", backup: "pt_backup_entry_cost_minutes",
 };
 const OTHER_STOP = "#586761";
 const CHANGE_COLOUR = "#c25a00";
