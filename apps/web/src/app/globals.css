@@ -1992,7 +1992,7 @@ body[data-demo-embedded="true"] .nh-landing-why { display: none; }
 .nh-cp-times dt { font-weight: 600; }
 /* Tall enough for three buses and half of the fourth, so a longer list looks cut off and scrollable. */
 .nh-cp-buses { display: grid; gap: 7px; max-height: 119px; padding: 10px 8px 0 0; border-top: 1px solid var(--divider); overflow-y: auto; font-size: 14px; line-height: 24px; }
-.nh-cp-buses b { border-radius: 5px; background: var(--pine-light); color: var(--pine-dark); font-weight: 600; text-align: center; }
+.nh-cp-buses b { place-self: center start; padding: 1px 6px; border-radius: 5px; background: var(--pine-light); color: var(--pine-dark); font-weight: 600; line-height: 19px; }
 .nh-cp-buses::-webkit-scrollbar { width: 6px; }
 .nh-cp-buses::-webkit-scrollbar-thumb { border-radius: 3px; background: var(--control); }
 .nh-rc-fp-list { display: grid; gap: 16px; }
@@ -2365,7 +2365,7 @@ button.nh-mp-item:focus-visible { outline: 3px solid var(--warn-mid); outline-of
 .nh-mp-ends { display: grid; gap: 7px; padding: 6px 12px 12px 49px; }
 .nh-mp-ends li { display: grid; grid-template-columns: 52px minmax(0, 1fr); gap: 10px; align-items: baseline; color: var(--ink); font-size: 15px; line-height: 1.35; }
 .nh-mp-ends small { display: block; color: var(--muted); font-size: 14px; }
-.nh-mp-ends b { padding: 2px 4px; border-radius: 5px; color: #fff; font-size: 14px; font-weight: 700; text-align: center; }
+.nh-mp-ends b { justify-self: start; padding: 1px 6px; border-radius: 5px; color: #fff; font-size: 14px; font-weight: 700; }
 .nh-mp-buses > [data-then] { position: relative; margin-left: 38px; }
 .nh-mp-buses > [data-then]::before { content: "then"; position: absolute; right: calc(100% + 6px); color: var(--muted); font-weight: 400; }
 .nh-mp-buses svg { width: 14px; height: 14px; }

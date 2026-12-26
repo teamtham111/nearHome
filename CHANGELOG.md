@@ -15,6 +15,7 @@ and briefly describes the files or behavior changed.
 - "Areas with one bus change" draws a coloured line to every area, like "Direct
   buses". Tapping an area shows both buses and where to change.
 - A school the buyer chose is marked with a yellow star.
+- The boxes behind bus numbers fit the number.
 - "Fair price" is now called "Market estimate" everywhere on the site.
 - The market estimate bar shows its own prices: asking at the yellow dot, the
   likely range at the ends and the estimate at the line.
