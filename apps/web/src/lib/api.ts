@@ -558,6 +558,47 @@ export async function geocodeAddress(query: string, signal?: AbortSignal) {
   }
 }
 
+/** A search result. A Google result has no coordinates until it is picked (see `resolvePlace`). */
+export type PlaceOption = GeocodeSuggestion | { place_id: string; description: string; main_text: string };
+
+export const isGoogleOption = (option: PlaceOption) => !("latitude" in option);
+
+// Set once the API says Google search is switched off, so later searches go straight to OneMap.
+let googlePlacesOff = false;
+
+const PLACES_TIMEOUT_MS = 6_000;
+
+/** Finds a buyer's saved place: Google first (stored answers are reused), then OneMap if Google has none. */
+export async function searchPlaces(query: string, signal?: AbortSignal): Promise<{ suggestions: PlaceOption[] }> {
+  if (!isDemoContext() && !googlePlacesOff) {
+    try {
+      const result = await apiFetch<{ suggestions: PlaceOption[] }>(
+        `/api/v1/places/autocomplete?${new URLSearchParams({ q: query })}`,
+        { signal, timeoutMs: PLACES_TIMEOUT_MS },
+      );
+      if (result.suggestions.length > 0) return result;
+    } catch (error) {
+      if (signal?.aborted) throw error;
+      if (error instanceof ApiError && error.status === 404) googlePlacesOff = true;
+    }
+  }
+  return geocodeAddress(query, signal);
+}
+
+/** Adds the address and coordinates to a picked result. */
+export async function resolvePlace(option: PlaceOption): Promise<GeocodeSuggestion> {
+  if ("latitude" in option) return option;
+  const details = await apiFetch<{ formatted_address: string; latitude: number; longitude: number }>(
+    `/api/v1/places/${encodeURIComponent(option.place_id)}`,
+    { timeoutMs: PLACES_TIMEOUT_MS },
+  );
+  // Google's address leaves out a building's name, which is what the buyer searched for.
+  const formatted_address = details.formatted_address.toLowerCase().startsWith(option.main_text.toLowerCase())
+    ? details.formatted_address
+    : `${option.main_text}, ${details.formatted_address}`;
+  return { ...option, formatted_address, latitude: details.latitude, longitude: details.longitude };
+}
+
 export function getRecommendationTrace(sessionId: string) {
   return apiFetch<{ trace_json: Record<string, unknown> }>(`/api/v1/sessions/${sessionId}/recommendation-trace`);
 }
