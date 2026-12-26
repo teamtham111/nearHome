@@ -678,6 +678,18 @@ class JourneyRouteCacheORM(Base):
     )
 
 
+class AmenityDatasetORM(Base):
+    """One build of the nearby amenities data. The newest is served; delete it to go back to the one before."""
+
+    __tablename__ = "amenity_datasets"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    payload_gz: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
+    place_count: Mapped[int] = mapped_column(Integer, nullable=False)
+    block_count: Mapped[int] = mapped_column(Integer, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+
+
 class PlaceSearchORM(Base):
     """The places Google suggested for one search text, reused for every later search."""
 

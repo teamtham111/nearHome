@@ -45,6 +45,24 @@ To switch Google on: run migration 014, enable Places API (New) for the
 `GOOGLE_MAPS_API_KEY` project, then set `PLACES_ENDPOINTS_ENABLED=true` on the
 API. To switch it off, remove that setting; the web app needs no change.
 
+## Clinics and supermarkets near each block
+
+`data_pipeline/collect_google_places.py` collects these once for all of
+Singapore. The December 2026 run used 774 Text Search and 254 Nearby Search
+requests (5,000 of each are free a month). It counts every request in its
+output folder, has a hard cap for each kind, and a rerun repeats nothing. It
+does not share the API's counter, so check the month's use first.
+
+The results never go into this public repository. To use a new build:
+
+    python data_pipeline/build_nearby_amenities.py singapore.osm.pbf --google places.json --output amenities.json
+    cd apps/api && python -m app.jobs.load_amenities amenities.json
+
+Then set the same `AMENITY_DATA_TOKEN` on the API and the web server (not as a
+`NEXT_PUBLIC_` variable). Without it, or when the API can't be reached, the
+page uses `apps/web/src/data/nearby-amenities.json`. To undo a build, delete the
+newest `amenity_datasets` row. The web server reads it again within 6 hours.
+
 ## What changed for listings
 
 * Route flexibility and peak-hour delay are read from the block's stored

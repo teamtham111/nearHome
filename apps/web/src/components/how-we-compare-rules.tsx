@@ -27,10 +27,10 @@ const money = (value: number) => `$${value.toLocaleString("en-SG")}`;
 
 // Worked example: the same Bishan and Serangoon flats the walkthrough uses.
 const SAMPLE = { askingPrice: 838_000, budget: 900_000, floorAreaSqm: 112, leaseYears: 63 };
-const BISHAN_TRANSPORT_BEATS = [62, 74, 69, 77, 58];
+const BISHAN_TRANSPORT_BEATS = [71, 62, 66, 90, 86];
 const BISHAN_TRANSPORT = BISHAN_TRANSPORT_BEATS.reduce((sum, value) => sum + value, 0) / BISHAN_TRANSPORT_BEATS.length;
-const SAMPLE_GAIN = 16.1;
-const SERANGOON_SCORES = [100, 7, 56];
+const SAMPLE_GAIN = 7.5;
+const SERANGOON_SCORES = [100, 7, 84];
 
 function Curve({ path, ticks }: { path: string; ticks: Array<[number, string]> }) {
   return (
@@ -178,8 +178,8 @@ export function HowWeCompareRules() {
               </tr>
               <tr>
                 <th scope="row">{FUTURE_VALUE_NAME}</th>
-                <td>0 for a loss of 10% or more on the asking price after 10 years, rising evenly to 100 for a gain of 25%. The market always grows 2.4% a year here, whatever you set on the card. A flat with under 50 years of lease left scores 0.<small>A gain of {SAMPLE_GAIN}% scores about {Math.round(futureValueScore(SAMPLE_GAIN))}</small></td>
-                <td><Curve path="M4 42H34L120 6H156" ticks={[[34, "−10%"], [120, "+25%"]]} /></td>
+                <td>0 for no gain on the fair price estimate after 10 years, rising evenly to 100 for a gain of 20%. The asking price isn&apos;t counted. The market always grows 2.4% a year here, whatever you set on the card. A flat with under 50 years of lease left scores 0.<small>A gain of {SAMPLE_GAIN}% scores about {Math.round(futureValueScore(SAMPLE_GAIN))}</small></td>
+                <td><Curve path="M4 42H34L120 6H156" ticks={[[34, "0%"], [120, "+20%"]]} /></td>
               </tr>
             </tbody>
           </table>
@@ -210,17 +210,17 @@ export function HowWeCompareRules() {
       <section id="singapore-ranking" className="nh-method-section nh-hw" aria-labelledby="singapore-ranking-heading">
         <h2 id="singapore-ranking-heading">How the Singapore ranking works</h2>
         <p className="nh-method-question">Every HDB block in Singapore is measured once on each public transport and driving line, and then lined up from worst to best. A flat&apos;s place in that line is what &ldquo;Top&rdquo; and &ldquo;Bottom&rdquo; describe.</p>
-        <div className="nh-hw-strip" aria-label="Bishan beats 68% of blocks, so it is Top 32%">
-          <i style={{ left: "68%" }} />
+        <div className="nh-hw-strip" aria-label={`Bishan beats ${BISHAN_TRANSPORT}% of blocks, so it is ${topBottomLabel(BISHAN_TRANSPORT)}`}>
+          <i style={{ left: `${BISHAN_TRANSPORT}%` }} />
           <span className="nh-hw-strip-l">Worst block</span>
-          <span className="nh-hw-strip-m" style={{ left: "68%" }}>Bishan: beats 68%, so {topBottomLabel(68)}</span>
+          <span className="nh-hw-strip-m" style={{ left: `${BISHAN_TRANSPORT}%` }}>Bishan: beats {BISHAN_TRANSPORT}%, so {topBottomLabel(BISHAN_TRANSPORT)}</span>
           <span className="nh-hw-strip-r">Best block</span>
         </div>
         <div className="nh-method-grid">
-          <div className="nh-method-card"><h3>Ties count as not beaten</h3><p>&ldquo;Beats 68%&rdquo; means 68% of blocks did strictly worse. Blocks with the same result aren&apos;t counted as beaten.</p></div>
+          <div className="nh-method-card"><h3>Ties count as not beaten</h3><p>&ldquo;Beats 75%&rdquo; means 75% of blocks did strictly worse. Blocks with the same result aren&apos;t counted as beaten.</p></div>
           <div className="nh-method-card"><h3>Your list doesn&apos;t change it</h3><p>A block is always compared with every HDB block, never with the other flats you paste.</p></div>
           <div className="nh-method-card"><h3>Worst isn&apos;t the same as unavailable</h3><p>If the routes worked but there&apos;s nothing practical (no frequent bus, no station within reach), the block ranks last on that line. If our data or routing failed, the line shows as unavailable and is left out.</p></div>
-          <div className="nh-method-card"><h3>Real minutes on screen</h3><p>Time to your first train or bus, and the backup route, are ranked on an effort figure where walking and waiting weigh more. What you see is the real time: walk plus typical wait.</p></div>
+          <div className="nh-method-card"><h3>Real minutes on screen</h3><p>The walk and wait for your quickest bus or train, and for your backup, are ranked on an effort figure where walking and waiting weigh more. What you see is the real time: walk plus typical wait.</p></div>
         </div>
       </section>
 
@@ -230,11 +230,11 @@ export function HowWeCompareRules() {
 
         <h3 className="nh-hw-sub">Public transport</h3>
         <dl className="nh-method-terms nh-hw-terms">
-          <dt>Time to your first train or bus</dt><dd>The easiest of three ways in: walk to a bus corridor, walk to a station, or take a feeder bus to a station. Typical wait is half the gap between buses at the morning peak.</dd>
-          <dt>Areas you can reach by direct bus</dt><dd>Different bus corridors you can ride without changing. A corridor only counts if its buses come at least every 15 minutes at the morning peak.</dd>
-          <dt>Areas reachable with one bus change</dt><dd>Extra corridors you reach by changing once at the same stop.</dd>
+          <dt>Walking and waiting time to your quickest bus or train</dt><dd>The easiest of three ways in: walk to a bus corridor, walk to a station, or take a feeder bus to a station. Typical wait is half the gap between buses at the morning peak.</dd>
+          <dt>Areas you can reach by direct bus</dt><dd>Different bus corridors you can ride without changing, from every stop within a 400 m walk (about 5 minutes). A corridor only counts if its buses come at least every 15 minutes at the morning peak.</dd>
+          <dt>Areas within 60 min by bus, changing once at most</dt><dd>How many of 32 well-known areas around Singapore you can reach, counting the walk and the waits. You start from any stop within a 10 min walk and change at the stop where you get off. Areas within a 15 min walk count too.</dd>
           <dt>Stations within 30 min by train</dt><dd>MRT and LRT stations you can reach within 30 minutes on the train.</dd>
-          <dt>Backup route if your usual stop is down</dt><dd>The best way in that uses a different stop or station and a different bus corridor or rail line.</dd>
+          <dt>Walking and waiting time if your usual stop is down</dt><dd>The best way in that uses a different stop or station and a different bus corridor or rail line.</dd>
         </dl>
         <details className="nh-method-more">
           <summary>Diagram: what a bus corridor is <span aria-hidden="true">＋</span></summary>
@@ -249,8 +249,8 @@ export function HowWeCompareRules() {
         <h3 className="nh-hw-sub">Driving and road access</h3>
         <dl className="nh-method-terms nh-hw-terms">
           <dt>Drive to the nearest major road</dt><dd>A confirmed drive to a real place where a car can join an expressway or major road, at a normal hour. A road that&apos;s close on the map but can&apos;t be joined doesn&apos;t count.</dd>
-          <dt>Extra time at peak</dt><dd>The same drives at 8 am on a weekday compared with 11 am, using typical traffic.</dd>
-          <dt>Backup route if your usual road is blocked</dt><dd>The extra minutes on the best route that avoids your usual way out.</dd>
+          <dt>Extra time at the morning peak</dt><dd>The same drives at 8 am on a weekday compared with 11 am, using typical traffic.</dd>
+          <dt>Extra time to the next nearest major road</dt><dd>How much longer the backup drive takes when the usual one is jammed. The backup must avoid at least a third of the usual drive. It can join a different major road, or the same one by another path. A block with no such drive shows no backup available and ranks lowest.</dd>
         </dl>
         <details className="nh-method-more">
           <summary>Diagram: why we time the drive, not the distance <span aria-hidden="true">＋</span></summary>

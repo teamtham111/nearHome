@@ -3,8 +3,97 @@
 Project changes are recorded newest first. Each entry uses the local timestamp
 and briefly describes the files or behavior changed.
 
+## 2026-12-26 18:30:00 +08:00 (Asia/Singapore)
+
+- Nearby amenities can read its places from the database (`amenity_datasets`),
+  with family clinics and main-chain supermarkets from Google Places. Until
+  `AMENITY_DATA_TOKEN` is set on the API and the web app, the page keeps using
+  the OpenStreetMap file in the repository. Needs migration 015.
+
 ## 2026-12-26 17:30:00 +08:00 (Asia/Singapore)
 
+- Direct buses: the list shows each place with its bus numbers. Tapping a place
+  shows each bus's last stop, and only those buses on the map.
+- Areas with one bus change: the map now shows 32 well-known areas, the buses to
+  take and where to change, for trips of up to 30, 45, 60 or 90 min. Each time is
+  ranked against every HDB block (`apps/web/scripts/rank-bus-areas.mjs`).
+- The public transport score now uses the 60 min count of those areas instead of
+  the older count of bus route groups. Publish the benchmarks before the web.
+- Train accessibility: choose rides of up to 15, 30 or 45 min. A key on the map
+  and an "i" explain the coloured and faded stations. Blocks are still ranked on
+  30 min.
+- Investment potential answers two questions for each flat. "How might the home's
+  value change?" starts from our fair price estimate. "How would my purchase do?"
+  starts from the asking price. Only the first counts in the ranking. Each has an
+  "i" that explains it. The lease row names the years until you sell and shows
+  the lease today and then, with an arrow between them.
+- On the map, the usual drive to a major road is dark green and the backup blue.
+
+## 2026-12-26 12:25:00 +08:00 (Asia/Singapore)
+
+- Driving: the next nearest major road now has to be reached by a genuinely
+  different path that avoids at least a third of the usual drive. It can be the
+  same road by another path. Blocks with none say "No backup available" and
+  rank last.
+- "Nearest stop", "Direct buses", "Areas with one bus change", "Backup bus
+  stop/station" and "Next nearest major road" have an "i" that explains how
+  each is worked out.
+- The sample comparison uses the measured drives of its two blocks.
+
+## 2026-12-26 12:15:00 +08:00 (Asia/Singapore)
+
+- Driving: the third measure is now the extra time to the next nearest major
+  road, instead of a backup route. It comes from drives already saved, so it
+  needs no new requests. It is not counted in the driving priority. Deploy the
+  API and publish the benchmarks before the web.
+- Bus stops show their codes, and each stop lists its buses once, as numbers
+  with a bus icon.
+- Shorter list headings for similar sales and nearby amenities.
+
+## 2026-12-26 11:48:02 +08:00 (Asia/Singapore)
+
+- The "Fair price" section has a shorter name, and its similar sales can be
+  sorted by most recent or by highest price.
+- With three or more flats, results between the best and the weakest are amber
+  instead of black, on every line, card and trip.
+
+## 2026-12-26 11:30:38 +08:00 (Asia/Singapore)
+
+- The comparison page now has a map in every section, with the flats as cards
+  along the top. Choosing a flat opens its full list beside one map, in every
+  section. It works for two, three or four flats.
+- Fair price: every similar sale in one list, on a 3D map that shows the floors
+  each one sold on. If the flat's floor is blank, its whole block is marked.
+- Public transport: the nearest stops, direct buses, areas reachable with one
+  bus change, a train map of the whole network, and the backup stop. Driving:
+  the nearest major road, the morning peak and a different route.
+- Nearby amenities covers shopping, healthcare and parks, by walking, public
+  transport or driving. Schools have their own section, with rings at 1 km and
+  2 km. The private Istana grounds are no longer listed as a park.
+- The maps come from our own files (`apps/web/public/map-tiles/` and
+  `apps/web/src/data/map-network.json`), built by
+  `data_pipeline/build_map_tiles.py` and `build_comparison_maps.py`. No map
+  provider is called and no ranking changes. OneMap's map pictures are gone.
+- The sample comparison uses real buses, roads, schools and places.
+
+## 2026-12-26 00:40:00 +08:00 (Asia/Singapore)
+
+- The comparison page has a new "Nearby amenities" section. For each flat it
+  shows a map and a list of the six nearest schools, shops, healthcare or
+  parks, with walking times. It does not affect the ranking.
+- The places and walks for every HDB block are built by
+  `data_pipeline/build_nearby_amenities.py` into
+  `apps/web/src/data/nearby-amenities.json`, from the MOE school list and an
+  OpenStreetMap extract. The map pictures load live from OneMap.
+
+## 2026-12-26 00:30:00 +08:00 (Asia/Singapore)
+
+- Investment potential is now measured against our fair price estimate instead
+  of the asking price, so it shows only market growth and the shorter lease.
+  Overpaying was counted both here and in Fair price.
+- The Investment potential priority now scores 0 for no gain and 100 for a 20%
+  gain after 10 years (it was a 10% loss to a 25% gain).
+- Removed the "Price you'd pay" box and the "Price you pay" row from the card.
 - The saved-place search can use Google Places. It checks stored answers first,
   then asks Google and stores the result, and uses OneMap if Google is off,
   fails, finds nothing or reaches its monthly cap. It stays off until

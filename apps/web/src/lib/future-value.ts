@@ -1,7 +1,6 @@
 // The projection behind the "Investment potential" card and priority. Mirrors
 // apps/api/app/engines/future_value.py: keep the lease table and the assumptions in step with it.
 import type { FairPriceData, SessionListing } from "./api";
-import { resolveAskingPrice } from "./fair-price";
 
 export const FUTURE_VALUE_NAME = "Investment potential";
 
@@ -22,20 +21,19 @@ const LEASE_VALUE = [
   89.8, 91, 92.2, 93.5, 94.7, 96, 97.3, 98.6, 100,
 ];
 
-export type ValueFlat = { id: string; name: string; estimate: number | null; asking: number | null; leaseYears: number | null };
+export type ValueFlat = { id: string; name: string; estimate: number | null; leaseYears: number | null; asking?: number | null };
 
 const leaseValue = (years: number) => LEASE_VALUE[Math.min(MAX_LEASE, Math.round(years)) - MIN_LEASE];
 /** A fraction as a percentage with one decimal. */
 export const toPercent = (fraction: number) => Math.round(fraction * 1000) / 10;
 
-/** The estimate, asking price and lease the projection needs, or null where one is missing. */
+/** The estimate and lease the projection needs, or null where one is missing. */
 export function valueInputs(listing: SessionListing | undefined, fairPrice: FairPriceData | undefined) {
   const estimate = fairPrice && fairPrice.status !== "INSUFFICIENT_EVIDENCE" ? fairPrice.final_estimate ?? fairPrice.central_estimate ?? null : null;
   // The estimate may rest on a lease worked out from the block, which the listing lacks.
   const months = fairPrice?.remaining_lease_months_used ?? listing?.remaining_lease_months;
   return {
     estimate: estimate !== null && estimate > 0 ? estimate : null,
-    asking: resolveAskingPrice(listing, fairPrice ?? {}),
     leaseYears: months != null ? months / 12 : fairPrice?.remaining_lease_years_used ?? listing?.remaining_lease_years ?? null,
   };
 }
@@ -43,28 +41,35 @@ export function valueInputs(listing: SessionListing | undefined, fairPrice: Fair
 /** True when the lease would fall below the shortest one we can value. */
 export const leaseTooShort = (leaseYears: number | null, years = STANDARD_YEARS) => leaseYears !== null && leaseYears - years < MIN_LEASE;
 
-/** Splits the gain on the price paid into the price itself, the market and the shorter lease. */
-export function projectValue(estimate: number, paid: number, leaseYears: number, years: number, growthPercent: number) {
+/**
+ * Projects the fair price estimate forward and splits the gain into the market and the shorter lease.
+ * The asking price is left out on purpose: the Fair price card and priority cover it, and
+ * `purchaseGain` shows what it does to the buyer's own result.
+ */
+export function projectValue(estimate: number, leaseYears: number, years: number, growthPercent: number) {
   const leaseChange = leaseValue(leaseYears - years) / leaseValue(leaseYears);
-  const grown = estimate * (1 + growthPercent / 100) ** years;
-  const value = grown * leaseChange;
-  const total = toPercent(value / paid - 1);
-  const start = toPercent((estimate - paid) / paid);
-  const lease = toPercent((value - grown) / paid);
+  const grown = (1 + growthPercent / 100) ** years;
+  const total = toPercent(grown * leaseChange - 1);
+  const market = toPercent(grown - 1);
   return {
-    value,
+    value: estimate * grown * leaseChange,
     total,
-    start,
-    lease,
+    market,
     // The remainder, so the parts always add up to the total shown.
-    market: Math.round((total - start - lease) * 10) / 10,
-    yearly: toPercent((value / paid) ** (1 / years) - 1),
-    breakEven: toPercent((paid / estimate / leaseChange) ** (1 / years) - 1),
+    lease: Math.round((total - market) * 10) / 10,
+    yearly: toPercent((grown * leaseChange) ** (1 / years) - 1),
+    /** The yearly market growth that makes up for the shorter lease. */
+    breakEven: toPercent((1 / leaseChange) ** (1 / years) - 1),
   };
 }
 
-/** Projected gain on the asking price after 10 years in an average market, in percent. */
-export function standardGain({ estimate, asking, leaseYears }: Pick<ValueFlat, "estimate" | "asking" | "leaseYears">) {
-  if (estimate === null || asking === null || leaseYears === null || leaseTooShort(leaseYears)) return null;
-  return projectValue(estimate, asking, leaseYears, STANDARD_YEARS, STANDARD_GROWTH).total;
+/** What the buyer gains on the price paid if the flat later sells for `value`, in percent. */
+export function purchaseGain(paid: number, value: number, years: number) {
+  return { total: toPercent(value / paid - 1), yearly: toPercent((value / paid) ** (1 / years) - 1) };
+}
+
+/** Projected gain on the fair price estimate after 10 years in an average market, in percent. */
+export function standardGain({ estimate, leaseYears }: Pick<ValueFlat, "estimate" | "leaseYears">) {
+  if (estimate === null || leaseYears === null || leaseTooShort(leaseYears)) return null;
+  return projectValue(estimate, leaseYears, STANDARD_YEARS, STANDARD_GROWTH).total;
 }

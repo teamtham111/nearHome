@@ -3,7 +3,7 @@ import { BusFront, CarFront, MapPin } from "lucide-react";
 
 import type { Trip, TripMode } from "@/lib/trips";
 
-const TONE_CLASS = { better: "nh-rc-better", worse: "nh-rc-worse", neutral: "" };
+const TONE_CLASS = { better: "nh-rc-better", middle: "nh-rc-middle", worse: "nh-rc-worse", neutral: "" };
 
 function ModeRow({ mode, nameOf }: { mode: TripMode; nameOf: (id: string) => string }) {
   const Icon = mode.mode === "DRIVING" ? CarFront : BusFront;

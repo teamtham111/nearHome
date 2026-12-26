@@ -42,14 +42,14 @@ export function MethodologyWalkthrough() {
         <p className="nh-method-question">You pick up to three priorities. Your first counts {pct(PRIORITY_WEIGHTS_BY_RANK[0])}, the second {pct(PRIORITY_WEIGHTS_BY_RANK[1])} and the third {pct(PRIORITY_WEIGHTS_BY_RANK[2])}. Each flat gets a score from 0 to 100 on each priority, and the weighted total picks the best match.</p>
         <p>If two flats are within {TIE_THRESHOLD} points, we say &ldquo;Too close to call&rdquo; instead of naming one. Otherwise the ticks under the best match show which of your priorities it wins outright. On the comparison page you can tap the priority chips to add or remove one, and the best match updates straight away.</p>
         <div className="nh-mw-example" aria-label="Example: three priorities and their weights">
-          {[["Price vs budget", 63, 100], ["Space", 87, 7], ["Public transport", 68, 56]].map(([label, a, b], index) => (
+          {[["Price vs budget", 63, 100], ["Space", 87, 7], ["Public transport", 75, 84]].map(([label, a, b], index) => (
             <div key={String(label)} className="nh-mw-weight">
               <span className="nh-mw-chip"><b>{index + 1}</b>{label}</span>
               <span className="nh-mw-weight-pct">{pct(PRIORITY_WEIGHTS_BY_RANK[index])}</span>
               <span className="nh-mw-weight-scores">Bishan {a} · Serangoon {b}</span>
             </div>
           ))}
-          <p className="nh-mw-total">Weighted total: <b>Bishan 72</b> · Serangoon 59</p>
+          <p className="nh-mw-total">Weighted total: <b>Bishan 74</b> · Serangoon 64</p>
         </div>
       </section>
 
@@ -61,7 +61,7 @@ export function MethodologyWalkthrough() {
           <div className="nh-rc-better"><b>{topBottomLabel(68)}</b><BlockIcons betterThanPct={68} tone="better" size="lg" /><small>beats 68%</small></div>
           <div className="nh-rc-worse"><b>{topBottomLabel(41)}</b><BlockIcons betterThanPct={41} tone="worse" size="lg" /><small>beats 41%</small></div>
         </div>
-        <p className="nh-method-note">Green is the better flat on a line and red the weaker. Equal values get no colour.</p>
+        <p className="nh-method-note">Green is the better flat on a line and red the weaker. With three or more flats, amber is in between. Equal values get no colour.</p>
       </section>
 
       <section id="price-space" className="nh-method-section nh-mw" aria-labelledby="price-space-heading">
@@ -93,8 +93,8 @@ export function MethodologyWalkthrough() {
 
       <section id="investment-potential" className="nh-method-section nh-mw" aria-labelledby="investment-potential-heading">
         <h2 id="investment-potential-heading">{FUTURE_VALUE_NAME}</h2>
-        <p className="nh-method-question">We take the fair price estimate, grow it with the market, and lower it for the years of lease used up. The gain is that figure against the price you pay, so a cheaper asking price means a bigger gain.</p>
-        <p>The three market speeds come from HDB&apos;s Resale Price Index: 1.0% a year is the weakest 10 years since 2000, 2.4% is the average since the 1996 peak, and 4.2% is the last 10 years. What a shorter lease costs comes from about 237,000 resale sales between 2017 and 2026.</p>
+        <p className="nh-method-question">We take the fair price estimate, grow it with the market, and lower it for the years of lease used up. The gain is that figure against today&apos;s estimate. The ranking doesn&apos;t count the asking price, because fair price already covers it. The comparison also shows a second figure: your own gain if you pay the asking price.</p>
+        <p>The three market speeds come from HDB&apos;s Resale Price Index: 1.0% a year is the weakest 10 years since 2000, 2.4% is the average since the 1996 peak, and 4.2% is the last 10 years. The same speed is used for every town, because a block&apos;s past growth said little about its later growth. What a shorter lease costs comes from about 237,000 resale sales between 2017 and 2026.</p>
         <p>It&apos;s a projection, not a promise. It leaves out loan interest, fees, renovation and inflation. We don&apos;t project a flat once its lease would fall below 40 years, because too few flats that old have sold.</p>
       </section>
 
@@ -102,11 +102,11 @@ export function MethodologyWalkthrough() {
         <h2 id="bus-train-heading">Public transport</h2>
         <p className="nh-method-question">Each line is measured for every HDB block in Singapore and ranked on its own. The headline &ldquo;Top X%&rdquo; for public transport is the average of the five.</p>
         <MeasureTable rows={[
-          ["Time to your first train or bus", "walk plus typical wait", "min", "Shorter is better"],
+          ["Walking and waiting time to your quickest bus or train", "walk plus typical wait", "min", "Shorter is better"],
           ["Areas you can reach by direct bus", "different bus corridors", "count", "More is better"],
-          ["Areas reachable with one bus change", "extra corridors with one change at the same stop", "count", "More is better"],
+          ["Areas within 60 min by bus, changing once at most", "out of 32 well-known areas, with walking and waiting", "count", "More is better"],
           ["Stations within 30 min by train", "", "count", "More is better"],
-          ["Backup route if your usual stop is down", "best route that doesn't share your usual stop or line", "min", "Shorter is better"],
+          ["Walking and waiting time if your usual stop is down", "best route that doesn't share your usual stop or line", "min", "Shorter is better"],
         ]} />
       </section>
 
@@ -115,8 +115,8 @@ export function MethodologyWalkthrough() {
         <p className="nh-method-question">The same Singapore-wide ranking for three driving lines. The green sign shows the expressway you reach first.</p>
         <MeasureTable rows={[
           ["Drive to the nearest major road", "expressway or major road, at a normal hour", "min", "Shorter is better"],
-          ["Extra time at peak", "weekday 8 am compared with 11 am", "min", "Less is better"],
-          ["Backup route if your usual road is blocked", "extra time on the best route that avoids it", "min", "Less is better"],
+          ["Extra time at the morning peak", "weekday 8 am compared with 11 am", "min", "Less is better"],
+          ["Extra time to the next nearest major road", "the quickest drive to a major road that avoids at least a third of the usual one", "min", "Less is better"],
         ]} />
       </section>
 

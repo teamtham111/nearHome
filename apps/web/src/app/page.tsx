@@ -78,7 +78,7 @@ export default function HomePage() {
             <tbody>
               <tr><th scope="row">Asking price</th><td className="nh-rc-worse">$838,000</td><td className="nh-rc-better">$548,000</td></tr>
               <tr><th scope="row">Floor area</th><td className="nh-rc-better">112 sqm</td><td className="nh-rc-worse">64 sqm</td></tr>
-              <tr><th scope="row">Public transport</th><td className="nh-rc-better">{topBottomLabel(68)}<BlockIcons betterThanPct={68} tone="better" /></td><td className="nh-rc-worse">{topBottomLabel(55.8)}<BlockIcons betterThanPct={55.8} tone="worse" /></td></tr>
+              <tr><th scope="row">Public transport</th><td className="nh-rc-worse">{topBottomLabel(75)}<BlockIcons betterThanPct={75} tone="worse" /></td><td className="nh-rc-better">{topBottomLabel(84)}<BlockIcons betterThanPct={84} tone="better" /></td></tr>
               <tr><th scope="row">Driving</th><td className="nh-rc-worse">{topBottomLabel(51.7)}<BlockIcons betterThanPct={51.7} tone="worse" /></td><td className="nh-rc-better">{topBottomLabel(68.3)}<BlockIcons betterThanPct={68.3} tone="better" /></td></tr>
             </tbody>
           </table>

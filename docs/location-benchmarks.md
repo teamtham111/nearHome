@@ -160,12 +160,19 @@ The paid Google path keeps plain nearest-first and is unchanged.
 | Time to enter the public-transport network | Access `selected_access_path.generalised_access_cost` | Lower |
 | Distinct direct bus corridors | Bus coverage `direct_corridors` | Higher |
 | Extra bus corridors with one same-stop transfer | Bus coverage `one_transfer_new_corridors` | Higher |
+| Well-known areas within 60 min by bus, changing once at most | `data_pipeline/fixtures/bus_area_counts.json`, one count for every registered block | Higher |
 | MRT/LRT stations within 30 rail minutes | MRT reach zero + one + multi-transfer buckets | Higher |
 | Backup entry time (best Access path with a different stop/station and a different corridor/line) | Access paths `generalised_access_cost`, shown as `total_expected_minutes` | Lower; none independent = worst, Access failed = unavailable |
 | Baseline estimated drive to a major road | Major-road access `baseline_duration_minutes` (OneMap baseline only) | Lower |
 
 Each is a separate comparison; there is no overall Public Transport or
-Driving ranking and the two bus measurements are never combined.
+Driving ranking and the bus measurements are never combined.
+
+The count of areas comes from the LTA bus data, not from a stored block result, and needs no routing requests.
+`node apps/web/scripts/rank-bus-areas.mjs` writes it with the same code as the results page's map; run it, then
+`publish`, after refreshing the bus data. In a buyer's public transport score it replaces the one-transfer corridor
+count, which is still ranked and is used only where a block has no count of areas. Deploy the API and run `publish`
+before the web.
 
 Status rules: `measured`; `worst` (Access calculated with no practical entry
 path — ranks below every value, ties with other such blocks); `unavailable`
@@ -274,6 +281,16 @@ comparisons are withheld and the UI says so.
 
 Two further ranked driving measurements, both derived from each block's stored baseline major-road entry:
 
+- `drive_next_road_extra_minutes` (feature set `driving_baseline`, lower is better): the backup drive to a major road
+  minus the usual one. The backup is the quickest validated entry in the saved baseline whose drive uses at most two
+  thirds of the usual drive (points within 25 m count as the same road), so it still helps when the usual way is
+  jammed. It can join another major road, or the same one by another path. A block with none among its measured
+  drives ranks last and shows "No backup available"; it is unavailable if a request failed or the usual drive has no
+  saved path. The baseline stops routing once two entries pass, so a block can have a backup that was never tried.
+  It needs no new requests: `publish` extracts it from the saved payloads. It is shown on the comparison page in
+  place of route flexibility and is not counted in a buyer's driving score. Deploy the API and run `publish` before
+  the web. The limits live in `major_road_geometry.py`, not `DrivingConfig`, whose hash names the saved baseline, and
+  are repeated in the web's `lib/map-evidence.ts`.
 - `drive_route_flexibility_extra_minutes` (feature set `driving_route_flexibility`, lower is better): a self-hosted
   OSRM (`scripts/osrm-setup.sh`, free and unlimited) returns the fastest route plus up to three alternatives to four
   destinations: the block's selected entry, CBD (Raffles Place), Jurong East and Tampines. An alternative is practical

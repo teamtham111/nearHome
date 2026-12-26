@@ -18,16 +18,16 @@ test.describe("Homepage feature cards", () => {
     const card = page.getByRole("article", { name: "Investment potential" });
     await card.scrollIntoViewIfNeeded();
     await card.getByRole("slider", { name: /Years until you sell/ }).fill("5");
-    await expect(card.locator(".nh-vc-gain")).toHaveText("+5.3%");
+    await expect(card.locator(".nh-vc-gain")).toHaveText("+6.0%");
     await card.getByRole("button", { name: "Fast 4.2%" }).click();
-    await expect(card.locator(".nh-vc-gain")).toHaveText("+14.9%");
+    await expect(card.locator(".nh-vc-gain")).toHaveText("+15.6%");
   });
 
   test("shows finished graphics without animation when motion is reduced", async ({ page }) => {
     await page.emulateMedia({ reducedMotion: "reduce" });
     await page.goto("/");
     const card = page.getByRole("article", { name: "Investment potential" });
-    await expect(card.locator(".nh-vc-gain")).toHaveText("+6.8%");
+    await expect(card.locator(".nh-vc-gain")).toHaveText("+7.5%");
     await expect(page.getByRole("button", { name: /^Replay/ })).toHaveCount(0);
   });
 });

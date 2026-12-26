@@ -1,4 +1,4 @@
-export type Tone = "better" | "worse" | null;
+export type Tone = "better" | "middle" | "worse" | null;
 
 /** "Top X%" for blocks at or above the middle, "Bottom X%" below it. */
 export function topBottomLabel(betterThanPct: number | null | undefined): string | null {
@@ -8,15 +8,17 @@ export function topBottomLabel(betterThanPct: number | null | undefined): string
   return `Bottom ${Math.max(1, beats)}%`;
 }
 
-/** Better and weaker by value. Lines where fewer than two flats have a value, or all are equal, get no tone. */
+/** Best, weakest and in between, by value. Lines where fewer than two flats have a value, or all are equal, get no tone. */
 export function tonesFor(values: Array<number | null | undefined>, higherIsBetter: boolean): Tone[] {
   const known = values.filter((value): value is number => typeof value === "number" && Number.isFinite(value));
   if (known.length < 2) return values.map(() => null);
   const best = higherIsBetter ? Math.max(...known) : Math.min(...known);
   const worst = higherIsBetter ? Math.min(...known) : Math.max(...known);
   if (best === worst) return values.map(() => null);
-  return values.map((value) => (typeof value !== "number" || !Number.isFinite(value) ? null : value === best ? "better" : value === worst ? "worse" : null));
+  return values.map((value) => (typeof value !== "number" || !Number.isFinite(value) ? null : value === best ? "better" : value === worst ? "worse" : "middle"));
 }
+
+export const toneClass = (tone: Tone) => (tone ? `nh-rc-${tone}` : "");
 
 /** Words for how far the asking price is from the estimate: 2%, 5% and 10% bands. */
 export function fairPriceVerdict(percentage: number | null): string | null {

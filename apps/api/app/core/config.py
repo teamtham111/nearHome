@@ -188,6 +188,9 @@ class Settings(BaseSettings):
     # Google Places search for a buyer's saved places. Answers are stored and
     # reused. While this is off, the web app searches OneMap instead.
     places_endpoints_enabled: bool = False
+    # Shared with the web server, which reads the stored nearby amenities with
+    # it. While empty, the endpoint is off and the web app uses its own file.
+    amenity_data_token: str = ""
 
     # Saved-place journeys: "free" routes transit through OneMap and driving
     # through Mapbox typical traffic; "google" uses the Google route matrix.
