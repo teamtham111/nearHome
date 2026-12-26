@@ -52,6 +52,7 @@ const DIRECT_INFO = (
 const CHANGE_INFO = (
   <div>
     <p>We check {AREA_COUNT} well-known areas around Singapore and count the ones you can reach by bus in the time you choose, changing once at most. Areas within a 15 min walk count too.</p>
+    <p>Each area is counted once. If a direct bus gets there in time, it counts as direct. “More with one change” is only the extra areas you gain by changing.</p>
     <p>You start from any bus stop within a 10 min walk and change at the stop where you get off. We don&apos;t count changes that need a walk to another stop.</p>
     <p>Times are estimates: the walk to the stop, half the usual gap between buses at the morning peak for each bus, and the ride at 17 km/h. The walk at the other end isn&apos;t included.</p>
     <p>Every HDB block is ranked on this count for each time. The overall public transport score uses the 60 min count.</p>
@@ -241,12 +242,12 @@ function details(measure: Measure, flat: TransportFlat, rollup: ModelRollupData 
     const [first, second] = found?.way.legs ?? [];
     return {
       caption: found ? <><b>{found.trip.name}</b>, about {found.way.minutes} min: bus {first.bus}{second ? <> to {changeStop(first.to)}, then bus {second.bus} from the same stop.</> : ", no change."}</>
-        : <><Key colour={PINE} /><b>{direct.length}</b> by direct bus. <Key colour={CHANGE_COLOUR} /><b>{change.length}</b> with one change. Within about {tripLimit} min, with walking and waiting. Tap an area in the list to see the buses.</>,
+        : <><Key colour={PINE} /><b>{direct.length}</b> by direct bus. <Key colour={CHANGE_COLOUR} /><b>{change.length}</b> more with one change. Within about {tripLimit} min, with walking and waiting. Tap an area in the list to see the buses.</>,
       list: {
         title: "Areas you can reach by bus",
         body: count === 0 ? <p className="nh-mp-hint">None of the {AREA_COUNT} areas in this time.</p> : (
           <>
-            <TripItems title="With one change" colour={CHANGE_COLOUR} items={change} picked={picked} onPick={onPick} />
+            <TripItems title="More areas with one change" colour={CHANGE_COLOUR} items={change} picked={picked} onPick={onPick} />
             <TripItems title="By direct bus" colour={PINE} items={direct} picked={picked} onPick={onPick} />
             {nearby.length > 0 && <><h5 className="nh-mp-group">On foot</h5><ul className="nh-mp-items">{nearby.map((trip) => <Item key={trip.name} colour={OTHER_STOP} title={trip.name} value={`${trip.walk} min`} note="Walk" />)}</ul></>}
           </>
@@ -342,7 +343,7 @@ export function TransportSection({ flats, benchmarks, rollups, open, onOpen, chi
         if (!areas) return { value: measureText(measurements[index]), tone: tones[index], below: rank };
         const item = areas[index];
         if (!item) return { value: "…", tone: null };
-        return { value: `${item.count} ${item.count === 1 ? "area" : "areas"}`, tone: tones[index], below: <>{rank}<small>{item.direct.length} direct, {item.change.length} with one change{item.nearby.length > 0 && `, ${item.nearby.length} on foot`}</small></> };
+        return { value: `${item.count} ${item.count === 1 ? "area" : "areas"}`, tone: tones[index], below: <>{rank}<small>{item.direct.length} direct, {item.change.length} more with one change{item.nearby.length > 0 && `, ${item.nearby.length} on foot`}</small></> };
       }} />
       <ListAndMap
         list={shown && shown.list && { ...shown.list, title: `${flats[open].name}: ${shown.list.title}` }}
