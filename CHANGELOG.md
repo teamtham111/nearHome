@@ -14,12 +14,18 @@ and briefly describes the files or behavior changed.
 
 - Direct buses: the list shows each place with its bus numbers. Tapping a place
   shows each bus's last stop, and only those buses on the map.
+- Areas with one bus change: the map now shows 32 well-known areas, the buses to
+  take and where to change, for trips of up to 30, 45, 60 or 90 min. Each time is
+  ranked against every HDB block (`apps/web/scripts/rank-bus-areas.mjs`).
+- The public transport score now uses the 60 min count of those areas instead of
+  the older count of bus route groups. Publish the benchmarks before the web.
 - Train accessibility: choose rides of up to 15, 30 or 45 min. A key on the map
   and an "i" explain the coloured and faded stations. Blocks are still ranked on
   30 min.
 - Investment potential answers two questions for each flat. "How might the home's
   value change?" starts from our fair price estimate. "How would my purchase do?"
-  starts from the asking price. Only the first counts in the ranking.
+  starts from the asking price. Only the first counts in the ranking. Each has an
+  "i" that explains it.
 - On the map, the usual drive to a major road is dark green and the backup blue.
 
 ## 2026-12-26 12:25:00 +08:00 (Asia/Singapore)

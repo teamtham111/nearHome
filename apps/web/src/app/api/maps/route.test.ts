@@ -18,6 +18,21 @@ describe("POST /api/maps", () => {
     expect(missing).toBeNull();
   });
 
+  it("finds bus trips that change at the stop where the first bus drops you", async () => {
+    const [bishan] = await flatsOf<TransportFlat>("transport", [{ address }]);
+    expect(bishan!.trips).toHaveLength(32);
+    expect(bishan!.trips.find((trip) => trip.name === "Bishan")).toMatchObject({ walk: expect.any(Number), ways: [] });
+    for (const { at, ways } of bishan!.trips) {
+      for (const { minutes, legs } of ways) {
+        expect(minutes).toBeLessThanOrEqual(90);
+        expect(metresBetween(legs[legs.length - 1].at, at)).toBeLessThanOrEqual(400);
+        if (legs.length === 2) expect(metresBetween(decodeLine(legs[1].line)[0], legs[0].at)).toBeLessThan(5);
+      }
+    }
+    // The ranking was worked out with the same rules.
+    expect(bishan!.trips.filter((trip) => trip.ways.some((way) => way.minutes <= 90) || trip.walk !== null).length).toBeGreaterThan(20);
+  });
+
   it("says where each bus ends, and where a loop turns back", async () => {
     const [bishan] = await flatsOf<TransportFlat>("transport", [{ address }]);
     const bus = (number: string, to: string) => bishan!.areas.flatMap((area) => area.buses).find((item) => item.number === number && item.to === to);

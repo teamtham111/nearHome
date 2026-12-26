@@ -1,7 +1,22 @@
 "use client";
 
 import { useState } from "react";
+import { InfoTitle } from "@/components/info-title";
 import { FUTURE_VALUE_NAME, MIN_LEASE, STANDARD_GROWTH, STANDARD_YEARS, leaseTooShort, projectValue, purchaseGain, type ValueFlat } from "@/lib/future-value";
+
+const VALUE_INFO = (
+  <div>
+    <p>This is about the flat itself, whatever anyone asks for it. It starts from our fair price estimate, adds market growth, and takes away what the shorter lease costs.</p>
+    <p>The asking price isn&apos;t used here, so an overpriced flat can still show a gain.</p>
+  </div>
+);
+const PURCHASE_INFO = (
+  <div>
+    <p>This is about your own money. It compares the asking price with what the flat might sell for later.</p>
+    <p>The later price is the same one as in the question above. Only the starting point changes, from our estimate to the asking price.</p>
+    <p>If the asking price is above our estimate, you start behind, and the gap looks largest in the first few years.</p>
+  </div>
+);
 
 const SPEEDS = [["Slow", 1], ["Middle", STANDARD_GROWTH], ["Fast", 4.2]] as const;
 
@@ -68,7 +83,7 @@ export function FutureValueCard({ flats }: { flats: ValueFlat[] }) {
               {result ? (
                 <>
                   <div className="nh-vc-part">
-                    <h4 className="nh-vc-question">How might the home’s value change?</h4>
+                    <InfoTitle title="How might the home’s value change?" info={VALUE_INFO} />
                     <div>
                       <Gain points={result.total} best={result.total === best} />
                       <p className="nh-rc-fp-facts">in {yearsLabel}, or {signed(result.yearly)} a year. From our estimate of {money(flat.estimate!)} today to about {money(result.value)}.</p>
@@ -82,7 +97,7 @@ export function FutureValueCard({ flats }: { flats: ValueFlat[] }) {
                     <p className="nh-rc-fp-facts">{result.breakEven > 0 ? `Holds its value if the market grows ${result.breakEven.toFixed(1)}% a year.` : "Holds its value even if the market stays flat."}</p>
                   </div>
                   <div className="nh-vc-part is-purchase">
-                    <h4 className="nh-vc-question">How would my purchase do?</h4>
+                    <InfoTitle title="How would my purchase do?" info={PURCHASE_INFO} />
                     {purchase ? (
                       <>
                         <div>

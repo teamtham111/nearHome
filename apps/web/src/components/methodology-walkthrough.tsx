@@ -104,7 +104,7 @@ export function MethodologyWalkthrough() {
         <MeasureTable rows={[
           ["Walking and waiting time to your quickest bus or train", "walk plus typical wait", "min", "Shorter is better"],
           ["Areas you can reach by direct bus", "different bus corridors", "count", "More is better"],
-          ["Areas reachable with one bus change", "extra corridors with one change at the same stop", "count", "More is better"],
+          ["Areas within 60 min by bus, changing once at most", "out of 32 well-known areas, with walking and waiting", "count", "More is better"],
           ["Stations within 30 min by train", "", "count", "More is better"],
           ["Walking and waiting time if your usual stop is down", "best route that doesn't share your usual stop or line", "min", "Shorter is better"],
         ]} />

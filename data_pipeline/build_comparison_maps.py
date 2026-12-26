@@ -17,6 +17,7 @@ refreshing the LTA, rail, HDB block or drive graph fixtures, or the tiles:
 
     pip install networkx shapely mapbox-vector-tile
     python data_pipeline/build_comparison_maps.py
+    node apps/web/scripts/rank-bus-areas.mjs   # ranks the bus trips worked out from it
 """
 
 from __future__ import annotations
