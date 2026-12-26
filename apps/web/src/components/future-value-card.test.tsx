@@ -17,12 +17,12 @@ it("explains each question when its i is tapped", () => {
 it("names the years until you sell beside the lease they use up", () => {
   render(<FutureValueCard flats={[{ id: "a", name: "Flat A", estimate: 529_000, leaseYears: 58, asking: null }]} />);
   fireEvent.change(screen.getAllByLabelText(/Years until you sell/).at(-1)!, { target: { value: "1" } });
-  expect(screen.getAllByRole("term").map((term) => term.textContent)).toContain("Lease after 1 year58to57 years left");
+  expect(screen.getAllByRole("term").map((term) => term.textContent)).toContain("Lease decay58to57 years");
 });
 
 it("says why the value falls when the market is slow", () => {
   render(<FutureValueCard flats={[{ id: "a", name: "Flat A", estimate: 529_000, leaseYears: 58, asking: 548_000 }]} />);
   fireEvent.click(screen.getAllByRole("button", { name: "Slow 1.0%" }).at(-1)!);
-  expect(screen.getByText("The shorter lease takes away more than market growth adds, so the value falls.")).toBeTruthy();
+  expect(screen.getByText("Lease decay takes away more than market growth adds, so the value falls.")).toBeTruthy();
   expect(screen.getAllByRole("img", { name: /\$529k today to about .* in 10 years/ }).length).toBeGreaterThan(0);
 });

@@ -82,13 +82,13 @@ export function valuePath(estimate: number, leaseYears: number, growthPercent: n
 
 /** Says in words why the value rises or falls: market growth against the shorter lease. */
 export function growthAgainstLease({ market, lease, total }: { market: number; lease: number; total: number }) {
-  if (lease >= 0) return "The shorter lease makes no real difference yet, so the value follows the market.";
+  if (lease >= 0) return "Lease decay makes no real difference yet, so the value follows the market.";
   if (market < 0) return "The market is falling and the lease is getting shorter, so both pull the value down.";
-  if (market === 0) return "The market isn’t growing, so nothing makes up for the shorter lease.";
-  if (total === 0) return "Market growth and the shorter lease cancel out, so the value stays the same.";
+  if (market === 0) return "The market isn’t growing, so nothing makes up for the lease decay.";
+  if (total === 0) return "Market growth and lease decay cancel out, so the value stays the same.";
   return total > 0
-    ? "Market growth adds more than the shorter lease takes away, so the value rises."
-    : "The shorter lease takes away more than market growth adds, so the value falls.";
+    ? "Market growth adds more than lease decay takes away, so the value rises."
+    : "Lease decay takes away more than market growth adds, so the value falls.";
 }
 
 /** What the buyer gains on the price paid if the flat later sells for `value`, in percent. */

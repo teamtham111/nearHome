@@ -98,7 +98,7 @@ export function FutureValueCard({ flats }: { flats: ValueFlat[] }) {
       <ul className="nh-vg-keys" aria-label="What the lines mean">
         <li><i className="is-value" />The flat&apos;s value</li>
         <li><i className="is-market" />With market growth alone</li>
-        <li><i className="is-lease" />Lost to the shorter lease</li>
+        <li><i className="is-lease" />Lost to lease decay</li>
         {rows.some((row) => row.purchase) && <li><i className="is-asking" />Asking price</li>}
       </ul>
       <div className="nh-vc-flats">

@@ -20,7 +20,7 @@ and briefly describes the files or behavior changed.
 - The market estimate bar shows its own prices: asking at the yellow dot, the
   likely range at the ends and the estimate at the line.
 - Investment potential draws each flat's value as a graph over 15 years, with the
-  asking price as a dashed line and the part lost to the shorter lease shaded. Two
+  asking price as a dashed line and the part lost to lease decay shaded. Two
   bars and a sentence set market growth against the lease, to explain a loss.
 - Bus lines no longer draw a knot where a bus turns into a side road and back.
 - `backup_roads paths` fills in the usual drives that were saved without a path.
