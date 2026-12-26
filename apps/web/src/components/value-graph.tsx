@@ -74,7 +74,6 @@ export function ValueGraph({ path, years, range, estimate, asking }: { path: Val
   const last = path[path.length - 1]?.year ?? 0;
   const seen = looking === null ? undefined : path.find((point) => point.year === looking);
   const label = placeLabels({ path, years, width, asking, x, y });
-  const nearEdge = years > MAX_YEARS * 0.7;
 
   const look = (year: number) => setLooking(Math.max(0, Math.min(last, Math.round(year))));
   const point = (event: PointerEvent<HTMLDivElement>) => {
@@ -108,7 +107,6 @@ export function ValueGraph({ path, years, range, estimate, asking }: { path: Val
         {asking !== null && <line className="is-asking" x1={LEFT} x2={width - RIGHT} y1={y(asking)} y2={y(asking)} />}
         {parts.map(([later, points]) => points.length > 1 && <path key={later} className={`is-value ${later}`} d={draw(points, "value")} />)}
         <line className="is-sell" x1={x(years)} x2={x(years)} y1={TOP - 4} y2={HEIGHT - BOTTOM} />
-        <text x={x(years) + (nearEdge ? -6 : 6)} y={TOP - 4} textAnchor={nearEdge ? "end" : "start"}>You sell</text>
         {seen && <line className="is-hair" x1={x(seen.year)} x2={x(seen.year)} y1={TOP} y2={HEIGHT - BOTTOM} />}
         {end && !seen && (
           <>

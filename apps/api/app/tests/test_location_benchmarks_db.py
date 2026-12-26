@@ -182,7 +182,7 @@ def test_bus_areas_are_ranked_from_the_table_of_every_block(db) -> None:
         keys = ("pt_direct_bus_areas_within_60_min", "pt_bus_areas_within_60_min")
         return [found[key] for key in keys if key in found]
 
-    assert (values(fewer), values(more)) == ([12, 19], [17, 22])
+    assert (values(fewer), values(more)) == ([14, 22], [20, 25])
     assert values("1|NOT IN THE TABLE") == []
 
 
