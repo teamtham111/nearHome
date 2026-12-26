@@ -160,8 +160,8 @@ The paid Google path keeps plain nearest-first and is unchanged.
 | Time to enter the public-transport network | Access `selected_access_path.generalised_access_cost` | Lower |
 | Distinct direct bus corridors | Bus coverage `direct_corridors` | Higher |
 | Extra bus corridors with one same-stop transfer | Bus coverage `one_transfer_new_corridors` | Higher |
-| Areas within 60 min by direct bus | `data_pipeline/fixtures/bus_area_counts.json`, first count for every registered block | Higher |
-| Areas within 60 min by bus, changing once at most | The same file, second count | Higher |
+| Towns within 60 min by direct bus | `data_pipeline/fixtures/bus_area_counts.json`, first count for every registered block | Higher |
+| Towns within 60 min by bus, changing once at most | The same file, second count | Higher |
 | MRT/LRT stations within 30 rail minutes | MRT reach zero + one + multi-transfer buckets | Higher |
 | Backup entry time (best Access path with a different stop/station and a different corridor/line) | Access paths `generalised_access_cost`, shown as `total_expected_minutes` | Lower; none independent = worst, Access failed = unavailable |
 | Baseline estimated drive to a major road | Major-road access `baseline_duration_minutes` (OneMap baseline only) | Lower |

@@ -41,26 +41,22 @@ export function areasWithin(flat: TransportFlat, limit: number) {
 export const busesWithin = (trip: BusTrip, limit: number) => trip.buses.filter((bus) => bus.minutes <= limit);
 
 const NEAREST_INFO = (
-  <div>
-    <p>Nearest stop is the one you can board from soonest, not the closest on a map.</p>
-    <p>We look at bus stops within a 10 min walk and MRT or LRT stations within 20 min, along real walking paths. For each we add the walk to the usual wait at the morning peak, or 2 min to get into a station.</p>
-    <p>Walking and waiting count a bit more than their real minutes when we choose, but the page shows the real time.</p>
-  </div>
+  <p>We look at bus stops within a 10-minute walk and MRT or LRT stations within 20 minutes, along real walking paths. We then add the walk to the usual wait for the bus at the morning peak.</p>
 );
 const BUS_TIMES = "Times are estimates: the walk to the stop, half the usual gap between buses at the morning peak for each bus, and the ride at 17 km/h. The walk at the other end isn't included.";
 const DIRECT_INFO = (
   <div>
-    <p>We check the same {AREA_COUNT} areas for every flat: all the HDB towns, plus places people often go, such as Orchard and Changi Airport. We count the ones a single bus takes you to in the time you choose. Areas within a 15 min walk count too.</p>
-    <p>Buses can leave from any stop within a 10 min walk. An area counts once, however many buses go there.</p>
-    <p>“Areas with one bus change” uses the same areas, stops and times, so it is never lower than this.</p>
+    <p>We check the same {AREA_COUNT} towns for every flat: every HDB town, plus busy places such as Orchard and Changi Airport, which we count as towns too. We count the ones a single bus takes you to in the time you choose. Towns within a 15 min walk count too.</p>
+    <p>Buses can leave from any stop within a 10 min walk. A town counts once, however many buses go there.</p>
+    <p>“Towns with one bus change” uses the same towns, stops and times, so it is never lower than this.</p>
     <p>{BUS_TIMES}</p>
     <p>Every HDB block is ranked on this count for each time. The overall public transport score uses the 60 min count.</p>
   </div>
 );
 const CHANGE_INFO = (
   <div>
-    <p>We check the same {AREA_COUNT} areas for every flat: all the HDB towns, plus places people often go, such as Orchard and Changi Airport. We count the ones you can reach by bus in the time you choose, changing once at most. Areas within a 15 min walk count too.</p>
-    <p>This starts from the areas you reach by direct bus and adds the ones you gain by changing, so it is never lower than “Direct buses”.</p>
+    <p>We check the same {AREA_COUNT} towns for every flat: every HDB town, plus busy places such as Orchard and Changi Airport, which we count as towns too. We count the ones you can reach by bus in the time you choose, changing once at most. Towns within a 15 min walk count too.</p>
+    <p>This starts from the towns you reach by direct bus and adds the ones you gain by changing, so it is never lower than “Direct buses”.</p>
     <p>You start from any bus stop within a 10 min walk and change at the stop where you get off. We don&apos;t count changes that need a walk to another stop.</p>
     <p>{BUS_TIMES}</p>
     <p>Every HDB block is ranked on this count for each time. The overall public transport score uses the 60 min count.</p>
@@ -227,16 +223,16 @@ function details(measure: Measure, flat: TransportFlat, rollup: ModelRollupData 
     const within = `within about ${tripLimit} min, with walking and waiting`;
     const rows = { limit: tripLimit, picked, onPick };
     return {
-      caption: !found ? changing ? <><b>{direct.length}</b> by direct bus and <b>{change.length}</b> more with one change, {within}. Each line is the quickest trip to that area.</>
-        : <><b>{direct.length}</b> {direct.length === 1 ? "area" : "areas"} by direct bus {within}. Each line is the quickest bus to that area.</>
+      caption: !found ? changing ? <><b>{direct.length}</b> by direct bus and <b>{change.length}</b> more with one change, {within}. Each line is the quickest trip to that town.</>
+        : <><b>{direct.length}</b> {direct.length === 1 ? "town" : "towns"} by direct bus {within}. Each line is the quickest bus to that town.</>
         : second ? <><b>{found.trip.name}</b>, about {found.way.minutes} min: bus {first.bus} to {changeStop(first.to)}, then bus {second.bus} from the same stop.</>
           : buses.length === 1 ? <>Bus <b>{buses[0].number}</b> goes to {found.trip.name} in about {buses[0].minutes} min.</> : <><b>{buses.length} buses</b> go to {found.trip.name}. Each colour is one bus.</>,
       list: {
-        title: changing ? "Areas you can reach by bus" : "Areas you can reach by direct bus",
-        body: (changing ? count : directCount) === 0 ? <p className="nh-mp-hint">None of the {AREA_COUNT} areas in this time.</p> : (
+        title: changing ? "Towns you can reach by bus" : "Towns you can reach by direct bus",
+        body: (changing ? count : directCount) === 0 ? <p className="nh-mp-hint">None of the {AREA_COUNT} towns in this time.</p> : (
           <>
-            <p className="nh-mp-hint">Tap an area to see {changing ? "its buses and where to change" : "where each bus ends"}.</p>
-            {changing && change.length > 0 && <><h5 className="nh-mp-group">More areas with one change</h5><AreaRows items={change} first={direct.length} {...rows} /></>}
+            <p className="nh-mp-hint">Tap a town to see {changing ? "its buses and where to change" : "where each bus ends"}.</p>
+            {changing && change.length > 0 && <><h5 className="nh-mp-group">More towns with one change</h5><AreaRows items={change} first={direct.length} {...rows} /></>}
             {changing && direct.length > 0 && <h5 className="nh-mp-group">By direct bus</h5>}
             {direct.length > 0 && <AreaRows items={direct} {...rows} />}
             <OnFoot trips={nearby} />
@@ -306,7 +302,7 @@ export function TransportSection({ flats, benchmarks, rollups, open, onOpen, chi
   const counts = measure === "train" && limit !== RANKED_LIMIT ? flats.map((_, index) => { const item = query.data?.[index]; return item ? stationsWithin(item, limit).length : null; }) : null;
   const countTones = counts && tonesFor(counts, true);
   const options: Array<{ key: Measure; text: string; info?: ReactNode }> = [
-    { key: "first", text: "Nearest stop", info: NEAREST_INFO }, { key: "direct", text: "Direct buses", info: DIRECT_INFO }, { key: "change", text: "Areas with one bus change", info: CHANGE_INFO }, { key: "train", text: "Train accessibility", info: TRAIN_INFO }, { key: "backup", text: "Backup bus stop / MRT station", info: BACKUP_INFO },
+    { key: "first", text: "Nearest stop", info: NEAREST_INFO }, { key: "direct", text: "Direct buses", info: DIRECT_INFO }, { key: "change", text: "Towns with one bus change", info: CHANGE_INFO }, { key: "train", text: "Train accessibility", info: TRAIN_INFO }, { key: "backup", text: "Backup bus stop / MRT station", info: BACKUP_INFO },
   ];
   const picture = useMemo(() => flat && transportPicture(measure, flat, rollup, picked, tripLimit), [measure, flat, rollup, picked, tripLimit]);
   const rail = useMemo(() => flat && { station: flat.station, limit, within: new Set(stationsWithin(flat, limit)), picked: measure === "train" ? picked : null }, [flat, limit, measure, picked]);
@@ -327,14 +323,14 @@ export function TransportSection({ flats, benchmarks, rollups, open, onOpen, chi
           {TRIP_LIMITS.map((minutes) => <button key={minutes} type="button" aria-pressed={minutes === tripLimit} onClick={() => setTripLimit(minutes)}>{minutes} min</button>)}
         </div>
       )}
-      <h4 className="nh-mp-heading">{measure === "train" ? `Stations within ${limit} min by train` : byBus ? `Areas within ${tripLimit} min by ${byBus === "direct" ? "direct bus" : "bus, changing once at most"}` : TRANSPORT_MEASURES.find(({ key }) => key === KEYS[measure])?.label}</h4>
+      <h4 className="nh-mp-heading">{measure === "train" ? `Stations within ${limit} min by train` : byBus ? `Towns within ${tripLimit} min by ${byBus === "direct" ? "direct bus" : "bus, changing once at most"}` : TRANSPORT_MEASURES.find(({ key }) => key === KEYS[measure])?.label}</h4>
       <FlatCards flats={flats} open={open} onOpen={onOpen} card={(index) => {
         if (counts && countTones) return { value: counts[index] === null ? "…" : `${counts[index]} stations`, tone: countTones[index], below: <small>Ranked on {RANKED_LIMIT} min only</small> };
         const rank = <RankBelow pct={pcts[index]} tone={tones[index]} />;
         if (!areas) return { value: measureText(measurements[index]), tone: tones[index], below: rank };
         const item = areas[index];
         if (!item) return { value: "…", tone: null };
-        return { value: `${item.shown} ${item.shown === 1 ? "area" : "areas"}`, tone: tones[index], below: <>{rank}<small>{item.direct.length} {byBus === "direct" ? "by direct bus" : `direct, ${item.change.length} more with one change`}{item.nearby.length > 0 && `, ${item.nearby.length} on foot`}</small></> };
+        return { value: `${item.shown} ${item.shown === 1 ? "town" : "towns"}`, tone: tones[index], below: <>{rank}<small>{item.direct.length} {byBus === "direct" ? "by direct bus" : `direct, ${item.change.length} more with one change`}{item.nearby.length > 0 && `, ${item.nearby.length} on foot`}</small></> };
       }} />
       <ListAndMap
         list={shown && shown.list && { ...shown.list, title: `${flats[open].name}: ${shown.list.title}` }}

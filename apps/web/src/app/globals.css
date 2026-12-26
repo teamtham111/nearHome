@@ -2294,7 +2294,7 @@ a.nh-prev:focus-visible { outline: 3px solid var(--pine); outline-offset: 3px; }
 .nh-vc-side i { display: block; min-width: 2px; height: 100%; border-radius: 3px; background: var(--better); }
 .nh-vc-side i.is-loss { background: var(--worse); }
 .nh-vc-why { color: var(--ink); font-size: 15px; font-weight: 600; }
-.nh-vg { position: relative; height: 230px; touch-action: pan-y; }
+.nh-vg { position: relative; height: 250px; touch-action: pan-y; }
 .nh-vg:focus-visible { outline: 3px solid var(--warn-mid); outline-offset: 2px; border-radius: 6px; }
 .nh-vg svg { display: block; width: 100%; height: 100%; overflow: visible; }
 .nh-vg text { fill: var(--muted); font-size: 13px; }

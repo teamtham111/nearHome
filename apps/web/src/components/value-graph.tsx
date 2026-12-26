@@ -2,48 +2,17 @@
 
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import { MAX_YEARS, type ValuePoint } from "@/lib/future-value";
+import { GRAPH, LINE_HEIGHT, placeLabels } from "@/lib/graph-labels";
 
 /** Shares of the estimate, so 1 is today's value. */
 export type GraphRange = { low: number; high: number };
 
-const HEIGHT = 230;
-const LEFT = 54;
-const RIGHT = 12;
-const TOP = 18;
-const BOTTOM = 26;
+const { height: HEIGHT, left: LEFT, right: RIGHT, top: TOP, bottom: BOTTOM } = GRAPH;
 const TICKS = [0, 5, 10, 15];
 const STEPS = [5, 10, 20, 25, 50, 100, 200, 500, 1000].map((step) => step * 1000);
 
 const short = (value: number) => (value >= 999_500 ? `$${(value / 1e6).toFixed(2)}m` : `$${Math.round(value / 1000)}k`);
 const inYears = (year: number) => (year === 0 ? "Today" : `In ${year} ${year === 1 ? "year" : "years"}`);
-
-/** Names each line where it ends and puts the sale price above its dot, clear of the lines and of each other. */
-function placeLabels({ path, years, width, asking, x, y }: { path: ValuePoint[]; years: number; width: number; asking: number | null; x: (year: number) => number; y: (value: number) => number }) {
-  const last = path[path.length - 1];
-  const narrow = width < 340;
-  const leaseLines = narrow ? ["Market value with", "lease decay"] : ["Market value with lease decay"];
-  const leaseWidth = narrow ? 110 : 186;
-  const nameX = Math.max(x(last.year), LEFT + leaseWidth + 4);
-  /** The heights a line passes through between two points across the graph. */
-  const heights = (key: "value" | "market", from: number, to: number) => {
-    const under = path.filter((point) => x(point.year) >= from - 12 && x(point.year) <= to + 12);
-    return (under.length ? under : [last]).map((point) => y(point[key]));
-  };
-  const marketY = Math.min(...heights("market", nameX - 108, nameX)) - 8;
-  let leaseY = Math.max(...heights("value", nameX - leaseWidth, nameX)) + 18;
-  const tall = (leaseLines.length - 1) * 15;
-  if (asking !== null && y(asking) > leaseY - 14 && y(asking) < leaseY + tall + 5) leaseY = y(asking) + 16;
-  leaseY = Math.min(leaseY, HEIGHT - BOTTOM - 2 - tall);
-
-  const right = years < 4;
-  const priceX = x(years) + (right ? 9 : -9);
-  const [from, to] = right ? [priceX, priceX + 46] : [priceX - 46, priceX];
-  let priceY = Math.min(...heights("value", from, to)) - 10;
-  const sold = path.find((point) => point.year === years);
-  if (sold && y(sold.value) - y(sold.market) < 28) priceY = Math.min(...heights("market", from, to)) - 9;
-  if (to > nameX - 110 && Math.abs(priceY - marketY) < 16) priceY = marketY - 16;
-  return { nameX, marketY, leaseY, leaseLines, price: { x: priceX, y: priceY, textAnchor: right ? ("start" as const) : ("end" as const) } };
-}
 
 /** One flat's value year by year, like a share price, with the asking price as a level line. */
 export function ValueGraph({ path, years, range, estimate, asking }: { path: ValuePoint[]; years: number; range: GraphRange; estimate: number; asking: number | null }) {
@@ -116,8 +85,12 @@ export function ValueGraph({ path, years, range, estimate, asking }: { path: Val
         )}
         {!seen && (
           <>
-            <text className="is-name" x={label.nameX} y={label.marketY} textAnchor="end">Market value only</text>
-            {label.leaseLines.map((words, index) => <text key={words} className="is-name" x={label.nameX} y={label.leaseY + index * 15} textAnchor="end">{words}</text>)}
+            <text className="is-name" {...label.market} textAnchor="end">Market value only</text>
+            {label.lease && (
+              <g transform={`translate(${label.lease.x} ${label.lease.y}) rotate(${label.lease.turn})`}>
+                {label.lease.lines.map((words, index) => <text key={words} className="is-name" y={index * LINE_HEIGHT} textAnchor="end">{words}</text>)}
+              </g>
+            )}
           </>
         )}
         {seen && <circle cx={x(seen.year)} cy={y(seen.value)} r={5} />}

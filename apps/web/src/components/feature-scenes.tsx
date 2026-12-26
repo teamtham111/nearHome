@@ -105,9 +105,9 @@ export function TransportScene({ areas, stations }: { areas: number; stations: n
   const secondLine = Math.min(12, stations - firstLine);
   return (
     <Scene
-      label={`Walk from the flat to the bus stop or the MRT. Direct buses go to ${areas} areas, and trains reach ${stations} stations within 30 minutes.`}
+      label={`Walk from the flat to the bus stop or the MRT. Direct buses go to ${areas} towns, and trains reach ${stations} stations within 30 minutes.`}
       height={242}
-      captions={[{ text: "Walk and wait", color: INK, delay: 0.3 }, { text: "Direct buses to each area", color: TEAL, delay: 2.1 }, { text: "Trains, within 30 min", color: PINE, delay: 4.5 }]}
+      captions={[{ text: "Walk and wait", color: INK, delay: 0.3 }, { text: "Direct buses to each town", color: TEAL, delay: 2.1 }, { text: "Trains, within 30 min", color: PINE, delay: 4.5 }]}
     >
       <Walk from={[37, 108]} to={[66, 86]} count={5} />
       <Walk from={[37, 142]} to={[62, 176]} count={5} />

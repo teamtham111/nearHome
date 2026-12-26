@@ -182,14 +182,14 @@ const illustrativeBenchmarks: Array<Record<string, [number, number]>> = [
   { pt_access_cost_minutes: [1, 93], pt_direct_bus_areas_within_60_min: [17, 90], pt_bus_areas_within_60_min: [22, 97], pt_mrt_stations_within_30_min: [141, 89], pt_backup_entry_cost_minutes: [6, 64], drive_major_road_baseline_minutes: [2.6, 72], drive_peak_delay_minutes: [2, 63], drive_next_road_extra_minutes: [0.9, 59] },
 ];
 const benchmarkUnits: Record<string, [string, "lower" | "higher"]> = {
-  pt_access_cost_minutes: ["minutes", "lower"], pt_direct_bus_areas_within_60_min: ["areas", "higher"], pt_bus_areas_within_60_min: ["areas", "higher"], pt_mrt_stations_within_30_min: ["stations", "higher"], pt_backup_entry_cost_minutes: ["minutes", "lower"],
+  pt_access_cost_minutes: ["minutes", "lower"], pt_direct_bus_areas_within_60_min: ["towns", "higher"], pt_bus_areas_within_60_min: ["towns", "higher"], pt_mrt_stations_within_30_min: ["stations", "higher"], pt_backup_entry_cost_minutes: ["minutes", "lower"],
   drive_major_road_baseline_minutes: ["minutes", "lower"], drive_peak_delay_minutes: ["minutes", "lower"], drive_next_road_extra_minutes: ["minutes", "lower"],
 };
 
 const benchmarkLabels: Record<string, string> = {
   pt_access_cost_minutes: "Time to board a useful bus or train",
-  pt_direct_bus_areas_within_60_min: "Areas within 60 min by direct bus",
-  pt_bus_areas_within_60_min: "Areas within 60 min by bus, changing once at most",
+  pt_direct_bus_areas_within_60_min: "Towns within 60 min by direct bus",
+  pt_bus_areas_within_60_min: "Towns within 60 min by bus, changing once at most",
   pt_mrt_stations_within_30_min: "MRT stations within 30 minutes",
   pt_backup_entry_cost_minutes: "Backup entry time (best independent route)",
   drive_major_road_baseline_minutes: "Baseline estimated drive to a major road",

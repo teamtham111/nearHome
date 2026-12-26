@@ -12,21 +12,26 @@ and briefly describes the files or behavior changed.
   API before the web.
 - Editing the priorities keeps the trips added on the comparison page.
 - Each similar sale shows its floor area beside its floors.
+- The places counted for "Direct buses" and "Towns with one bus change" are called
+  towns instead of areas, everywhere on the site.
+- In the Investment potential graph, "Market value with lease decay" sits next to its
+  line and above the asking price (`lib/graph-labels.ts`).
+- The "i" on "Nearest stop" is one short paragraph.
 - "How the estimate was made" is gone from Market estimate, with the code only it used.
 - "Feedback" beside "Save this comparison" opens the rating pop-up.
 - The meaning of slow, middle and fast growth is in an "i" on the slider.
 
 ## 2026-12-27 01:15:00 +08:00 (Asia/Singapore)
 
-- "Direct buses" and "Areas with one bus change" now count the same 37 areas,
+- "Direct buses" and "Towns with one bus change" now count the same 37 towns,
   all the HDB towns plus places such as Orchard and Changi Airport, from the same stops and within the same time, so the count with a change
   can never be lower than the direct one. Every HDB block was checked. Both have
   the 30, 45, 60 or 90 min choice, are ranked for each time, and the 60 min counts
   are used in the public transport score. Publish the benchmarks before the web.
-- Tapping an area under "Direct buses" shows each bus, its last stop and the time.
+- Tapping a town under "Direct buses" shows each bus, its last stop and the time.
 - "Nearest major road" and "Peak hour" have an "i" that explains them.
-- "Areas with one bus change" draws a coloured line to every area, like "Direct
-  buses". Tapping an area shows both buses and where to change.
+- "Towns with one bus change" draws a coloured line to every town, like "Direct
+  buses". Tapping a town shows both buses and where to change.
 - A school the buyer chose is marked with a yellow star.
 - The boxes behind bus numbers fit the number.
 - "Fair price" is now called "Market estimate" everywhere on the site.
@@ -50,10 +55,10 @@ and briefly describes the files or behavior changed.
 
 - Direct buses: the list shows each place with its bus numbers. Tapping a place
   shows each bus's last stop, and only those buses on the map.
-- Areas with one bus change: the map now shows 32 areas, the buses to
+- Towns with one bus change: the map now shows 32 towns, the buses to
   take and where to change, for trips of up to 30, 45, 60 or 90 min. Each time is
   ranked against every HDB block (`apps/web/scripts/rank-bus-areas.mjs`).
-- The public transport score now uses the 60 min count of those areas instead of
+- The public transport score now uses the 60 min count of those towns instead of
   the older count of bus route groups. Publish the benchmarks before the web.
 - Train accessibility: choose rides of up to 15, 30 or 45 min. A key on the map
   and an "i" explain the coloured and faded stations. Blocks are still ranked on
@@ -71,7 +76,7 @@ and briefly describes the files or behavior changed.
   different path that avoids at least a third of the usual drive. It can be the
   same road by another path. Blocks with none say "No backup available" and
   rank last.
-- "Nearest stop", "Direct buses", "Areas with one bus change", "Backup bus
+- "Nearest stop", "Direct buses", "Towns with one bus change", "Backup bus
   stop / MRT station" and "Next nearest major road" have an "i" that explains how
   each is worked out.
 - The sample comparison uses the measured drives of its two blocks.
@@ -100,7 +105,7 @@ and briefly describes the files or behavior changed.
   section. It works for two, three or four flats.
 - Fair price: every similar sale in one list, on a 3D map that shows the floors
   each one sold on. If the flat's floor is blank, its whole block is marked.
-- Public transport: the nearest stops, direct buses, areas reachable with one
+- Public transport: the nearest stops, direct buses, towns reachable with one
   bus change, a train map of the whole network, and the backup stop. Driving:
   the nearest major road, the morning peak and a different route.
 - Nearby amenities covers shopping, healthcare and parks, by walking, public

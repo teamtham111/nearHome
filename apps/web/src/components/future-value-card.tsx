@@ -65,8 +65,7 @@ function sharedRange(flats: { flat: ValueFlat; path: ValuePoint[] }[]): GraphRan
   const low = Math.min(0.98, ...shares);
   const high = Math.max(1.06, ...shares);
   const space = (high - low) * 0.12;
-  // More room below, where the lower line is named.
-  return { low: low - space * 2, high: high + space * 1.4 };
+  return { low: low - space * 1.2, high: high + space * 1.4 };
 }
 
 /** A bar for one side of market growth against the shorter lease, on a scale both sides share. */
