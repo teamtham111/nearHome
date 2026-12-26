@@ -2261,10 +2261,10 @@ a.nh-prev:focus-visible { outline: 3px solid var(--pine); outline-offset: 3px; }
 .nh-vg-keys i.is-market { border-top: 2px solid var(--better); }
 .nh-vg-keys i.is-lease { height: 14px; border: 0; border-radius: 3px; background: color-mix(in srgb, var(--worse) 16%, transparent); }
 .nh-vg-keys i.is-asking { border-top: 2px dashed var(--ink); }
-.nh-vc-why-speeds { display: grid; gap: 8px; color: var(--body); font-size: 14px; }
-.nh-vc-why-speeds h4 { color: var(--ink); font-size: 16px; font-weight: 600; }
-.nh-vc-why-speeds dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 12px 24px; }
-.nh-vc-why-speeds dt, .nh-vc-why-speeds b { color: var(--ink); font-weight: 600; }
+.nh-vc-asked { display: flex; justify-content: space-between; color: var(--ink); font-size: 15px; font-weight: 600; }
+.nh-vc-asked .nh-info-title { flex: 1; min-width: 0; }
+.nh-vc-asked .nh-mp-tip { font-weight: 400; }
+.nh-vc-asked .nh-mp-tip b { color: var(--ink); }
 .nh-vc-barnote { color: var(--muted); font-size: 13px; text-align: center; }
 .nh-vc-parts { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 12px; font-size: 14px; }
 .nh-vc-parts dt { color: var(--body); }

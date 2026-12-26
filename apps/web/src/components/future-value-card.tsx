@@ -30,6 +30,13 @@ const SPEED_REASONS = [
   ["Fast, 4.2% a year", "2016 to 2026.", "The last 10 years. We chose it because it’s the most recent stretch and includes the sharp rise from 2020 to 2025."],
 ] as const;
 
+const SPEED_INFO = (
+  <div>
+    <p>How fast HDB resale prices rise each year. Slow, middle and fast are how fast they really grew on average, from HDB&apos;s Resale Price Index. Future prices may differ.</p>
+    {SPEED_REASONS.map(([name, period, reason]) => <p key={name}><b>{name}</b><br />{period} {reason}</p>)}
+  </div>
+);
+
 const plain = (value: number) => Math.round(value).toLocaleString("en-SG");
 const money = (value: number) => `$${plain(Math.round(value / 1000) * 1000)}`;
 const signed = (points: number) => `${points < 0 ? "−" : "+"}${Math.abs(points).toFixed(1)}%`;
@@ -97,7 +104,7 @@ export function FutureValueCard({ flats }: { flats: ValueFlat[] }) {
           <input id="vc-years" type="range" min={1} max={MAX_YEARS} value={years} onChange={(event) => setYears(Number(event.target.value))} />
         </div>
         <div>
-          <label htmlFor="vc-growth">Market growth each year <output>{signed(growth)}</output></label>
+          <div className="nh-vc-asked"><InfoTitle title="Market growth each year" htmlFor="vc-growth" info={SPEED_INFO} /><output htmlFor="vc-growth">{signed(growth)}</output></div>
           <input id="vc-growth" type="range" min={-3} max={7} step={0.1} value={growth} onChange={(event) => setGrowth(Number(event.target.value))} />
           <div className="nh-vc-speeds">
             {SPEEDS.map(([label, value]) => <button key={label} type="button" aria-pressed={growth === value} onClick={() => setGrowth(value)}>{label} {value.toFixed(1)}%</button>)}
@@ -155,13 +162,6 @@ export function FutureValueCard({ flats }: { flats: ValueFlat[] }) {
               )}
             </div>
         ))}
-      </div>
-      <div className="nh-vc-why-speeds">
-        <h4>Where slow, middle and fast come from</h4>
-        <p>All three are how fast HDB resale prices really grew on average, from HDB&apos;s Resale Price Index. Future prices may differ.</p>
-        <dl>
-          {SPEED_REASONS.map(([name, period, reason]) => <div key={name}><dt>{name}</dt><dd><b>{period}</b> {reason}</dd></div>)}
-        </dl>
       </div>
     </section>
   );
