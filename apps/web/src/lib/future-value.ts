@@ -21,7 +21,7 @@ const LEASE_VALUE = [
   89.8, 91, 92.2, 93.5, 94.7, 96, 97.3, 98.6, 100,
 ];
 
-export type ValueFlat = { id: string; name: string; estimate: number | null; leaseYears: number | null };
+export type ValueFlat = { id: string; name: string; estimate: number | null; leaseYears: number | null; asking?: number | null };
 
 const leaseValue = (years: number) => LEASE_VALUE[Math.min(MAX_LEASE, Math.round(years)) - MIN_LEASE];
 /** A fraction as a percentage with one decimal. */
@@ -43,7 +43,8 @@ export const leaseTooShort = (leaseYears: number | null, years = STANDARD_YEARS)
 
 /**
  * Projects the fair price estimate forward and splits the gain into the market and the shorter lease.
- * The asking price is left out on purpose: the Fair price card and priority cover it.
+ * The asking price is left out on purpose: the Fair price card and priority cover it, and
+ * `purchaseGain` shows what it does to the buyer's own result.
  */
 export function projectValue(estimate: number, leaseYears: number, years: number, growthPercent: number) {
   const leaseChange = leaseValue(leaseYears - years) / leaseValue(leaseYears);
@@ -60,6 +61,11 @@ export function projectValue(estimate: number, leaseYears: number, years: number
     /** The yearly market growth that makes up for the shorter lease. */
     breakEven: toPercent((1 / leaseChange) ** (1 / years) - 1),
   };
+}
+
+/** What the buyer gains on the price paid if the flat later sells for `value`, in percent. */
+export function purchaseGain(paid: number, value: number, years: number) {
+  return { total: toPercent(value / paid - 1), yearly: toPercent((value / paid) ** (1 / years) - 1) };
 }
 
 /** Projected gain on the fair price estimate after 10 years in an average market, in percent. */

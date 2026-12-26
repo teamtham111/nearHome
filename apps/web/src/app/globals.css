@@ -2198,13 +2198,12 @@ a.nh-prev:focus-visible { outline: 3px solid var(--pine); outline-offset: 3px; }
 .nh-vc-speeds button[aria-pressed="true"] { border-color: var(--pine); background: var(--pine); color: var(--surface); }
 .nh-vc-flats { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr)); gap: 14px; }
 .nh-vc-flat { display: grid; align-content: start; gap: 12px; padding: 16px 18px; border: 1px solid var(--line); border-radius: 10px; }
-.nh-vc-flat.is-best { padding: 15px 17px; border: 2px solid var(--pine); }
 .nh-vc-head { display: flex; min-height: 26px; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; }
+.nh-vc-part { display: grid; align-content: start; gap: 12px; }
+.nh-vc-part.is-purchase { padding-top: 16px; border-top: 1px solid var(--line); }
+.nh-vc-question { color: var(--ink); font-size: 16px; font-weight: 600; line-height: 1.3; }
+@supports (grid-template-rows: subgrid) { .nh-vc-flat { grid-row: span 3; grid-template-rows: subgrid; } }
 .nh-vc-tag { padding: 2px 9px; border-radius: 6px; background: var(--pine-light); color: var(--pine); font-size: 13px; font-weight: 600; }
-.nh-vc-basis { padding: 11px 15px; border-radius: 8px; background: var(--pine-light); color: var(--ink); font-size: 15px; line-height: 1.45; }
-.nh-vc-start { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 12px; padding-bottom: 11px; border-bottom: 1px solid var(--divider); color: var(--body); font-size: 15px; }
-.nh-vc-start b { color: var(--ink); font-size: 17px; }
-.nh-vc-start small { flex-basis: 100%; color: var(--muted); font-size: 14px; }
 .nh-vc-gain { display: block; margin-bottom: 4px; font-family: var(--font-editorial); font-size: 50px; font-weight: 400; line-height: 1; }
 .nh-vc-gain.nh-rc-better, .nh-vc-parts .nh-rc-better { color: var(--better); }
 .nh-vc-gain.nh-rc-worse, .nh-vc-parts .nh-rc-worse { color: var(--worse); }

@@ -681,7 +681,7 @@ export function ComparisonView({ data, session, editHref }: Props) {
   const transportKeys = TRANSPORT_MEASURES.map((measure) => measure.key);
   const drivingKeys = DRIVING_MEASURES.map((measure) => measure.key);
 
-  const valueFlats = listingIds.map((id) => ({ id, name: nameOf(id), ...valueInputs(listingsById[id], data.fair_price_by_listing[id]) }));
+  const valueFlats = listingIds.map((id) => ({ id, name: nameOf(id), ...valueInputs(listingsById[id], data.fair_price_by_listing[id]), asking: metricNumber(id, "asking_price") }));
   const gains = valueFlats.map(standardGain);
 
   type Line = { key: string; label: ReactNode; values: Array<number | null>; higherIsBetter: boolean; show: (id: string, index: number) => ReactNode; note?: (id: string) => ReactNode };

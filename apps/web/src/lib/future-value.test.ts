@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { buildResultsPreview } from "@/demo/fixtures";
 import type { FairPriceData } from "./api";
-import { leaseTooShort, projectValue, standardGain, valueInputs } from "./future-value";
+import { leaseTooShort, projectValue, purchaseGain, standardGain, valueInputs } from "./future-value";
 import { futureValueScore } from "./methodology-scoring";
 
 describe("future value projection", () => {
@@ -36,6 +36,13 @@ describe("future value projection", () => {
     const listing = { listing_id: "a", display_name: "A", address: "A", asking_price: 500_000, floor_area_sqm: 90, flat_type: "4 ROOM" };
     const fairPrice = { central_estimate: 510_000, remaining_lease_months_used: 840 };
     expect(standardGain(valueInputs({ ...listing, asking_price: 900_000 }, fairPrice))).toBe(standardGain(valueInputs(listing, fairPrice)));
+  });
+
+  it("measures the purchase against the price paid", () => {
+    const { value, total } = projectValue(529_000, 58, 10, 2.4);
+    expect(purchaseGain(529_000, value, 10).total).toBe(total);
+    expect(purchaseGain(548_000, value, 10).total).toBeLessThan(0);
+    expect(purchaseGain(100, 121, 2)).toEqual({ total: 21, yearly: 10 });
   });
 
   it("uses the lease behind the estimate when the listing has none", () => {

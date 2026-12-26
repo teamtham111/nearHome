@@ -93,7 +93,7 @@ export function MethodologyWalkthrough() {
 
       <section id="investment-potential" className="nh-method-section nh-mw" aria-labelledby="investment-potential-heading">
         <h2 id="investment-potential-heading">{FUTURE_VALUE_NAME}</h2>
-        <p className="nh-method-question">We take the fair price estimate, grow it with the market, and lower it for the years of lease used up. The gain is that figure against today&apos;s estimate. The asking price isn&apos;t counted, because fair price already covers it.</p>
+        <p className="nh-method-question">We take the fair price estimate, grow it with the market, and lower it for the years of lease used up. The gain is that figure against today&apos;s estimate. The ranking doesn&apos;t count the asking price, because fair price already covers it. The comparison also shows a second figure: your own gain if you pay the asking price.</p>
         <p>The three market speeds come from HDB&apos;s Resale Price Index: 1.0% a year is the weakest 10 years since 2000, 2.4% is the average since the 1996 peak, and 4.2% is the last 10 years. The same speed is used for every town, because a block&apos;s past growth said little about its later growth. What a shorter lease costs comes from about 237,000 resale sales between 2017 and 2026.</p>
         <p>It&apos;s a projection, not a promise. It leaves out loan interest, fees, renovation and inflation. We don&apos;t project a flat once its lease would fall below 40 years, because too few flats that old have sold.</p>
       </section>
