@@ -11,6 +11,7 @@ import pytest
 
 from app.engines.location_benchmarks.comparison import Cohort, badness, compare
 from app.engines.location_benchmarks.measurements import MEASUREMENTS_BY_KEY, extract_measurements
+from app.tests.routing_helpers import _encode_polyline
 from app.utils.hdb_block_identity import block_key_from_address, block_key_from_parts, streets_equivalent
 
 
@@ -271,34 +272,60 @@ def _access(selected: dict | None, evidence: list[dict], status: str = "calculat
 
 
 class TestNextNearestRoad:
+    USUAL = [(1.35, 103.85), (1.36, 103.85)]
+    # Leaves the usual drive 80% of the way along it, and 30% of the way along it.
+    MOSTLY_SAME = [(1.35, 103.85), (1.358, 103.85), (1.358, 103.86)]
+    DIFFERENT = [(1.35, 103.85), (1.353, 103.85), (1.353, 103.86), (1.36, 103.86)]
+
     @staticmethod
-    def _measured(evidence: list[dict]) -> dict:
+    def _measured(evidence: list[dict], **summary: int) -> dict:
         value = {
             "measurement": "baseline_estimated_driving_time",
             "provider": "ONEMAP_ROUTING",
             "traffic_aware": False,
             "baseline_duration_minutes": 2.0,
+            "rejection_summary": summary,
         }
         payload = {"components": [{**_component("major_road_access", value=value), "evidence": evidence}]}
         return extract_measurements("driving_baseline", payload)["drive_next_road_extra_minutes"]
 
     @staticmethod
-    def _entry(road: str, minutes: float, **more: object) -> dict:
-        return {"sla_major_road_name": road, "baseline_driving_duration_minutes": minutes, **more}
+    def _entry(road: str, minutes: float, path: list[tuple[float, float]], **more: object) -> dict:
+        return {
+            "sla_major_road_name": road,
+            "baseline_driving_duration_minutes": minutes,
+            "encoded_polyline": _encode_polyline(path),
+            **more,
+        }
 
-    def test_compares_the_two_quickest_different_roads(self) -> None:
+    def _usual(self) -> dict:
+        return self._entry("PIE", 2.0, self.USUAL, selected=True)
+
+    def test_skips_drives_that_mostly_use_the_usual_way(self) -> None:
         entries = [
-            self._entry("PIE", 2.0),
-            self._entry("PIE", 2.5),  # another way onto the same road
-            self._entry("CTE", 3.0, rejected=True),
-            self._entry("BRADDELL ROAD", 5.0),
-            self._entry("LORNIE ROAD", 7.0),
+            self._usual(),
+            self._entry("CTE", 3.0, self.DIFFERENT, rejected=True),
+            self._entry("BRADDELL ROAD", 3.5, self.MOSTLY_SAME),
+            self._entry("LORNIE ROAD", 7.0, self.DIFFERENT),
+            self._entry("THOMSON ROAD", 5.0, self.DIFFERENT),
         ]
         result = self._measured(entries)
         assert (result["status"], result["value"]) == ("measured", 3.0)
 
-    def test_one_road_is_unavailable_not_worst(self) -> None:
-        assert self._measured([self._entry("PIE", 2.0), self._entry("PIE", 2.5)])["status"] == "unavailable"
+    def test_another_path_to_the_same_road_counts(self) -> None:
+        result = self._measured([self._usual(), self._entry("PIE", 4.0, self.DIFFERENT)])
+        assert (result["status"], result["value"]) == ("measured", 2.0)
+
+    def test_no_backup_is_worst(self) -> None:
+        assert self._measured([self._usual()])["status"] == "worst"
+        assert self._measured([self._usual(), self._entry("CTE", 3.0, self.MOSTLY_SAME)])["status"] == "worst"
+
+    def test_a_failed_request_leaves_it_unknown(self) -> None:
+        assert self._measured([self._usual()], retryable_failed_requests=1)["status"] == "unavailable"
+
+    def test_needs_the_saved_path_of_the_usual_drive(self) -> None:
+        usual = {**self._usual(), "encoded_polyline": None}
+        assert self._measured([usual, self._entry("CTE", 3.0, self.DIFFERENT)])["status"] == "unavailable"
 
 
 class TestBackupEntryTime:

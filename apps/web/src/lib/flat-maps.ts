@@ -136,15 +136,13 @@ function driveTo(usual: ReturnType<typeof drivesFrom>, to: { key: string; name: 
 export interface DrivingQuery {
   /** The major road the ranking chose, when it has. */
   road?: { name: string; at: LonLat };
-  /** The next nearest one. */
-  next?: { name: string; at: LonLat };
 }
 
 export function drivingFlat(home: LonLat, query: DrivingQuery = {}): DrivingFlat {
   const start = nearestJunction(home);
   if (start === null) return { at: home, routes: [] };
   const usual = drivesFrom(start, MAX_DRIVE_SECONDS);
-  const places = [...(query.road ? [{ key: "road", ...query.road }] : []), ...(query.next ? [{ key: "next", ...query.next }] : []), ...SET_DESTINATIONS];
+  const places = [...(query.road ? [{ key: "road", ...query.road }] : []), ...SET_DESTINATIONS];
   return { at: home, routes: places.flatMap((place) => driveTo(usual, place) ?? []) };
 }
 

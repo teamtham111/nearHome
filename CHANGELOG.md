@@ -3,6 +3,16 @@
 Project changes are recorded newest first. Each entry uses the local timestamp
 and briefly describes the files or behavior changed.
 
+## 2026-12-26 12:25:00 +08:00 (Asia/Singapore)
+
+- Driving: the next nearest major road now has to be reached by a genuinely
+  different path that avoids at least a third of the usual drive. It can be the
+  same road by another path. Blocks with none say "No backup available" and
+  rank last.
+- "Nearest stop", "Backup bus stop/station" and "Next nearest major road" have
+  an "i" that explains how each is chosen.
+- The sample comparison uses the measured drives of its two blocks.
+
 ## 2026-12-26 12:15:00 +08:00 (Asia/Singapore)
 
 - Driving: the third measure is now the extra time to the next nearest major

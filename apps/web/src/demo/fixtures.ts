@@ -127,20 +127,26 @@ function illustrativeTransport(index: number) {
   ]);
 }
 
-// Real roads near each flat. The drive times are OpenStreetMap estimates and the peak delays are illustrative.
+// The usual drive to a major road and its backup, as measured for these two real blocks. The peak delays are illustrative.
 const sampleRoads = [
-  [{ name: "MARYMOUNT ROAD", latitude: 1.36041, longitude: 103.84185, minutes: 2.4 }, { name: "ANG MO KIO AVENUE 1", latitude: 1.36031, longitude: 103.85222, minutes: 2.5 }],
-  [{ name: "UPPER SERANGOON ROAD", latitude: 1.35164, longitude: 103.87543, minutes: 0.8 }, { name: "UPPER PAYA LEBAR ROAD", latitude: 1.35229, longitude: 103.87608, minutes: 1.1 }],
+  [
+    { name: "ANG MO KIO AVENUE 1", latitude: 1.3641975, longitude: 103.8433625, minutes: 4.4, line: "gdhGo{yxRu@dAl@h@`Av@c@f@KRC`@FPDFFHpDvCaDvDYRq@P_CGc@Ca@@k@LYPUZe@j@uAbBc@f@U`@Od@m@nCq@xC[fAqBo@sAc@iBw@aE}@i@KmCm@MC?QN}Ca@QAI" },
+    { name: "BRADDELL ROAD", latitude: 1.3447412, longitude: 103.8408395, minutes: 5.8, line: "gdhGo{yxRu@dAl@h@`Av@n@w@RMRGV@PDh@XhAj@t@h@\\d@DFfAvBb@M^O`CeBt@}@b@gA\\gANc@ZDnAPvANzARtSrCp@FRBPBt@HnIhA`Ft@h@Fz@NfCApA?J?AtBA|CAx@Av@ObAU`A]fAiBnEWn@Qr@Iv@?|@Hx@BTLV" },
+  ],
+  [
+    { name: "YIO CHU KANG LINK", latitude: 1.3568322, longitude: 103.8738483, minutes: 2.6, line: "eigGqw~xRJeB}@Gg@bFgAS]Gq@MqBm@oAk@MGMGuBy@a@KuAMObBI?eAGIA" },
+    { name: "UPPER SERANGOON ROAD", latitude: 1.350103, longitude: 103.8738231, minutes: 3.5, line: "eigGqw~xRJeBhCRbAFK`FZB|@?X?d@MNI\\OJIlDiCx@o@l@g@h@f@vB`BfBnA|@h@]z@w@e@gByAcBqAOM" },
+  ],
 ];
 const samplePeaks: Array<Array<[string, number, number]>> = [
-  [["Selected entry: Marymount Road", 2.4, 0.4], ["CBD (Raffles Place)", 17.6, 5.1], ["Jurong East", 20.6, 3.9], ["Tampines", 21.8, 2.6]],
-  [["Selected entry: Upper Serangoon Road", 0.8, 0.3], ["CBD (Raffles Place)", 18.8, 3.6], ["Jurong East", 25.5, 2.5], ["Tampines", 18.5, 1.6]],
+  [["Selected entry: Ang Mo Kio Avenue 1", 4.4, 0.4], ["CBD (Raffles Place)", 17.6, 5.1], ["Jurong East", 20.6, 3.9], ["Tampines", 21.8, 2.6]],
+  [["Selected entry: Yio Chu Kang Link", 2.6, 0.3], ["CBD (Raffles Place)", 18.8, 3.6], ["Jurong East", 25.5, 2.5], ["Tampines", 18.5, 1.6]],
 ];
 
 function illustrativeDriving(index: number) {
   const bishops = index === 0;
   return buildRollup([
-    scoreComponent("major_road_access", bishops ? 72 : 86, {}, "The sample drive reaches a major road in a short time.", (sampleRoads[index] ?? sampleRoads[0]).map((road, order) => ({ selected: order === 0, sla_major_road_name: road.name, catalogue_target_latitude: road.latitude, catalogue_target_longitude: road.longitude, baseline_driving_duration_minutes: road.minutes }))),
+    scoreComponent("major_road_access", bishops ? 72 : 86, {}, "The sample drive reaches a major road in a short time.", (sampleRoads[index] ?? sampleRoads[0]).map((road, order) => ({ selected: order === 0, sla_major_road_name: road.name, catalogue_target_latitude: road.latitude, catalogue_target_longitude: road.longitude, baseline_driving_duration_minutes: road.minutes, encoded_polyline: road.line }))),
     scoreComponent("route_connectivity", bishops ? 80 : 84, { distinct_expressways_reached: bishops ? 3 : 4, independent_alternatives: bishops ? 2 : 3, partially_independent_alternatives: 1 }, "Several alternative road corridors are available in this sample assessment."),
     scoreComponent("peak_access_penalty", bishops ? 66 : 78, { penalty_minutes: bishops ? 3 : 2 }, "The sample has a modest peak-hour increase in road access time.", (samplePeaks[index] ?? samplePeaks[0]).map(([destination, off, delay]) => ({ destination, off_peak_minutes: off, peak_minutes: off + delay, delay_minutes: delay }))),
   ]);
@@ -172,8 +178,8 @@ function illustrativeSchools(index: number, namedSchools: string[] = []) {
 // Block comparisons for the walkthrough: [value, better-than %] per measure. The values are what the maps on the
 // comparison page work out for these two blocks, so both agree; the percentages are illustrative.
 const illustrativeBenchmarks: Array<Record<string, [number, number]>> = [
-  { pt_access_cost_minutes: [4, 71], pt_direct_bus_corridors: [9, 62], pt_one_transfer_bus_corridors: [99, 66], pt_mrt_stations_within_30_min: [142, 90], pt_backup_entry_cost_minutes: [5, 86], drive_major_road_baseline_minutes: [2.4, 55], drive_peak_delay_minutes: [3, 48], drive_next_road_extra_minutes: [0.1, 88] },
-  { pt_access_cost_minutes: [1, 93], pt_direct_bus_corridors: [14, 96], pt_one_transfer_bus_corridors: [110, 78], pt_mrt_stations_within_30_min: [141, 89], pt_backup_entry_cost_minutes: [6, 64], drive_major_road_baseline_minutes: [0.8, 72], drive_peak_delay_minutes: [2, 63], drive_next_road_extra_minutes: [0.3, 72] },
+  { pt_access_cost_minutes: [4, 71], pt_direct_bus_corridors: [9, 62], pt_one_transfer_bus_corridors: [99, 66], pt_mrt_stations_within_30_min: [142, 90], pt_backup_entry_cost_minutes: [5, 86], drive_major_road_baseline_minutes: [4.4, 55], drive_peak_delay_minutes: [3, 48], drive_next_road_extra_minutes: [1.4, 49] },
+  { pt_access_cost_minutes: [1, 93], pt_direct_bus_corridors: [14, 96], pt_one_transfer_bus_corridors: [110, 78], pt_mrt_stations_within_30_min: [141, 89], pt_backup_entry_cost_minutes: [6, 64], drive_major_road_baseline_minutes: [2.6, 72], drive_peak_delay_minutes: [2, 63], drive_next_road_extra_minutes: [0.9, 59] },
 ];
 const benchmarkUnits: Record<string, [string, "lower" | "higher"]> = {
   pt_access_cost_minutes: ["minutes", "lower"], pt_direct_bus_corridors: ["areas", "higher"], pt_one_transfer_bus_corridors: ["areas", "higher"], pt_mrt_stations_within_30_min: ["stations", "higher"], pt_backup_entry_cost_minutes: ["minutes", "lower"],

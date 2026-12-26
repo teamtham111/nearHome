@@ -19,6 +19,8 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any, Literal
 
+from app.engines.driving.major_road_geometry import BACKUP_MAX_SHARED_FRACTION, shared_drive_fraction
+
 Direction = Literal["lower", "higher"]
 FeatureSet = Literal["public_transport", "driving_baseline", "driving_route_flexibility", "driving_peak_delay"]
 
@@ -238,24 +240,37 @@ def _baseline_major_road(rollup: dict[str, Any]) -> MeasuredValue:
 
 
 def _next_road_extra_minutes(rollup: dict[str, Any]) -> MeasuredValue:
-    """How much longer the drive to the next nearest major road is than to the nearest one.
+    """How much longer the best backup drive to a major road is than the usual one.
 
-    Both drives come from the entries the baseline already routed and validated. One validated road says nothing
-    about the second, because routing stops once enough entries pass, so that block is unavailable, not worst.
+    The backup is the quickest validated entry whose drive shares at most two thirds of the usual drive, so it still
+    helps when the usual way is jammed. It may join another major road, or the same one by another path. Both
+    drives come from the entries the baseline already routed. None among them is a genuine worst result, unless
+    a routing request failed and could still have found one.
     """
     nearest = _baseline_major_road(rollup)
     if nearest.value is None:
         return nearest
-    quickest: dict[str, float] = {}
-    for item in (_component(rollup, "major_road_access") or {}).get("evidence") or []:
-        minutes = _number(item.get("baseline_driving_duration_minutes"))
-        name = str(item.get("sla_major_road_name") or "").strip().upper()
-        if name and minutes is not None and not item.get("rejected"):
-            quickest[name] = min(minutes, quickest.get(name, minutes))
-    if len(quickest) < 2:
-        return MeasuredValue(None, "unavailable", "only one major road was measured")
-    first, second, *_ = sorted(quickest.values())
-    return MeasuredValue(second - first, "measured")
+    component = _component(rollup, "major_road_access") or {}
+    entries = [
+        item
+        for item in component.get("evidence") or []
+        if not item.get("rejected") and _number(item.get("baseline_driving_duration_minutes")) is not None
+    ]
+    usual = next((item for item in entries if item.get("selected")), None)
+    if usual is None or not usual.get("encoded_polyline"):
+        return MeasuredValue(None, "unavailable", "the usual drive has no saved path")
+    others = sorted(
+        (item for item in entries if item is not usual and item.get("encoded_polyline")),
+        key=lambda item: item["baseline_driving_duration_minutes"],
+    )
+    for item in others:
+        shared = shared_drive_fraction(usual["encoded_polyline"], item["encoded_polyline"])
+        if shared is not None and shared <= BACKUP_MAX_SHARED_FRACTION:
+            return MeasuredValue(max(0.0, item["baseline_driving_duration_minutes"] - nearest.value), "measured")
+    summary = (component.get("value") or {}).get("rejection_summary") or {}
+    if summary.get("retryable_failed_requests"):
+        return MeasuredValue(None, "unavailable", "some drives could not be measured, so a backup may exist")
+    return MeasuredValue(None, "worst", "no drive to a major road that avoids most of the usual one")
 
 
 def _route_flexibility_extra_minutes(rollup: dict[str, Any]) -> MeasuredValue:

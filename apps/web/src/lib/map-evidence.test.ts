@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 
-import { backupWay, floorsIn, majorRoads, peakTimes } from "@/lib/map-evidence";
+import { backupDrive, backupWay, floorsIn, majorRoads, peakTimes } from "@/lib/map-evidence";
+import type { ModelRollupData } from "@/lib/api";
+import { encodeLine } from "@/lib/polyline";
 import type { EntryWay } from "@/lib/flat-maps-types";
 import { sliceBlock } from "@/lib/maps/block-slices";
 import { buildResultsPreview } from "@/demo/fixtures";
@@ -16,8 +18,21 @@ describe("map evidence", () => {
   it("reads the major roads and peak times, with the chosen road first", () => {
     const { comparison } = buildResultsPreview("BOTH");
     const rollup = Object.values(comparison.driving_by_listing)[0];
-    expect(majorRoads(rollup).map((road) => road.name)).toEqual(["Marymount Road", "Ang Mo Kio Avenue 1"]);
+    expect(majorRoads(rollup).map((road) => road.name)).toEqual(["Ang Mo Kio Avenue 1", "Braddell Road"]);
+    expect(backupDrive(rollup)?.name).toBe("Braddell Road");
     expect(peakTimes(rollup).map((time) => time.key)).toEqual(["road", "CBD (Raffles Place)", "Jurong East", "Tampines"]);
+  });
+
+  it("takes the quickest drive that avoids at least a third of the usual one as the backup road", () => {
+    const north = encodeLine([[103.85, 1.35], [103.85, 1.36]]);
+    const drive = (name: string, minutes: number, line: string, more = {}) => ({ sla_major_road_name: name, baseline_driving_duration_minutes: minutes, encoded_polyline: line, ...more });
+    const rollup = (...evidence: unknown[]) => ({ components: [{ name: "major_road_access", value: {}, evidence }] }) as unknown as ModelRollupData;
+    const usual = drive("PIE", 2, north, { selected: true });
+    const sameWay = drive("CTE", 3, encodeLine([[103.85, 1.35], [103.85, 1.358], [103.86, 1.358]]));
+    const otherPath = drive("PIE", 4, encodeLine([[103.85, 1.35], [103.85, 1.353], [103.86, 1.353], [103.86, 1.36]]));
+    expect(backupDrive(rollup(usual, otherPath, sameWay))).toMatchObject({ name: "PIE", minutes: 4 });
+    expect(backupDrive(rollup(usual, sameWay))).toBeNull();
+    expect(backupDrive(rollup(usual))).toBeNull();
   });
 
   it("reads a floor range, and a blank one", () => {

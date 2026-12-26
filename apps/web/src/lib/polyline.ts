@@ -51,3 +51,16 @@ const SQUASH = Math.cos((1.35 * Math.PI) / 180);
 export function metresBetween(a: LonLat, b: LonLat): number {
   return 111_195 * Math.hypot((a[0] - b[0]) * SQUASH, a[1] - b[1]);
 }
+
+/** Straight-line metres from a point to the closest part of a line. */
+export function metresToLine(point: LonLat, line: LonLat[]): number {
+  const flat = ([lon, lat]: LonLat) => [(lon - point[0]) * SQUASH * 111_195, (lat - point[1]) * 111_195];
+  let closest = Infinity;
+  for (let index = 1; index < line.length; index += 1) {
+    const [[ax, ay], [bx, by]] = [flat(line[index - 1]), flat(line[index])];
+    const [dx, dy] = [bx - ax, by - ay];
+    const along = dx || dy ? Math.max(0, Math.min(1, -(ax * dx + ay * dy) / (dx * dx + dy * dy))) : 0;
+    closest = Math.min(closest, Math.hypot(ax + along * dx, ay + along * dy));
+  }
+  return closest;
+}

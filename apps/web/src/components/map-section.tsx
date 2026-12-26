@@ -1,9 +1,12 @@
 "use client";
 
-import { useState, type CSSProperties, type ReactNode, type RefObject } from "react";
+import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
 
 import { BlockIcons, type Tone } from "@/components/result-cards";
 import { toneClass, topBottomLabel } from "@/lib/percentile-labels";
+
+/** As wide as .nh-mp-tip, so it stays inside the section. */
+const TIP_WIDTH = 440;
 
 export interface MapFlat { id: string; name: string; address: string }
 
@@ -27,7 +30,7 @@ export function FlatCards({ flats, open, onOpen, card }: OpenFlat & { flats: Map
         return (
           <button key={flat.id} type="button" className="nh-mp-card" aria-pressed={index === open} onClick={() => onOpen(index)}>
             <span className="nh-mp-who">{flat.name}</span>
-            <strong className={toneClass(tone)}>{value}</strong>
+            <strong className={toneClass(tone)}>{typeof value === "string" && !/\d/.test(value) ? <span className="nh-mp-words">{value}</span> : value}</strong>
             {below}
           </button>
         );
@@ -45,12 +48,40 @@ export function RankBelow({ pct, tone }: { pct: number | null; tone: Tone }) {
   );
 }
 
-export function MeasureButtons<K extends string>({ label, options, value, onChange }: { label: string; options: Array<{ key: K; text: string; icon?: ReactNode; className?: string }>; value: K; onChange: (key: K) => void }) {
+/** The measures to choose from. One with `info` has an "i": hovering over it, or tapping the "i", explains the measure. */
+export function MeasureButtons<K extends string>({ label, options, value, onChange }: { label: string; options: Array<{ key: K; text: string; icon?: ReactNode; className?: string; info?: ReactNode }>; value: K; onChange: (key: K) => void }) {
+  const id = useId();
+  const box = useRef<HTMLDivElement>(null);
+  const [tip, setTip] = useState<{ key: K; left: number; top: number; tapped: boolean } | null>(null);
+  const open = options.find((option) => option.key === tip?.key);
+  const show = (key: K, item: HTMLElement, tapped: boolean) => {
+    const [around, at] = [box.current!.getBoundingClientRect(), item.getBoundingClientRect()];
+    setTip({ key, tapped, left: Math.max(0, Math.min(at.left - around.left, around.width - TIP_WIDTH)), top: at.bottom - around.top });
+  };
+  const itemOf = (event: { currentTarget: HTMLElement }) => event.currentTarget.closest<HTMLElement>(".nh-mp-measure")!;
+  useEffect(() => {
+    if (!tip) return;
+    const onKey = (event: KeyboardEvent) => { if (event.key === "Escape") setTip(null); };
+    const onDown = (event: PointerEvent) => { if (!box.current?.contains(event.target as Node)) setTip(null); };
+    document.addEventListener("keydown", onKey);
+    document.addEventListener("pointerdown", onDown);
+    return () => { document.removeEventListener("keydown", onKey); document.removeEventListener("pointerdown", onDown); };
+  }, [tip]);
   return (
-    <div className="nh-mp-measures" role="group" aria-label={label}>
-      {options.map((option) => (
-        <button key={option.key} type="button" className={option.className} aria-pressed={option.key === value} onClick={() => onChange(option.key)}>{option.icon}{option.text}</button>
-      ))}
+    <div ref={box} className="nh-mp-measures-box" onPointerLeave={(event) => { if (event.pointerType === "mouse") setTip(null); }}>
+      <div className="nh-mp-measures" role="group" aria-label={label} onScroll={() => setTip(null)}>
+        {options.map((option) => {
+          const button = <button key={option.key} type="button" className={option.className} aria-pressed={option.key === value} onClick={() => onChange(option.key)}>{option.icon}{option.text}</button>;
+          if (!option.info) return <span key={option.key} className="nh-mp-measure" onPointerEnter={(event) => { if (event.pointerType === "mouse") setTip(null); }}>{button}</span>;
+          return (
+            <span key={option.key} className="nh-mp-measure has-info" onPointerEnter={(event) => { if (event.pointerType === "mouse") show(option.key, itemOf(event), false); }}>
+              {button}
+              <button type="button" className="nh-mp-info" aria-label={`How we choose: ${option.text}`} aria-expanded={tip?.key === option.key} aria-describedby={tip?.key === option.key ? id : undefined} onClick={(event) => (tip?.key === option.key && tip.tapped ? setTip(null) : show(option.key, itemOf(event), true))}><i aria-hidden="true">i</i></button>
+            </span>
+          );
+        })}
+      </div>
+      {tip && open?.info && <div id={id} role="tooltip" className="nh-mp-tip" style={{ left: tip.left, top: tip.top }}>{open.info}</div>}
     </div>
   );
 }

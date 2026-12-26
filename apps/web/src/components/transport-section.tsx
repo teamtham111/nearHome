@@ -15,6 +15,20 @@ import type { Picture } from "@/lib/maps/flat-map";
 import { AREA_COLOURS, BUS_COLOURS, PINE, WARN_RED } from "@/lib/maps/map-style";
 import { decodeLine, metresBetween, type LonLat } from "@/lib/polyline";
 
+const NEAREST_INFO = (
+  <div>
+    <p>Nearest stop is the one you can board from soonest, not the closest on a map.</p>
+    <p>We look at bus stops within a 10 min walk and MRT or LRT stations within 20 min, along real walking paths. For each we add the walk to the usual wait at the morning peak, or 2 min to get into a station.</p>
+    <p>Walking and waiting count a bit more than their real minutes when we choose, but the page shows the real time.</p>
+  </div>
+);
+const BACKUP_INFO = (
+  <div>
+    <p>Backup stop is the next quickest one that wouldn&apos;t fail for the same reason.</p>
+    <p>It must be a different stop or station, and share no bus route group or train line with your usual one. So another stop served by the same buses doesn&apos;t count, and the backup can be an MRT station.</p>
+  </div>
+);
+
 type Measure = "first" | "direct" | "change" | "train" | "backup";
 const KEYS: Record<Measure, string> = {
   first: "pt_access_cost_minutes", direct: "pt_direct_bus_corridors", change: "pt_one_transfer_bus_corridors", train: "pt_mrt_stations_within_30_min", backup: "pt_backup_entry_cost_minutes",
@@ -167,10 +181,8 @@ export function TransportSection({ flats, benchmarks, rollups, open, onOpen, chi
   const measurements = flats.map(({ id }) => measurementFor(benchmarks[id], KEYS[measure]));
   const pcts = measurements.map(nationalPct);
   const tones = tonesFor(pcts, true);
-  // The backup is a station for some flats, so the button only says "bus stop" when all of them are.
-  const trainBackup = flats.some(({ id }, index) => { const data = query.data?.[index]; const ways = measuredWays(rollups[id]) ?? data?.ways ?? []; return ways.length > 0 && backupWay(ways)?.kind === "station"; });
-  const options: Array<{ key: Measure; text: string }> = [
-    { key: "first", text: "Nearest stop" }, { key: "direct", text: "Direct buses" }, { key: "change", text: "Areas with one bus change" }, { key: "train", text: "Train accessibility" }, { key: "backup", text: trainBackup ? "Backup stop or station" : "Backup bus stop" },
+  const options: Array<{ key: Measure; text: string; info?: ReactNode }> = [
+    { key: "first", text: "Nearest stop", info: NEAREST_INFO }, { key: "direct", text: "Direct buses" }, { key: "change", text: "Areas with one bus change" }, { key: "train", text: "Train accessibility" }, { key: "backup", text: "Backup bus stop/station", info: BACKUP_INFO },
   ];
   const picture = useMemo(() => flat && transportPicture(measure, flat, rollup, picked), [measure, flat, rollup, picked]);
   const rail = useMemo(() => flat && { station: flat.station, within: new Set(Object.entries(flat.trains).filter(([, [ride]]) => ride <= TRAIN_LIMIT).map(([name]) => name)), picked: measure === "train" ? picked : null }, [flat, measure, picked]);

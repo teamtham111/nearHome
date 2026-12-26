@@ -274,12 +274,16 @@ comparisons are withheld and the UI says so.
 
 Two further ranked driving measurements, both derived from each block's stored baseline major-road entry:
 
-- `drive_next_road_extra_minutes` (feature set `driving_baseline`, lower is better): the drive to the next nearest
-  major road minus the drive to the nearest, by road name, from the validated entries in the saved baseline. It needs
-  no new requests: `publish` extracts it from the saved payloads. Checked on 26 Dec 2026: 9,872 of 10,817 blocks have
-  two measured roads (median 0.9 min extra); the other 945 are unavailable. The second drive is measured with every road
-  open and may use the nearest road, so it is not a "road closed" time. It is shown on the comparison page in place of
-  route flexibility and is not counted in a buyer's driving score. Deploy the API and run `publish` before the web.
+- `drive_next_road_extra_minutes` (feature set `driving_baseline`, lower is better): the backup drive to a major road
+  minus the usual one. The backup is the quickest validated entry in the saved baseline whose drive uses at most two
+  thirds of the usual drive (points within 25 m count as the same road), so it still helps when the usual way is
+  jammed. It can join another major road, or the same one by another path. A block with none among its measured
+  drives ranks last and shows "No backup available"; it is unavailable if a request failed or the usual drive has no
+  saved path. The baseline stops routing once two entries pass, so a block can have a backup that was never tried.
+  It needs no new requests: `publish` extracts it from the saved payloads. It is shown on the comparison page in
+  place of route flexibility and is not counted in a buyer's driving score. Deploy the API and run `publish` before
+  the web. The limits live in `major_road_geometry.py`, not `DrivingConfig`, whose hash names the saved baseline, and
+  are repeated in the web's `lib/map-evidence.ts`.
 - `drive_route_flexibility_extra_minutes` (feature set `driving_route_flexibility`, lower is better): a self-hosted
   OSRM (`scripts/osrm-setup.sh`, free and unlimited) returns the fastest route plus up to three alternatives to four
   destinations: the block's selected entry, CBD (Raffles Place), Jurong East and Tampines. An alternative is practical

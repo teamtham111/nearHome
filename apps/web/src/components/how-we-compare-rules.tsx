@@ -250,7 +250,7 @@ export function HowWeCompareRules() {
         <dl className="nh-method-terms nh-hw-terms">
           <dt>Drive to the nearest major road</dt><dd>A confirmed drive to a real place where a car can join an expressway or major road, at a normal hour. A road that&apos;s close on the map but can&apos;t be joined doesn&apos;t count.</dd>
           <dt>Extra time at the morning peak</dt><dd>The same drives at 8 am on a weekday compared with 11 am, using typical traffic.</dd>
-          <dt>Extra time to the next nearest major road</dt><dd>How much longer it takes to drive to the next nearest major road, measured the same way as the nearest one.</dd>
+          <dt>Extra time to the next nearest major road</dt><dd>How much longer the backup drive takes when the usual one is jammed. The backup must avoid at least a third of the usual drive. It can join a different major road, or the same one by another path. A block with no such drive shows no backup available and ranks lowest.</dd>
         </dl>
         <details className="nh-method-more">
           <summary>Diagram: why we time the drive, not the distance <span aria-hidden="true">＋</span></summary>

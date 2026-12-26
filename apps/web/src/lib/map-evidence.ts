@@ -1,6 +1,6 @@
 import type { ModelRollupData } from "@/lib/api";
 import type { EntryWay } from "@/lib/flat-maps-types";
-import type { LonLat } from "@/lib/polyline";
+import { decodeLine, metresBetween, metresToLine, type LonLat } from "@/lib/polyline";
 
 /* Reads what the rankings already measured, so the maps and the rankings show the same thing. */
 
@@ -64,16 +64,51 @@ function roadName(name: string) {
 
 export interface MajorRoad { name: string; minutes: number; line: string | null; at: LonLat | null }
 
-/** The major roads the ranking could drive to, with the one it chose first. */
-export function majorRoads(rollup: ModelRollupData | undefined): MajorRoad[] {
+/** Every drive to a major road the ranking measured, with the one it chose first. */
+function roadDrives(rollup: ModelRollupData | undefined): MajorRoad[] {
   const { evidence } = component(rollup, "major_road_access");
-  const roads = evidence.filter((item) => item.rejected !== true).flatMap((item) => {
+  return evidence.filter((item) => item.rejected !== true).flatMap((item) => {
     const name = text(item.sla_major_road_name) ?? text(item.expressway) ?? text(item.name);
     const minutes = number(item.baseline_driving_duration_minutes) ?? number(item.off_peak_duration_minutes);
     const [lat, lon] = [number(item.catalogue_target_latitude), number(item.catalogue_target_longitude)];
     return name && minutes !== null ? [{ name: roadName(name), minutes, line: text(item.encoded_polyline), at: lat !== null && lon !== null ? [lon, lat] as LonLat : null, chosen: item.selected === true }] : [];
-  }).sort((a, b) => Number(b.chosen) - Number(a.chosen) || a.minutes - b.minutes);
-  return roads.filter((road, index) => roads.findIndex((other) => other.name === road.name) === index).map(({ name, minutes, line, at }) => ({ name, minutes, line, at }));
+  }).sort((a, b) => Number(b.chosen) - Number(a.chosen) || a.minutes - b.minutes).map(({ name, minutes, line, at }) => ({ name, minutes, line, at }));
+}
+
+/** The major roads the ranking could drive to, once each, with the one it chose first. */
+export function majorRoads(rollup: ModelRollupData | undefined): MajorRoad[] {
+  const drives = roadDrives(rollup);
+  return drives.filter((road, index) => drives.findIndex((other) => other.name === road.name) === index);
+}
+
+// The same numbers as the API's major_road_geometry.py, so the map shows the backup that was ranked.
+const BACKUP_MAX_SHARED = 2 / 3;
+const SAME_ROAD_METRES = 25;
+const SAMPLE_METRES = 10;
+
+/** How much of the usual drive the other drive also uses, from 0 to 1. */
+export function sharedDrive(usual: LonLat[], other: LonLat[]): number {
+  let [total, shared] = [0, 0];
+  usual.slice(1).forEach((end, index) => {
+    const start = usual[index];
+    const length = metresBetween(start, end);
+    const parts = Math.max(1, Math.ceil(length / SAMPLE_METRES));
+    total += length;
+    for (let part = 0; part < parts; part += 1) {
+      const along = (part + 0.5) / parts;
+      const point: LonLat = [start[0] + (end[0] - start[0]) * along, start[1] + (end[1] - start[1]) * along];
+      if (metresToLine(point, other) <= SAME_ROAD_METRES) shared += length / parts;
+    }
+  });
+  return total ? shared / total : 1;
+}
+
+/** The quickest other drive to a major road that avoids at least a third of the usual one. It can join the same road by another path. */
+export function backupDrive(rollup: ModelRollupData | undefined): MajorRoad | null {
+  const [usual, ...others] = roadDrives(rollup);
+  if (!usual?.line) return null;
+  const line = decodeLine(usual.line);
+  return others.find((drive) => drive.line && sharedDrive(line, decodeLine(drive.line)) <= BACKUP_MAX_SHARED) ?? null;
 }
 
 export interface DriveTimes { key: string; usual: number | null; extra: number | null }
