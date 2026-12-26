@@ -13,3 +13,9 @@ it("explains each question when its i is tapped", () => {
   expect(screen.queryByRole("tooltip")).toBeNull();
   expect(screen.getByText("The asking price is $19,000 above our estimate, so you start behind.")).toBeTruthy();
 });
+
+it("names the years until you sell beside the lease they use up", () => {
+  render(<FutureValueCard flats={[{ id: "a", name: "Flat A", estimate: 529_000, leaseYears: 58, asking: null }]} />);
+  fireEvent.change(screen.getAllByLabelText(/Years until you sell/).at(-1)!, { target: { value: "1" } });
+  expect(screen.getAllByRole("term").map((term) => term.textContent)).toContain("Lease after 1 year58to57 years left");
+});

@@ -5,6 +5,7 @@ import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "rea
 
 import { DrivingScene, TransportScene } from "@/components/feature-scenes";
 import { DRIVING_MEASURES, RangeBar, RankedMeasures, TRANSPORT_MEASURES, fairPriceVerdict, money, selectedExpressway, sideForDriving, tonesFor } from "@/components/result-cards";
+import { LeaseChange } from "@/components/lease-change";
 import { buildResultsPreview } from "@/demo/fixtures";
 import { comparableDate, formatValuationDifference } from "@/lib/fair-price";
 import { FUTURE_VALUE_NAME, STANDARD_GROWTH, STANDARD_YEARS, projectValue, valueInputs } from "@/lib/future-value";
@@ -98,7 +99,7 @@ function ValueSample({ name, estimate, leaseYears, playing }: { name: string; es
         </div>
         <dl className="nh-vc-parts">
           <dt>Market</dt><dd className={tone(result.market)}>{signed(result.market)}</dd>
-          <dt>Shorter lease, {Math.round(leaseYears)} to {Math.round(leaseYears) - years} years</dt><dd className={tone(result.lease)}>{signed(result.lease)}</dd>
+          <dt><LeaseChange leaseYears={leaseYears} years={years} /></dt><dd className={tone(result.lease)}>{signed(result.lease)}</dd>
           <dt className="is-total">Total</dt><dd className="is-total">{signed(result.total)}</dd>
         </dl>
       </div>

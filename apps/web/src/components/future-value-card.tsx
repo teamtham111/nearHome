@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { InfoTitle } from "@/components/info-title";
+import { LeaseChange } from "@/components/lease-change";
 import { FUTURE_VALUE_NAME, MIN_LEASE, STANDARD_GROWTH, STANDARD_YEARS, leaseTooShort, projectValue, purchaseGain, type ValueFlat } from "@/lib/future-value";
 
 const VALUE_INFO = (
@@ -91,7 +92,7 @@ export function FutureValueCard({ flats }: { flats: ValueFlat[] }) {
                     <div className="nh-vc-bar" aria-hidden="true"><i className={result.total < 0 ? "is-loss" : ""} style={{ left: `${result.total < 0 ? 50 - width : 50}%`, width: `${width}%` }} /><b /></div>
                     <dl className="nh-vc-parts">
                       <dt>Market</dt><dd className={tone(result.market)}>{signed(result.market)}</dd>
-                      <dt>Shorter lease, {Math.round(flat.leaseYears!)} to {Math.round(flat.leaseYears!) - years} years</dt><dd className={tone(result.lease)}>{signed(result.lease)}</dd>
+                      <dt><LeaseChange leaseYears={flat.leaseYears!} years={years} /></dt><dd className={tone(result.lease)}>{signed(result.lease)}</dd>
                       <dt className="is-total">Total</dt><dd className="is-total">{signed(result.total)}</dd>
                     </dl>
                     <p className="nh-rc-fp-facts">{result.breakEven > 0 ? `Holds its value if the market grows ${result.breakEven.toFixed(1)}% a year.` : "Holds its value even if the market stays flat."}</p>

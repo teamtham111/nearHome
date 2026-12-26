@@ -2220,6 +2220,9 @@ a.nh-prev:focus-visible { outline: 3px solid var(--pine); outline-offset: 3px; }
 .nh-vc-parts { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 12px; font-size: 14px; }
 .nh-vc-parts dt { color: var(--body); }
 .nh-vc-parts dd { font-weight: 600; text-align: right; }
+.nh-vc-lease { display: flex; flex-wrap: wrap; align-items: center; gap: 0 7px; color: var(--muted); }
+.nh-vc-lease b { color: var(--ink); font-size: 17px; }
+.nh-vc-lease svg { width: 22px; height: 10px; fill: none; stroke: var(--pine); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .nh-vc-parts .is-total { padding-top: 7px; border-top: 1px solid var(--divider); color: var(--ink); font-weight: 700; }
 @media (min-width: 768px) { .nh-vc-controls { grid-template-columns: 1fr 1fr; } }
 @media (max-width: 480px) { .nh-vc-speeds { gap: 6px; } .nh-vc-speeds button { padding: 0 9px; font-size: 13px; } }
