@@ -172,13 +172,13 @@ export function HowWeCompareRules() {
                 <td><SchoolRings /></td>
               </tr>
               <tr>
-                <th scope="row">Fair price</th>
+                <th scope="row">Market estimate</th>
                 <td>50 when the asking price matches our estimate. Each 1% below the estimate adds 5 points and each 1% above takes 5 off. When we&apos;re less sure of the estimate, the effect is smaller.<small>0.6% above the estimate scores about 47</small></td>
                 <td><FairPriceCurve /></td>
               </tr>
               <tr>
                 <th scope="row">{FUTURE_VALUE_NAME}</th>
-                <td>0 for no gain on the fair price estimate after 10 years, rising evenly to 100 for a gain of 20%. The asking price isn&apos;t counted. The market always grows 2.4% a year here, whatever you set on the card. A flat with under 50 years of lease left scores 0.<small>A gain of {SAMPLE_GAIN}% scores about {Math.round(futureValueScore(SAMPLE_GAIN))}</small></td>
+                <td>0 for no gain on the market estimate after 10 years, rising evenly to 100 for a gain of 20%. The asking price isn&apos;t counted. The market always grows 2.4% a year here, whatever you set on the card. A flat with under 50 years of lease left scores 0.<small>A gain of {SAMPLE_GAIN}% scores about {Math.round(futureValueScore(SAMPLE_GAIN))}</small></td>
                 <td><Curve path="M4 42H34L120 6H156" ticks={[[34, "0%"], [120, "+20%"]]} /></td>
               </tr>
             </tbody>

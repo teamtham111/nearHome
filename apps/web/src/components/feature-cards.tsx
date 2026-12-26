@@ -95,7 +95,7 @@ function ValueSample({ name, estimate, leaseYears, playing }: { name: string; es
         </div>
         <div>
           <div className="nh-vc-bar" aria-hidden="true"><i className={result.total < 0 ? "is-loss" : ""} style={{ left: `${result.total < 0 ? 50 - width : 50}%`, width: `${width}%` }} /><b /></div>
-          <p className="nh-vc-barnote">Line marks today’s fair price estimate</p>
+          <p className="nh-vc-barnote">Line marks today’s market estimate</p>
         </div>
         <dl className="nh-vc-parts">
           <dt>Market</dt><dd className={tone(result.market)}>{signed(result.market)}</dd>
@@ -157,7 +157,7 @@ export function FeatureCards() {
           )}
         </FeatureCard>
         <FeatureCard
-          title="Fair price"
+          title="Market estimate"
           intro="What the flat would likely sell for today, from our own model trained on HDB resale records. The bar is the likely range, the line is our estimate and the dot is the asking price."
         >
           {() => (
@@ -191,7 +191,7 @@ export function FeatureCards() {
             </>
           )}
         </FeatureCard>
-        <FeatureCard title={FUTURE_VALUE_NAME} intro="What the flat could gain or lose on its fair price, from the market and the shorter lease. Try it: move the slider." note="A projection, not a promise.">
+        <FeatureCard title={FUTURE_VALUE_NAME} intro="What the flat could gain or lose on its market estimate, from the market and the shorter lease. Try it: move the slider." note="A projection, not a promise.">
           {(playing) => <ValueSample name={flats[0].name} estimate={inputs.estimate!} leaseYears={inputs.leaseYears!} playing={playing} />}
         </FeatureCard>
       </div>

@@ -32,7 +32,7 @@ describe("methodology scoring mirror", () => {
     expect(journeyScore(45)).toBe(50);
   });
 
-  it("turns the fair-price gap into points using the confidence factor", () => {
+  it("turns the market estimate gap into points using the confidence factor", () => {
     expect(fairPriceScore(832600, 832600, 1)).toBe(50);
     expect(round2(fairPriceScore(838000, 832600, FAIR_PRICE_CONFIDENCE_FACTOR.HIGH))).toBe(46.76);
     // 1% below the estimate adds 5 points at high confidence and 4 at medium.

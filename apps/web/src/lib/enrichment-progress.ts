@@ -23,7 +23,7 @@ export const ENRICHMENT_STAGES: readonly EnrichmentStage[] = [
   { type: "LEASE", label: "Lease data", action: "Retrieving lease data", weight: 8 },
   { type: "TRANSACTION_DATA", label: "Transaction data", action: "Retrieving transaction data", weight: 8 },
   { type: "SCHOOLS", label: "Schools", action: "Analysing nearby schools", weight: 10 },
-  { type: "FAIR_PRICE", label: "Fair price", action: "Calculating fair-price estimates", weight: 22 },
+  { type: "FAIR_PRICE", label: "Market estimate", action: "Calculating market estimates", weight: 22 },
   { type: "PUBLIC_TRANSPORT", label: "Public transport", action: "Calculating public transport access", weight: 22 },
   { type: "DRIVING_ACCESS", label: "Driving access", action: "Calculating driving access", weight: 16 },
 ];

@@ -42,8 +42,8 @@ export function valueInputs(listing: SessionListing | undefined, fairPrice: Fair
 export const leaseTooShort = (leaseYears: number | null, years = STANDARD_YEARS) => leaseYears !== null && leaseYears - years < MIN_LEASE;
 
 /**
- * Projects the fair price estimate forward and splits the gain into the market and the shorter lease.
- * The asking price is left out on purpose: the Fair price card and priority cover it, and
+ * Projects the market estimate forward and splits the gain into the market and the shorter lease.
+ * The asking price is left out on purpose: the Market estimate card and priority cover it, and
  * `purchaseGain` shows what it does to the buyer's own result.
  */
 export function projectValue(estimate: number, leaseYears: number, years: number, growthPercent: number) {
@@ -68,7 +68,7 @@ export function purchaseGain(paid: number, value: number, years: number) {
   return { total: toPercent(value / paid - 1), yearly: toPercent((value / paid) ** (1 / years) - 1) };
 }
 
-/** Projected gain on the fair price estimate after 10 years in an average market, in percent. */
+/** Projected gain on the market estimate after 10 years in an average market, in percent. */
 export function standardGain({ estimate, leaseYears }: Pick<ValueFlat, "estimate" | "leaseYears">) {
   if (estimate === null || leaseYears === null || leaseTooShort(leaseYears)) return null;
   return projectValue(estimate, leaseYears, STANDARD_YEARS, STANDARD_GROWTH).total;

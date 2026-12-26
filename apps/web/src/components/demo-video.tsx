@@ -42,7 +42,7 @@ export function DemoVideo() {
         poster="/demo-video/poster.jpg"
         width={1920}
         height={1080}
-        aria-label="Silent, captioned demo: set your priorities, paste two flat listings, then compare them on fair price, investment potential, public transport, driving, your trips and schools."
+        aria-label="Silent, captioned demo: set your priorities, paste two flat listings, then compare them on market estimate, investment potential, public transport, driving, your trips and schools."
       >
         <source src="/demo-video/nearhome-demo.mp4" type="video/mp4" />
       </video>

@@ -7,7 +7,7 @@ import { FUTURE_VALUE_NAME, MIN_LEASE, STANDARD_GROWTH, STANDARD_YEARS, leaseToo
 
 const VALUE_INFO = (
   <div>
-    <p>This is about the flat itself, whatever anyone asks for it. It starts from our fair price estimate, adds market growth, and takes away what the shorter lease costs.</p>
+    <p>This is about the flat itself, whatever anyone asks for it. It starts from our market estimate, adds market growth, and takes away what the shorter lease costs.</p>
     <p>The asking price isn&apos;t used here, so an overpriced flat can still show a gain.</p>
   </div>
 );
@@ -61,7 +61,7 @@ export function FutureValueCard({ flats }: { flats: ValueFlat[] }) {
   return (
     <section id="sec-value" data-demo-id="comparison-future-value" className="nh-card nh-rc-card" aria-labelledby="sec-value-heading">
       <h3 id="sec-value-heading" className="nh-rc-title">{FUTURE_VALUE_NAME}</h3>
-      <p className="nh-rc-intro">Two separate questions. The first starts from our own fair price estimate, the second from the asking price.</p>
+      <p className="nh-rc-intro">Two separate questions. The first starts from our own market estimate, the second from the asking price.</p>
       <div className="nh-vc-controls">
         <div>
           <label htmlFor="vc-years">Years until you sell <output>{yearsLabel}</output></label>
@@ -115,7 +115,7 @@ export function FutureValueCard({ flats }: { flats: ValueFlat[] }) {
                   </div>
                 </>
               ) : (
-                <p className="nh-rc-fp-facts">{tooShort ? `The lease would drop below ${MIN_LEASE} years, and too few flats that old have sold to estimate a value. Try fewer years.` : "This needs a fair price estimate and the remaining lease."}</p>
+                <p className="nh-rc-fp-facts">{tooShort ? `The lease would drop below ${MIN_LEASE} years, and too few flats that old have sold to estimate a value. Try fewer years.` : "This needs a market estimate and the remaining lease."}</p>
               )}
             </div>
           );

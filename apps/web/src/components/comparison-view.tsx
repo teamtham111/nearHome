@@ -78,7 +78,7 @@ const PRIORITY_NAMES: Record<string, string> = {
   PUBLIC_TRANSPORT: "Public transport",
   DRIVING: "Driving",
   SCHOOLS: "Schools",
-  FAIR_PRICE: "Fair price",
+  FAIR_PRICE: "Market estimate",
   FUTURE_VALUE: FUTURE_VALUE_NAME,
 };
 
@@ -331,7 +331,7 @@ function FairPricePanel({
     return (
       <p className="mt-2 text-sm text-slate-600">
         {status === "NOT_STARTED"
-          ? "Run enrichment to calculate fair-price estimates."
+          ? "Run enrichment to calculate market estimates."
           : "Awaiting transaction enrichment."}{" "}
         This is an analytical estimate, not an official HDB valuation.
       </p>
@@ -349,7 +349,7 @@ function FairPricePanel({
           return (
             <div key={id} className="rounded-lg border border-slate-200 bg-white p-3">
               <h4 className="font-medium">{listingNames[id] ?? id.slice(0, 8)}</h4>
-              <p className="text-sm text-slate-500">No fair-price data yet</p>
+              <p className="text-sm text-slate-500">No market estimate yet</p>
             </div>
           );
         }
@@ -489,7 +489,7 @@ function FairPricePanel({
           </details>
         );
       })}
-      <p className="text-xs text-slate-500">NearHome never presents fair price as an official HDB valuation.</p>
+      <p className="text-xs text-slate-500">NearHome never presents its market estimate as an official HDB valuation.</p>
     </div>
   );
 }
@@ -688,8 +688,8 @@ export function ComparisonView({ data, session, editHref }: Props) {
   const priceLines: Line[] = [
     { key: "asking_price", label: "Asking price", values: listingIds.map((id) => metricNumber(id, "asking_price")), higherIsBetter: false, show: (id) => formatCurrency(metricNumber(id, "asking_price")), note: (id) => <span className={budgetDifferenceClass(byListingMetric(id, "budget_difference")?.raw_value)}>{formatBudgetDifference(byListingMetric(id, "budget_difference")?.raw_value)}</span> },
     { key: "price_per_sqm", label: "Price per sqm", values: listingIds.map((id) => metricNumber(id, "price_per_sqm")), higherIsBetter: false, show: (id) => formatCurrency(metricNumber(id, "price_per_sqm")) },
-    { key: "vs_estimate", label: <a href="#sec-fair-price">Asking vs fair price estimate</a>, values: listingIds.map(valuationPercent), higherIsBetter: false, show: (id) => { const pct = valuationPercent(id); return pct === null ? "Estimate unavailable" : `${pct > 0 ? "+" : ""}${pct.toFixed(1)}%`; }, note: (id) => { const estimate = formatFiniteCurrency(data.fair_price_by_listing[id]?.central_estimate); return estimate ? `Estimate ${estimate}` : null; } },
-    { key: "future_value", label: <a href="#sec-value">Gain after 10 years</a>, values: gains, higherIsBetter: true, show: (_, index) => { const gain = gains[index]; return gain === null ? "Not available" : `${gain < 0 ? "−" : "+"}${Math.abs(gain).toFixed(1)}%`; }, note: (id) => { const index = listingIds.indexOf(id); return gains[index] !== null ? "on the fair price estimate, middle market" : leaseTooShort(valueFlats[index].leaseYears) ? "Under 50 years of lease left" : null; } },
+    { key: "vs_estimate", label: <a href="#sec-fair-price">Asking vs market estimate</a>, values: listingIds.map(valuationPercent), higherIsBetter: false, show: (id) => { const pct = valuationPercent(id); return pct === null ? "Estimate unavailable" : `${pct > 0 ? "+" : ""}${pct.toFixed(1)}%`; }, note: (id) => { const estimate = formatFiniteCurrency(data.fair_price_by_listing[id]?.central_estimate); return estimate ? `Estimate ${estimate}` : null; } },
+    { key: "future_value", label: <a href="#sec-value">Gain after 10 years</a>, values: gains, higherIsBetter: true, show: (_, index) => { const gain = gains[index]; return gain === null ? "Not available" : `${gain < 0 ? "−" : "+"}${Math.abs(gain).toFixed(1)}%`; }, note: (id) => { const index = listingIds.indexOf(id); return gains[index] !== null ? "on the market estimate, middle market" : leaseTooShort(valueFlats[index].leaseYears) ? "Under 50 years of lease left" : null; } },
     { key: "floor_area", label: "Floor area", values: listingIds.map((id) => metricNumber(id, "floor_area_sqm")), higherIsBetter: true, show: (id) => { const v = metricNumber(id, "floor_area_sqm"); return v === null ? "—" : `${Math.round(v)} sqm`; } },
     { key: "lease", label: "Remaining lease", values: listingIds.map((id) => metricNumber(id, "remaining_lease_years")), higherIsBetter: true, show: (id) => { const v = metricNumber(id, "remaining_lease_years"); return v === null ? "Not provided" : `${Math.round(v)} years`; }, note: (id) => (listingsById[id]?.remaining_lease_source === "hdb_block_completion_year" ? "Estimated from build year" : null) },
   ];
