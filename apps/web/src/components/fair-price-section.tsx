@@ -5,7 +5,7 @@ import { useMemo, useRef, useState, type ReactNode } from "react";
 
 import { SalesMapView, useNearView } from "@/components/map-stage";
 import { FlatCards, Item, Key, ListAndMap, MapWaiting, SectionShell, usePick, type MapFlat, type OpenFlat } from "@/components/map-section";
-import { RangeBar, SalesTable, fairPriceVerdict, finite, money, tonesFor } from "@/components/result-cards";
+import { RangeBar, SalesTable, finite, money, tonesFor } from "@/components/result-cards";
 import type { FairPriceComparable, FairPriceData, SessionListing } from "@/lib/api";
 import { comparableDate, displayedComparables, formatValuationDifference, resolveAskingPrice } from "@/lib/fair-price";
 import { floorsIn } from "@/lib/map-evidence";
@@ -84,7 +84,7 @@ export function FairPriceSection({ flats, listings, fairPrice, status, details, 
   if (own) items.splice(order === "recent" ? 0 : place < 0 ? items.length : place, 0, own);
   const blockSales = row.found?.block_recent_sales ?? [];
   return (
-    <SectionShell id="sec-fair-price" demoId="comparison-fair-price" title="Market estimate" intro="Our estimate of what each flat would sell for, from a model trained on HDB resale records. Then similar flats that sold, on the blocks and floors where they sold." sectionRef={section}>
+    <SectionShell id="sec-fair-price" demoId="comparison-fair-price" title="Market estimate" intro="Our estimate of what each flat would sell for, from a model trained on HDB resale records. The percentage is how far the asking price is above or below it. Then similar flats that sold, on the blocks and floors where they sold." sectionRef={section}>
       {pending ? (
         <p className="text-sm text-slate-600">The estimate appears once each flat&apos;s sales records have been checked.</p>
       ) : (
@@ -97,15 +97,13 @@ export function FairPriceSection({ flats, listings, fairPrice, status, details, 
                 tone: tones[index],
                 value: pct === null ? <span className="nh-mp-words">No reliable estimate yet</span> : `${pct > 0 ? "+" : pct < 0 ? "−" : ""}${Math.abs(pct).toFixed(1)}%`,
                 below: (
-                  <>
-                    <small>Asking {money(asking)}{pct !== null && `. ${fairPriceVerdict(pct)}`}</small>
-                    {estimate !== null && low !== null && high !== null && <span className="nh-mp-range"><RangeBar low={low} high={high} estimate={estimate} asking={asking} tone={tones[index]} /><small>Estimate {money(estimate)}. Likely range {money(low)} to {money(high)}</small></span>}
-                  </>
+                  estimate !== null && low !== null && high !== null
+                    ? <span className="nh-mp-range"><RangeBar labelled low={low} high={high} estimate={estimate} asking={asking} tone={tones[index]} /></span>
+                    : <small>Asking {money(asking)}</small>
                 ),
               };
             }}
           />
-          <p className="nh-mp-hint">In each bar, the shaded part is the likely range, the line is our estimate and the dot is the asking price.</p>
           <div data-demo-id="comparison-fair-price-comparables">
             <ListAndMap
               list={{ title: "Similar sales", body: row.sales.length ? <><div className="nh-mp-sort" role="group" aria-label="Sort similar sales"><span>Sort by</span>{ORDERS.map(({ key, text }) => <button key={key} type="button" aria-pressed={key === order} onClick={() => setOrder(key)}>{text}</button>)}</div><ul className="nh-mp-items">{items}</ul></> : <p className="nh-mp-hint">No similar sales to show for this flat.</p> }}

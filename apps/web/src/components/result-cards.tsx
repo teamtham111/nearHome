@@ -165,18 +165,24 @@ export function money(value: number | null | undefined) {
   return typeof value === "number" && Number.isFinite(value) ? `$${Math.round(value).toLocaleString("en-SG")}` : "—";
 }
 
-export function RangeBar({ low, high, estimate, asking, tone }: { low: number; high: number; estimate: number; asking: number | null; tone: Tone }) {
+/** With `labelled`, the bar carries its own numbers: asking at a yellow dot, the likely range at its ends and the estimate at the line. */
+export function RangeBar({ low, high, estimate, asking, tone, labelled = false }: { low: number; high: number; estimate: number; asking: number | null; tone: Tone; labelled?: boolean }) {
   const min = Math.min(low, asking ?? low);
   const max = Math.max(high, asking ?? high);
   const pad = (max - min) * 0.12 || estimate * 0.05;
   const from = min - pad;
   const span = max + pad - from;
   const at = (value: number) => `${((value - from) / span) * 100}%`;
+  // Shifted back by its own share of the width, so a label never runs past either end.
+  const label = (kind: string, name: string, value: number) => <span className={`nh-rc-range-label nh-rc-range-${kind}`} style={{ left: at(value), transform: `translateX(-${at(value)})` }}><small>{name}</small> {money(value)}</span>;
+  // The estimate goes a row lower when the shaded part is too short for three numbers.
+  const tight = Math.min(estimate - low, high - estimate) / span < 0.3;
   return (
-    <div className="nh-rc-range" aria-hidden="true">
+    <div className={`nh-rc-range${labelled ? " nh-rc-range-labelled" : ""}${tight ? " nh-rc-range-tight" : ""}`} aria-hidden={!labelled}>
       <span className="nh-rc-range-band" style={{ left: at(low), width: `calc(${at(high)} - ${at(low)})` }} />
       <span className="nh-rc-range-estimate" style={{ left: at(estimate) }} />
-      {asking !== null && <span className={`nh-rc-range-asking ${toneClass(tone)}`} style={{ left: at(asking), "--from": at(estimate) } as CSSProperties} />}
+      {asking !== null && <span className={`nh-rc-range-asking ${labelled ? "" : toneClass(tone)}`} style={{ left: at(asking), "--from": at(estimate) } as CSSProperties} />}
+      {labelled && <>{asking !== null && label("ask", "Asking", asking)}{label("low", "Low", low)}{label("mid", "Estimate", estimate)}{label("high", "High", high)}</>}
     </div>
   );
 }
