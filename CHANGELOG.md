@@ -9,8 +9,9 @@ and briefly describes the files or behavior changed.
   different path that avoids at least a third of the usual drive. It can be the
   same road by another path. Blocks with none say "No backup available" and
   rank last.
-- "Nearest stop", "Backup bus stop/station" and "Next nearest major road" have
-  an "i" that explains how each is chosen.
+- "Nearest stop", "Direct buses", "Areas with one bus change", "Backup bus
+  stop/station" and "Next nearest major road" have an "i" that explains how
+  each is worked out.
 - The sample comparison uses the measured drives of its two blocks.
 
 ## 2026-12-26 12:15:00 +08:00 (Asia/Singapore)

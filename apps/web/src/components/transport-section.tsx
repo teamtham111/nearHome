@@ -22,6 +22,20 @@ const NEAREST_INFO = (
     <p>Walking and waiting count a bit more than their real minutes when we choose, but the page shows the real time.</p>
   </div>
 );
+const DIRECT_INFO = (
+  <div>
+    <p>Each area is a group of buses that go the same way. More areas means more places you can reach without changing.</p>
+    <p>We count every bus stop within a 400 m walk, about 5 minutes. Buses that share at least 70% of the stops ahead, in the same order, count as one area, so several buses down the same road don&apos;t add up.</p>
+    <p>The buses in an area must together come at least every 15 min in the morning peak.</p>
+  </div>
+);
+const CHANGE_INFO = (
+  <div>
+    <p>These are extra areas you can reach by changing bus once. The ones you can already reach by direct bus aren&apos;t counted again.</p>
+    <p>You take any bus from a stop within a 400 m walk, then change to another bus at the same stop where you get off. We don&apos;t count changes that need a walk to another stop.</p>
+    <p>Buses that share at least 70% of the stops ahead count as one area, and the second bus must come at least every 15 min in the morning peak.</p>
+  </div>
+);
 const BACKUP_INFO = (
   <div>
     <p>Backup stop is the next quickest one that wouldn&apos;t fail for the same reason.</p>
@@ -117,7 +131,7 @@ function details(measure: Measure, flat: TransportFlat, rollup: ModelRollupData 
   if (measure === "direct") {
     const area = flat.areas.find((item) => item.name === picked);
     return {
-      caption: area ? <>To <b>{area.name}</b>: bus {listed(area.buses.map(busText))}.</> : <><b>{flat.areas.length} {flat.areas.length === 1 ? "area" : "areas"}</b> by direct bus. Each colour is one area. Counts every stop within a 400 m walk, about 5 minutes. Buses that mostly share a route are one area, and must come at least every 15 min in the morning peak.</>,
+      caption: area ? <>To <b>{area.name}</b>: bus {listed(area.buses.map(busText))}.</> : <><b>{flat.areas.length} {flat.areas.length === 1 ? "area" : "areas"}</b> by direct bus. Each colour is one area.</>,
       list: {
         title: `${flat.areas.length} ${flat.areas.length === 1 ? "area" : "areas"} by direct bus`,
         body: flat.areas.length === 0 ? <p className="nh-mp-hint">No bus stop within a short walk.</p> : (
@@ -182,7 +196,7 @@ export function TransportSection({ flats, benchmarks, rollups, open, onOpen, chi
   const pcts = measurements.map(nationalPct);
   const tones = tonesFor(pcts, true);
   const options: Array<{ key: Measure; text: string; info?: ReactNode }> = [
-    { key: "first", text: "Nearest stop", info: NEAREST_INFO }, { key: "direct", text: "Direct buses" }, { key: "change", text: "Areas with one bus change" }, { key: "train", text: "Train accessibility" }, { key: "backup", text: "Backup bus stop/station", info: BACKUP_INFO },
+    { key: "first", text: "Nearest stop", info: NEAREST_INFO }, { key: "direct", text: "Direct buses", info: DIRECT_INFO }, { key: "change", text: "Areas with one bus change", info: CHANGE_INFO }, { key: "train", text: "Train accessibility" }, { key: "backup", text: "Backup bus stop/station", info: BACKUP_INFO },
   ];
   const picture = useMemo(() => flat && transportPicture(measure, flat, rollup, picked), [measure, flat, rollup, picked]);
   const rail = useMemo(() => flat && { station: flat.station, within: new Set(Object.entries(flat.trains).filter(([, [ride]]) => ride <= TRAIN_LIMIT).map(([name]) => name)), picked: measure === "train" ? picked : null }, [flat, measure, picked]);
