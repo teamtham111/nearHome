@@ -17,6 +17,19 @@ export interface AreaBus {
   line: string;
 }
 
+/** One bus on a trip: where you get off, and the road it takes there. */
+export interface BusLeg { bus: string; to: string; at: LonLat; line: string }
+
+/** A well-known area, and how to get there by bus. */
+export interface BusTrip {
+  name: string;
+  at: LonLat;
+  /** Minutes on foot, when it is close enough to walk. It then has no buses. */
+  walk: number | null;
+  /** On one bus, then with one change if that is quicker or the only way. Minutes include the walk and the waits. */
+  ways: Array<{ minutes: number; legs: BusLeg[] }>;
+}
+
 /** One way into the public transport network. */
 export interface EntryWay {
   kind: "stop" | "station";
@@ -35,10 +48,7 @@ export interface EntryWay {
 export interface TransportFlat {
   at: LonLat;
   areas: Array<{ name: string; buses: AreaBus[] }>;
-  direct: string;
-  change: string;
-  directCount: number;
-  changeCount: number;
+  trips: BusTrip[];
   ways: EntryWay[];
   spots: Record<string, { at: LonLat; name: string }>;
   station: string;

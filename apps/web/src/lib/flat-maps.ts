@@ -1,4 +1,5 @@
-import { directCorridors, sharedInterval, stopsReached } from "@/lib/bus-corridors";
+import { directCorridors, sharedInterval } from "@/lib/bus-corridors";
+import { busTrips } from "@/lib/bus-trips";
 import { hdbBlock } from "@/lib/check-a-place";
 import type { DrivingFlat, DrivingRoute, EntryWay, SalesFlat, SchoolsFlat, TransportFlat } from "@/lib/flat-maps-types";
 import { buildings, busLine, drivesFrom, nearestJunction, stationNamed, stations, stops, trainRides, type BusStop, type Station } from "@/lib/map-network";
@@ -86,7 +87,9 @@ const buses = [...new Set(group.map((ride) => ride.service.number))].sort((a, b)
   return ways.sort((a, b) => a.cost - b.cost);
 }
 
-const dots = (codes: Iterable<string>) => encodeLine([...codes].flatMap((code) => { const at = stops().get(code)?.at; return at ? [at] : []; }).sort((a, b) => a[0] - b[0] || a[1] - b[1]));
+const stopsNear = (home: LonLat, metres: number) => [...stops().values()].filter((stop) => metresBetween(stop.at, home) <= metres);
+/** Bus trips start from the same stops as "Check a place", so the two agree on which buses are direct. */
+export const tripStops = (home: LonLat) => stopsNear(home, (MAX_STOP_WALK * WALK_SPEED) / WALK_DETOUR).map((stop) => stop.code);
 
 export interface TransportQuery {
   /** Bus stops the ranking measured within 400 m, when it has. */
@@ -96,18 +99,14 @@ export interface TransportQuery {
 }
 
 export function transportFlat(home: LonLat, query: TransportQuery = {}): TransportFlat {
-  const near = [...stops().values()].filter((stop) => metresBetween(stop.at, home) <= 1100);
-  const board = query.stops ?? near.filter((stop) => metresBetween(stop.at, home) * WALK_DETOUR <= COVERAGE_WALK_METRES).map((stop) => stop.code);
+  const near = stopsNear(home, 1100);
+  const board = query.stops ?? stopsNear(home, COVERAGE_WALK_METRES / WALK_DETOUR).map((stop) => stop.code);
   const corridors = directCorridors(board);
-  const reached = stopsReached(corridors);
   const station = (query.station && stationNamed(query.station)) || nearest(home, stations());
   return {
     at: home,
     areas: busAreas(home, corridors),
-    direct: dots(reached.direct),
-    change: dots(reached.change),
-    directCount: reached.direct.size,
-    changeCount: reached.change.size,
+    trips: busTrips(home, tripStops(home), (code) => stopName(stops().get(code)!)),
     ways: estimatedWays(home),
     spots: {
       ...Object.fromEntries(near.map((stop) => [stop.code, { at: stop.at, name: stopName(stop) }])),

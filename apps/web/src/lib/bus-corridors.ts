@@ -1,4 +1,4 @@
-import { services, servicesByStop, type BusService } from "@/lib/map-network";
+import { servicesByStop, type BusService } from "@/lib/map-network";
 
 /*
  * Groups the buses near a flat into the areas they serve. This mirrors apps/api/app/networks/bus_network.py and
@@ -53,16 +53,4 @@ export function directCorridors(stopCodes: string[]): Ride[][] {
     const interval = sharedInterval(group.filter((ride) => ride.board === board).map((ride) => ride.service));
     return interval !== null && interval[1] <= MAX_INTERVAL;
   }));
-}
-
-/** Every stop a bus from these corridors reaches, then every further stop one change away. */
-export function stopsReached(corridors: Ride[][]): { direct: Set<string>; change: Set<string> } {
-  const direct = new Set(corridors.flatMap((group) => group.flatMap((ride) => ride.stops)));
-  const change = new Set<string>();
-  for (const service of services()) {
-    if (!service.peak) continue;
-    const from = service.stops.findIndex((stop) => direct.has(stop));
-    if (from >= 0) for (const stop of service.stops.slice(from + 1)) if (!direct.has(stop)) change.add(stop);
-  }
-  return { direct, change };
 }

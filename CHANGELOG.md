@@ -7,6 +7,10 @@ and briefly describes the files or behavior changed.
 
 - Direct buses: the list shows each place with its bus numbers. Tapping a place
   shows each bus's last stop, and only those buses on the map.
+- Areas with one bus change: the map now shows 32 well-known areas, the buses to
+  take and where to change, for trips of up to 30, 45, 60 or 90 min. Each time is
+  ranked against every HDB block (`apps/web/scripts/rank-bus-areas.mjs`). The
+  overall public transport score still uses the older count.
 - Train accessibility: choose rides of up to 15, 30 or 45 min. A key on the map
   and an "i" explain the coloured and faded stations. Blocks are still ranked on
   30 min.
