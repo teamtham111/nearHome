@@ -62,13 +62,13 @@ export const TRANSPORT_MEASURES: Array<{ key: string; label: string }> = [
 export const DRIVING_MEASURES: Array<{ key: string; label: string }> = [
   { key: "drive_major_road_baseline_minutes", label: "Drive to the nearest major road" },
   { key: "drive_peak_delay_minutes", label: "Extra time at the morning peak" },
-  { key: "drive_route_flexibility_extra_minutes", label: "Extra time if you have to take a detour" },
+  { key: "drive_next_road_extra_minutes", label: "Extra time to the next nearest major road" },
 ];
 
 export function measureText(measurement: BenchmarkMeasurement | null): string {
   if (!measurement) return "Not measured yet";
   const text = formatMeasurementValue(measurement);
-  if (measurement.value_status === "measured" && ["drive_peak_delay_minutes", "drive_route_flexibility_extra_minutes"].includes(measurement.key)) {
+  if (measurement.value_status === "measured" && ["drive_peak_delay_minutes", "drive_next_road_extra_minutes"].includes(measurement.key)) {
     return text.startsWith("about ") ? `+${text.slice(6)}` : `+${text}`;
   }
   return text;

@@ -173,13 +173,11 @@ export function nearestJunction(point: LonLat): number | null {
 export interface Drives {
   /** Seconds to each junction; Infinity where the search didn't reach. */
   seconds: Float64Array;
-  /** The junctions passed through, first to last. */
-  path: (to: number) => number[];
   line: (to: number) => LonLat[];
 }
 
-/** The quickest drives from a junction without traffic. `slower` multiplies the time on some roads, to look for another way. */
-export function drivesFrom(start: number, maxSeconds: number, slower?: (from: number, to: number) => number): Drives {
+/** The quickest drives from a junction without traffic. */
+export function drivesFrom(start: number, maxSeconds: number): Drives {
   const { at, out } = roads();
   const seconds = new Float64Array(at.length).fill(Infinity);
   const came = new Int32Array(at.length).fill(-1);
@@ -204,7 +202,7 @@ export function drivesFrom(start: number, maxSeconds: number, slower?: (from: nu
     }
     if (cost > seconds[here]) continue;
     for (const road of out[here]) {
-      const next = cost + road.seconds * (slower?.(here, road.to) ?? 1);
+      const next = cost + road.seconds;
       if (next >= seconds[road.to] || next > maxSeconds) continue;
       seconds[road.to] = next;
       came[road.to] = here;
@@ -231,16 +229,7 @@ export function drivesFrom(start: number, maxSeconds: number, slower?: (from: nu
     const bends = decodeLine(road.bends);
     return [...(road.backwards ? bends.reverse() : bends), at[node]];
   });
-  return { seconds, path, line };
-}
-
-/** The real seconds along a path of junctions, whatever the search multiplied them by. */
-export function pathSeconds(path: number[]): Array<{ road: string; seconds: number }> {
-  const { out } = roads();
-  return path.slice(1).map((to, index) => ({
-    road: path[index] < to ? `${path[index]} ${to}` : `${to} ${path[index]}`,
-    seconds: Math.min(...out[path[index]].filter((road) => road.to === to).map((road) => road.seconds)),
-  }));
+  return { seconds, line };
 }
 
 /* ------------------------------------------------------------- HDB blocks */

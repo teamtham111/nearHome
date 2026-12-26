@@ -15,7 +15,7 @@ const list = <T extends z.ZodRawShape>(shape: T) => z.array(z.object({ ...flat, 
 const point = z.tuple([z.number().min(103).max(105), z.number().min(1).max(2)]);
 const requestSchema = z.discriminatedUnion("map", [
   z.object({ map: z.literal("transport"), flats: list({ stops: z.array(z.string().max(10)).max(60).optional(), station: name.optional() }) }),
-  z.object({ map: z.literal("driving"), flats: list({ road: z.object({ name, at: point }).optional() }) }),
+  z.object({ map: z.literal("driving"), flats: list({ road: z.object({ name, at: point }).optional(), next: z.object({ name, at: point }).optional() }) }),
   z.object({ map: z.literal("schools"), flats: list({ chosen: z.array(z.string().max(120)).max(20).optional() }) }),
   z.object({ map: z.literal("sales"), flats: list({ sales: z.array(z.object({ block: z.string().max(10), street: name })).max(20) }) }),
 ]);

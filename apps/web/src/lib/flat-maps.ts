@@ -1,7 +1,7 @@
 import { directCorridors, sharedInterval, stopsReached } from "@/lib/bus-corridors";
 import { hdbBlock } from "@/lib/check-a-place";
 import type { DrivingFlat, DrivingRoute, EntryWay, SalesFlat, SchoolsFlat, TransportFlat } from "@/lib/flat-maps-types";
-import { buildings, busLine, drivesFrom, nearestJunction, pathSeconds, stationNamed, stations, stops, trainRides, type BusStop, type Station } from "@/lib/map-network";
+import { buildings, busLine, drivesFrom, nearestJunction, stationNamed, stations, stops, trainRides, type BusStop, type Station } from "@/lib/map-network";
 import type { AmenityData } from "@/lib/nearby-amenities";
 import { encodeLine, metresBetween, type LonLat } from "@/lib/polyline";
 
@@ -119,46 +119,33 @@ export function transportFlat(home: LonLat, query: TransportQuery = {}): Transpo
 
 /* ---------------------------------------------------------------- driving */
 
-/** The places the ranking measures peak delay and other routes to. Matches FLEX_CONFIG in route_flexibility_osm.py. */
+/** The places the ranking measures peak delay to. Matches FLEX_CONFIG in route_flexibility_osm.py. */
 const SET_DESTINATIONS: Array<{ key: string; name: string; at: LonLat }> = [
   { key: "CBD (Raffles Place)", name: "Raffles Place", at: [103.8514, 1.284] },
   { key: "Jurong East", name: "Jurong East", at: [103.7436, 1.3331] },
   { key: "Tampines", name: "Tampines", at: [103.9437, 1.3541] },
 ];
 const MAX_DRIVE_SECONDS = 90 * 60;
-/** The ranking's own rules: an other route shares under half its time with the usual one and takes at most 1.3 times as long. */
-const MAX_SHARED = 0.5;
-const MAX_LONGER = 1.3;
 
-function driveTo(start: number, usual: ReturnType<typeof drivesFrom>, to: { key: string; name: string; at: LonLat }): DrivingRoute | null {
+function driveTo(usual: ReturnType<typeof drivesFrom>, to: { key: string; name: string; at: LonLat }): DrivingRoute | null {
   const end = nearestJunction(to.at);
   if (end === null || !Number.isFinite(usual.seconds[end])) return null;
-  const steps = pathSeconds(usual.path(end));
-  const taken = new Set(steps.map((step) => step.road));
-  const total = steps.reduce((sum, step) => sum + step.seconds, 0);
-  let other: DrivingRoute["other"] = null;
-  for (const penalty of [1.3, 1.7, 2.5, 4]) {
-    const drives = drivesFrom(start, MAX_DRIVE_SECONDS, (a, b) => (taken.has(a < b ? `${a} ${b}` : `${b} ${a}`) ? penalty : 1));
-    const way = pathSeconds(drives.path(end));
-    const seconds = way.reduce((sum, step) => sum + step.seconds, 0);
-    const shared = way.filter((step) => taken.has(step.road)).reduce((sum, step) => sum + step.seconds, 0);
-    if (seconds > total * MAX_LONGER) break;
-    if (shared <= seconds * MAX_SHARED) { other = { line: encodeLine(drives.line(end)), minutes: seconds / 60 }; break; }
-  }
-  return { key: to.key, name: to.name, at: to.at, line: encodeLine(usual.line(end)), minutes: total / 60, other };
+  return { ...to, line: encodeLine(usual.line(end)), minutes: usual.seconds[end] / 60 };
 }
 
 export interface DrivingQuery {
   /** The major road the ranking chose, when it has. */
   road?: { name: string; at: LonLat };
+  /** The next nearest one. */
+  next?: { name: string; at: LonLat };
 }
 
 export function drivingFlat(home: LonLat, query: DrivingQuery = {}): DrivingFlat {
   const start = nearestJunction(home);
   if (start === null) return { at: home, routes: [] };
   const usual = drivesFrom(start, MAX_DRIVE_SECONDS);
-  const places = [...(query.road ? [{ key: "road", ...query.road }] : []), ...SET_DESTINATIONS];
-  return { at: home, routes: places.flatMap((place) => driveTo(start, usual, place) ?? []) };
+  const places = [...(query.road ? [{ key: "road", ...query.road }] : []), ...(query.next ? [{ key: "next", ...query.next }] : []), ...SET_DESTINATIONS];
+  return { at: home, routes: places.flatMap((place) => driveTo(usual, place) ?? []) };
 }
 
 /* ---------------------------------------------------------------- schools */

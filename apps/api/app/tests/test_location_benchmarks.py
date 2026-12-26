@@ -270,6 +270,37 @@ def _access(selected: dict | None, evidence: list[dict], status: str = "calculat
     return {"components": [comp]}
 
 
+class TestNextNearestRoad:
+    @staticmethod
+    def _measured(evidence: list[dict]) -> dict:
+        value = {
+            "measurement": "baseline_estimated_driving_time",
+            "provider": "ONEMAP_ROUTING",
+            "traffic_aware": False,
+            "baseline_duration_minutes": 2.0,
+        }
+        payload = {"components": [{**_component("major_road_access", value=value), "evidence": evidence}]}
+        return extract_measurements("driving_baseline", payload)["drive_next_road_extra_minutes"]
+
+    @staticmethod
+    def _entry(road: str, minutes: float, **more: object) -> dict:
+        return {"sla_major_road_name": road, "baseline_driving_duration_minutes": minutes, **more}
+
+    def test_compares_the_two_quickest_different_roads(self) -> None:
+        entries = [
+            self._entry("PIE", 2.0),
+            self._entry("PIE", 2.5),  # another way onto the same road
+            self._entry("CTE", 3.0, rejected=True),
+            self._entry("BRADDELL ROAD", 5.0),
+            self._entry("LORNIE ROAD", 7.0),
+        ]
+        result = self._measured(entries)
+        assert (result["status"], result["value"]) == ("measured", 3.0)
+
+    def test_one_road_is_unavailable_not_worst(self) -> None:
+        assert self._measured([self._entry("PIE", 2.0), self._entry("PIE", 2.5)])["status"] == "unavailable"
+
+
 class TestBackupEntryTime:
     def test_picks_cheapest_path_with_different_stop_and_corridor(self) -> None:
         chosen = _bus("A", "c1", 5.0, 4.0)

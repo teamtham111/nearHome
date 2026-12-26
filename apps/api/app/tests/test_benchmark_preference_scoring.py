@@ -115,7 +115,9 @@ def test_driving_uses_its_own_percentile_and_ignores_transport_measurements() ->
     bench = {
         "measurements": [
             *_bench("public_transport", PT)["measurements"],
-            *_bench("driving_baseline", {"drive_major_road_baseline_minutes": 40})["measurements"],
+            *_bench(
+                "driving_baseline", {"drive_major_road_baseline_minutes": 40, "drive_next_road_extra_minutes": 90}
+            )["measurements"],
         ]
     }
     (score,) = PreferenceScoringEngine.score(

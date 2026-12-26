@@ -23,6 +23,9 @@ _BENCHMARK_FEATURE_SET = {
     PriorityType.DRIVING: "driving_baseline",
 }
 
+# Shown and ranked on the results page, but not counted in a buyer's driving score.
+_DISPLAY_ONLY_MEASUREMENTS = {"drive_next_road_extra_minutes"}
+
 TIE_THRESHOLD = 3.0  # absolute overall-fit points
 
 # Priorities the results page can re-rank by without a new comparison.
@@ -192,7 +195,7 @@ class PreferenceScoringEngine:
         """
         found: dict[str, float] = {}
         for measurement in (benchmarks or {}).get("measurements") or []:
-            if measurement.get("feature_set") != feature_set:
+            if measurement.get("feature_set") != feature_set or measurement.get("key") in _DISPLAY_ONLY_MEASUREMENTS:
                 continue
             if measurement.get("value_status") not in ("measured", "worst"):
                 continue

@@ -274,6 +274,12 @@ comparisons are withheld and the UI says so.
 
 Two further ranked driving measurements, both derived from each block's stored baseline major-road entry:
 
+- `drive_next_road_extra_minutes` (feature set `driving_baseline`, lower is better): the drive to the next nearest
+  major road minus the drive to the nearest, by road name, from the validated entries in the saved baseline. It needs
+  no new requests: `publish` extracts it from the saved payloads. Checked on 26 Dec 2026: 9,872 of 10,817 blocks have
+  two measured roads (median 0.9 min extra); the other 945 are unavailable. The second drive is measured with every road
+  open and may use the nearest road, so it is not a "road closed" time. It is shown on the comparison page in place of
+  route flexibility and is not counted in a buyer's driving score. Deploy the API and run `publish` before the web.
 - `drive_route_flexibility_extra_minutes` (feature set `driving_route_flexibility`, lower is better): a self-hosted
   OSRM (`scripts/osrm-setup.sh`, free and unlimited) returns the fastest route plus up to three alternatives to four
   destinations: the block's selected entry, CBD (Raffles Place), Jurong East and Tampines. An alternative is practical

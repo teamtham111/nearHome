@@ -51,14 +51,3 @@ const SQUASH = Math.cos((1.35 * Math.PI) / 180);
 export function metresBetween(a: LonLat, b: LonLat): number {
   return 111_195 * Math.hypot((a[0] - b[0]) * SQUASH, a[1] - b[1]);
 }
-
-/** Where a line strays most from another, which is where a label tells the two apart. */
-export function pointFarthestFrom(line: LonLat[], other: LonLat[]): LonLat {
-  let best = line[0];
-  let most = -1;
-  for (const point of line) {
-    const gap = Math.min(...other.map(([lon, lat]) => (lon - point[0]) ** 2 + (lat - point[1]) ** 2));
-    if (gap > most) [best, most] = [point, gap];
-  }
-  return best;
-}

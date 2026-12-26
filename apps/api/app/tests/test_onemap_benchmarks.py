@@ -320,7 +320,7 @@ def test_missing_or_static_google_results_leave_peak_delay_unavailable(google: G
 # Approved rankings only ----------------------------------------------------------------
 
 
-def test_only_the_eight_approved_measurements_are_ranked() -> None:
+def test_only_the_nine_approved_measurements_are_ranked() -> None:
     assert set(MEASUREMENTS_BY_KEY) == {
         "pt_access_cost_minutes",
         "pt_direct_bus_corridors",
@@ -328,6 +328,7 @@ def test_only_the_eight_approved_measurements_are_ranked() -> None:
         "pt_mrt_stations_within_30_min",
         "pt_backup_entry_cost_minutes",
         "drive_major_road_baseline_minutes",
+        "drive_next_road_extra_minutes",
         "drive_route_flexibility_extra_minutes",
         "drive_peak_delay_minutes",
     }

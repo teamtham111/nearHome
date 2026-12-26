@@ -89,14 +89,6 @@ export function peakTimes(rollup: ModelRollupData | undefined): DriveTimes[] {
   });
 }
 
-/** The extra minutes of the best route that avoids most of the usual one, by destination; null extra when there is none. */
-export function backupTimes(rollup: ModelRollupData | undefined): DriveTimes[] {
-  return component(rollup, "route_connectivity").evidence.flatMap((item) => {
-    const key = destination(item);
-    return key && number(item.fastest_minutes) !== null ? [{ key, usual: number(item.fastest_minutes), extra: number(item.best_independent_extra_minutes) }] : [];
-  });
-}
-
 /** The floors in "07 TO 09" or "12"; null when none are given. */
 export function floorsIn(range: string | null | undefined): [number, number] | null {
   const found = (range?.match(/\d+/g) ?? []).map(Number).filter((floor) => floor >= 1 && floor <= 60);

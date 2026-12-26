@@ -130,14 +130,14 @@ export function TransportScene({ areas, stations }: { areas: number; stations: n
   );
 }
 
-/** The usual way out, the same drive at the morning peak, then the way round a blocked road. */
+/** The usual way out, the same drive at the morning peak, then the way to the next nearest road. */
 export function DrivingScene({ road }: { road: string }) {
   const usual = "M40 132H128Q146 132 146 114V100Q146 82 164 82H262Q280 82 280 56";
   return (
     <Scene
-      label={`The usual way from the flat to the ${road}, the same drive at the 8 am peak, and a detour when the usual road is blocked.`}
+      label={`The usual way from the flat to the ${road}, the same drive at the 8 am peak, and the way to the next nearest road.`}
       height={200}
-      captions={[{ text: "Usual way out", color: INK, delay: 0.3 }, { text: "Slower at 8 am", color: AMBER, delay: 2.4 }, { text: "Detour if it’s blocked", color: TEAL, delay: 4.4 }]}
+      captions={[{ text: "Usual way out", color: INK, delay: 0.3 }, { text: "Slower at 8 am", color: AMBER, delay: 2.4 }, { text: "To the next nearest road", color: TEAL, delay: 4.4 }]}
     >
       <rect y={30} width={360} height={26} fill="var(--pine-soft)" />
       <path d="M0 43h360" stroke="#fff" strokeWidth={2} strokeDasharray="12 9" />

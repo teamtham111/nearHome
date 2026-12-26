@@ -48,7 +48,6 @@ export interface DrivingRoute {
   at: LonLat;
   line: string;
   minutes: number;
-  other: { line: string; minutes: number } | null;
 }
 
 export interface DrivingFlat {

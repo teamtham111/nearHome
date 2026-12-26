@@ -18,12 +18,11 @@ describe("POST /api/maps", () => {
     expect(missing).toBeNull();
   });
 
-  it("starts each drive near the flat, and gives the other route only when it's a different one", async () => {
-    const [flat] = await flatsOf<DrivingFlat>("driving", [{ address }]);
-    expect(flat!.routes.map((route) => route.name)).toEqual(expect.arrayContaining(["Raffles Place", "Jurong East", "Tampines"]));
+  it("starts each drive near the flat, and draws the two nearest major roads when they are given", async () => {
+    const [flat] = await flatsOf<DrivingFlat>("driving", [{ address, road: { name: "Marymount Road", at: [103.84185, 1.36041] }, next: { name: "Ang Mo Kio Avenue 1", at: [103.85222, 1.36031] } }]);
+    expect(flat!.routes.map((route) => route.name)).toEqual(["Marymount Road", "Ang Mo Kio Avenue 1", "Raffles Place", "Jurong East", "Tampines"]);
     for (const route of flat!.routes) {
       expect(metresBetween(decodeLine(route.line)[0], flat!.at)).toBeLessThan(400);
-      if (route.other) { expect(route.other.line).not.toBe(route.line); expect(route.other.minutes).toBeGreaterThanOrEqual(route.minutes); }
     }
   });
 

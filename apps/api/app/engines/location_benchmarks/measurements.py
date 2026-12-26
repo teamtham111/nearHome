@@ -5,7 +5,7 @@ calculate, how to read it from the stored component result, and which
 direction is better. No new metric is introduced: every value below is a
 field the Public Transport or baseline Driving engines already produce.
 
-Only the eight approved measurements are ranked. Each is a separate
+Only the nine approved measurements are ranked. Each is a separate
 comparison; no overall transport or driving ranking is created and the two
 bus measurements are never combined.
 
@@ -237,6 +237,27 @@ def _baseline_major_road(rollup: dict[str, Any]) -> MeasuredValue:
     return MeasuredValue(number, "measured")
 
 
+def _next_road_extra_minutes(rollup: dict[str, Any]) -> MeasuredValue:
+    """How much longer the drive to the next nearest major road is than to the nearest one.
+
+    Both drives come from the entries the baseline already routed and validated. One validated road says nothing
+    about the second, because routing stops once enough entries pass, so that block is unavailable, not worst.
+    """
+    nearest = _baseline_major_road(rollup)
+    if nearest.value is None:
+        return nearest
+    quickest: dict[str, float] = {}
+    for item in (_component(rollup, "major_road_access") or {}).get("evidence") or []:
+        minutes = _number(item.get("baseline_driving_duration_minutes"))
+        name = str(item.get("sla_major_road_name") or "").strip().upper()
+        if name and minutes is not None and not item.get("rejected"):
+            quickest[name] = min(minutes, quickest.get(name, minutes))
+    if len(quickest) < 2:
+        return MeasuredValue(None, "unavailable", "only one major road was measured")
+    first, second, *_ = sorted(quickest.values())
+    return MeasuredValue(second - first, "measured")
+
+
 def _route_flexibility_extra_minutes(rollup: dict[str, Any]) -> MeasuredValue:
     """Extra minutes of the best independent practical alternative (OSRM), averaged over destinations.
 
@@ -320,6 +341,15 @@ MEASUREMENTS: tuple[MeasurementDefinition, ...] = (
         "minutes",
         "lower",
         _baseline_major_road,
+    ),
+    MeasurementDefinition(
+        "drive_next_road_extra_minutes",
+        "driving_baseline",
+        "major_road_access",
+        "Extra drive to the next nearest major road",
+        "minutes",
+        "lower",
+        _next_road_extra_minutes,
     ),
     MeasurementDefinition(
         "drive_route_flexibility_extra_minutes",

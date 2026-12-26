@@ -172,12 +172,12 @@ function illustrativeSchools(index: number, namedSchools: string[] = []) {
 // Block comparisons for the walkthrough: [value, better-than %] per measure. The values are what the maps on the
 // comparison page work out for these two blocks, so both agree; the percentages are illustrative.
 const illustrativeBenchmarks: Array<Record<string, [number, number]>> = [
-  { pt_access_cost_minutes: [4, 71], pt_direct_bus_corridors: [9, 62], pt_one_transfer_bus_corridors: [99, 66], pt_mrt_stations_within_30_min: [142, 90], pt_backup_entry_cost_minutes: [5, 86], drive_major_road_baseline_minutes: [2.4, 55], drive_peak_delay_minutes: [3, 48], drive_route_flexibility_extra_minutes: [2.9, 52] },
-  { pt_access_cost_minutes: [1, 93], pt_direct_bus_corridors: [14, 96], pt_one_transfer_bus_corridors: [110, 78], pt_mrt_stations_within_30_min: [141, 89], pt_backup_entry_cost_minutes: [6, 64], drive_major_road_baseline_minutes: [0.8, 72], drive_peak_delay_minutes: [2, 63], drive_route_flexibility_extra_minutes: [1.4, 70] },
+  { pt_access_cost_minutes: [4, 71], pt_direct_bus_corridors: [9, 62], pt_one_transfer_bus_corridors: [99, 66], pt_mrt_stations_within_30_min: [142, 90], pt_backup_entry_cost_minutes: [5, 86], drive_major_road_baseline_minutes: [2.4, 55], drive_peak_delay_minutes: [3, 48], drive_next_road_extra_minutes: [0.1, 88] },
+  { pt_access_cost_minutes: [1, 93], pt_direct_bus_corridors: [14, 96], pt_one_transfer_bus_corridors: [110, 78], pt_mrt_stations_within_30_min: [141, 89], pt_backup_entry_cost_minutes: [6, 64], drive_major_road_baseline_minutes: [0.8, 72], drive_peak_delay_minutes: [2, 63], drive_next_road_extra_minutes: [0.3, 72] },
 ];
 const benchmarkUnits: Record<string, [string, "lower" | "higher"]> = {
   pt_access_cost_minutes: ["minutes", "lower"], pt_direct_bus_corridors: ["areas", "higher"], pt_one_transfer_bus_corridors: ["areas", "higher"], pt_mrt_stations_within_30_min: ["stations", "higher"], pt_backup_entry_cost_minutes: ["minutes", "lower"],
-  drive_major_road_baseline_minutes: ["minutes", "lower"], drive_peak_delay_minutes: ["minutes", "lower"], drive_route_flexibility_extra_minutes: ["minutes", "lower"],
+  drive_major_road_baseline_minutes: ["minutes", "lower"], drive_peak_delay_minutes: ["minutes", "lower"], drive_next_road_extra_minutes: ["minutes", "lower"],
 };
 
 const benchmarkLabels: Record<string, string> = {
@@ -188,7 +188,7 @@ const benchmarkLabels: Record<string, string> = {
   pt_backup_entry_cost_minutes: "Backup entry time (best independent route)",
   drive_major_road_baseline_minutes: "Baseline estimated drive to a major road",
   drive_peak_delay_minutes: "Typical weekday peak-hour delay",
-  drive_route_flexibility_extra_minutes: "Extra minutes of the best independent alternative route",
+  drive_next_road_extra_minutes: "Extra minutes to the next nearest major road",
 };
 
 function illustrativeLocationBenchmarks(index: number) {
