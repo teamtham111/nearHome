@@ -12,7 +12,9 @@ and briefly describes the files or behavior changed.
   are used in the public transport score. Publish the benchmarks before the web.
 - Tapping an area under "Direct buses" shows each bus, its last stop and the time.
 - "Nearest major road" and "Peak hour" have an "i" that explains them.
-- A school the buyer chose is marked with a star instead of another colour.
+- "Areas with one bus change" draws a coloured line to every area, like "Direct
+  buses". Tapping an area shows both buses and where to change.
+- A school the buyer chose is marked with a yellow star.
 - Bus lines no longer draw a knot where a bus turns into a side road and back.
 - `backup_roads paths` fills in the usual drives that were saved without a path.
 

@@ -15,6 +15,8 @@ import type { LonLat } from "@/lib/polyline";
 type Assessment = ComparisonResponse["schools_by_listing"][string];
 
 const SCHOOL = "#2a5d8f";
+/** The star on a school the buyer chose. */
+const CHOSEN = "#ffc21a";
 
 interface School { name: string; kind: string; km: number; chosen: boolean; at: LonLat | null }
 
@@ -66,7 +68,7 @@ export function SchoolsSection({ flats, assessments, chosen, open, onOpen, child
     const target = picked === null ? undefined : placed.find((item) => item.index === picked);
     return {
       home: map.at, room: "rings", rings: [1000, 2000], fit: placed.filter(({ school }) => school.chosen).map(({ at }) => at),
-      pins: placed.map(({ school, index, at }) => ({ at, text: String(index + 1), colour: SCHOOL, star: school.chosen, on: index === picked })),
+      pins: placed.map(({ school, index, at }) => ({ at, text: String(index + 1), colour: school.chosen ? CHOSEN : SCHOOL, star: school.chosen, on: index === picked })),
       walks: target ? [{ line: [map.at, target.at], colour: SCHOOL }] : [],
     };
   }, [map, list, picked]);
@@ -75,20 +77,20 @@ export function SchoolsSection({ flats, assessments, chosen, open, onOpen, child
   const school = picked === null ? null : list[picked];
   const total = counts[open];
   return (
-    <SectionShell id="sec-schools" demoId="comparison-schools" title="Schools" intro={`Schools within 1 km and 2 km of each flat, in a straight line.${chosen.length ? ` ${chosen.length === 1 ? "The school you chose has a star" : "The schools you chose have stars"}.` : ""} Distance does not guarantee a place at the school.`} sectionRef={section}>
+    <SectionShell id="sec-schools" demoId="comparison-schools" title="Schools" intro={`Schools within 1 km and 2 km of each flat, in a straight line.${chosen.length ? ` ${chosen.length === 1 ? "The school you chose has a yellow star" : "The schools you chose have yellow stars"}.` : ""} Distance does not guarantee a place at the school.`} sectionRef={section}>
       <FlatCards flats={flats} open={open} onOpen={onOpen} card={(index) => ({ value: counts[index]?.one ?? "—", tone: tones[index], below: <small>{counts[index] ? `within 1 km. ${counts[index].two} within 2 km` : query.isPending ? "Finding schools…" : "Not assessed"}</small> })} />
       <ListAndMap
         list={{
           title: `${flats[open].name}: schools, closest first`,
           body: list.length === 0 ? <p className="nh-mp-hint">No schools within 2 km.</p> : (
             <ol className="nh-mp-items nh-mp-scroll" tabIndex={list.length > 8 ? 0 : undefined}>
-              {list.map((item, index) => <Item key={`${item.name}-${index}`} mark={index + 1} star={item.chosen} colour={SCHOOL} title={item.name} note={item.chosen ? `${item.kind}, your choice` : item.kind} value={distance(item.km)} valueNote={ring(item.km)} on={picked === index} onPick={() => pick(index)} />)}
+              {list.map((item, index) => <Item key={`${item.name}-${index}`} mark={index + 1} star={item.chosen} colour={item.chosen ? CHOSEN : SCHOOL} title={item.name} note={item.chosen ? `${item.kind}, your choice` : item.kind} value={distance(item.km)} valueNote={ring(item.km)} on={picked === index} onPick={() => pick(index)} />)}
             </ol>
           ),
         }}
         map={picture ? <StreetMap picture={picture} onPin={(index) => pick(pinned[index])} /> : <MapWaiting query={query} found={Boolean(map)} />}
         caption={school ? <><b>{school.name}</b>, {distance(school.km)} away in a straight line, {ring(school.km)}.{!school.at && map ? " We don't have its place on the map." : ""}</>
-          : total && <><b>{total.one}</b> {total.one === 1 ? "school" : "schools"} within 1 km and <b>{total.two}</b> within 2 km, shown by the two rings.{list.some((item) => item.chosen) && <> <Star colour={SCHOOL} />{chosen.length === 1 ? "The school you chose." : "Schools you chose."}</>}</>}
+          : total && <><b>{total.one}</b> {total.one === 1 ? "school" : "schools"} within 1 km and <b>{total.two}</b> within 2 km, shown by the two rings.{list.some((item) => item.chosen) && <> <Star colour={CHOSEN} />{chosen.length === 1 ? "The school you chose." : "Schools you chose."}</>}</>}
       />
       {children}
       <p className="nh-cp-note">Schools: MOE, under the <a className="underline" href="https://data.gov.sg/open-data-licence" target="_blank" rel="noopener noreferrer">Open Data Licence</a>.</p>

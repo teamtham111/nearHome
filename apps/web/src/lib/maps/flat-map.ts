@@ -17,7 +17,7 @@ export interface Picture {
   tags?: Array<{ at: LonLat; text: string; colour: string; order?: number }>;
   /** Circles around the flat, in metres. */
   rings?: number[];
-  /** A `star` pin is a star instead of a circle. */
+  /** A `star` pin is a star with dark text, for a light colour, instead of a circle. */
   pins?: Array<{ at: LonLat; text: string; colour: string; on?: boolean; star?: boolean }>;
   /** What must be in view, besides the flat. */
   fit: LonLat[];
@@ -49,7 +49,7 @@ const LAYERS: LayerSpecification[] = [
   { id: "tags", type: "symbol", source: "tags", layout: { "text-field": ["get", "text"], "text-font": MAP_FONT, "text-size": 13.5, "text-max-width": 14, "text-variable-anchor": ["left", "right", "bottom", "top", "bottom-left", "bottom-right", "top-left", "top-right"], "text-radial-offset": 1.1, "text-justify": "auto", "symbol-sort-key": ["get", "order"], ...PILL } as never, paint: { "text-color": "#fff" } },
   { id: "pins", type: "circle", source: "pins", filter: ["!", ["get", "star"]], layout: { "circle-sort-key": ["get", "order"] }, paint: { "circle-radius": on(17, 13), "circle-color": colour, "circle-stroke-color": on(INK, "#fff"), "circle-stroke-width": on(3, 2) } },
   { id: "pin-stars", type: "symbol", source: "pins", filter: ["get", "star"], layout: { "icon-image": ["concat", "star ", ["get", "colour"], on(" on", "")] as never, "icon-size": on(1.2, 1), "icon-allow-overlap": true, "icon-ignore-placement": true, "symbol-sort-key": ["get", "order"] } },
-  { id: "pin-text", type: "symbol", source: "pins", layout: { "text-field": ["get", "text"], "text-font": MAP_FONT, "text-size": 14, "text-allow-overlap": true, "symbol-sort-key": ["get", "order"] }, paint: { "text-color": "#fff" } },
+  { id: "pin-text", type: "symbol", source: "pins", layout: { "text-field": ["get", "text"], "text-font": MAP_FONT, "text-size": 14, "text-allow-overlap": true, "symbol-sort-key": ["get", "order"] }, paint: { "text-color": ["case", ["get", "star"], INK, "#fff"] } },
   // Keeps other labels off the flat, which is an HTML marker the map doesn't know about.
   { id: "home", type: "symbol", source: "home", layout: { "icon-image": "blank", "icon-allow-overlap": true } },
 ];
@@ -140,9 +140,9 @@ function addPill(map: MapLibreMap, fill: string) {
   map.addImage(fill, pen.getImageData(0, 0, 24, 24), { pixelRatio: 2, stretchX: [[9, 15]], stretchY: [[9, 15]], content: [5, 4, 19, 20] });
 }
 
-/** A star in this colour with a white edge, or a dark one while it is picked. */
+/** A star in this colour with a dark edge, thicker while it is picked. */
 function addStar(map: MapLibreMap, fill: string) {
-  for (const [name, edge] of [[`star ${fill}`, "#fff"], [`star ${fill} on`, INK]] as const) {
+  for (const [name, edge] of [[`star ${fill}`, 4], [`star ${fill} on`, 8]] as const) {
     if (map.hasImage(name)) continue;
     const canvas = document.createElement("canvas");
     canvas.width = canvas.height = 96;
@@ -150,8 +150,8 @@ function addStar(map: MapLibreMap, fill: string) {
     if (!pen) return;
     pen.translate(48, 50);
     pen.lineJoin = "round";
-    pen.lineWidth = 8;
-    pen.strokeStyle = edge;
+    pen.lineWidth = edge;
+    pen.strokeStyle = INK;
     pen.fillStyle = fill;
     const star = new Path2D(starPath(41));
     pen.stroke(star);

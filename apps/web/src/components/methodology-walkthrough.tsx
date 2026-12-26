@@ -122,7 +122,7 @@ export function MethodologyWalkthrough() {
 
       <section id="schools-rings" className="nh-method-section nh-mw" aria-labelledby="schools-rings-heading">
         <h2 id="schools-rings-heading">Schools near each flat</h2>
-        <p className="nh-method-question">Each flat sits in the middle of two rings, 1 km and 2 km. The dots are schools from the MOE school list, placed by direction and distance. Your school is the star.</p>
+        <p className="nh-method-question">Each flat sits in the middle of two rings, 1 km and 2 km. The dots are schools from the MOE school list, placed by direction and distance. Your school is the yellow star.</p>
         <p>Distances are straight-line. Living within 1 or 2 km doesn&apos;t guarantee a place, so check MOE&apos;s registration rules. Schools are not ranked across Singapore.</p>
       </section>
 

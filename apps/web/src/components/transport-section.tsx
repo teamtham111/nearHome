@@ -4,7 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useMemo, useRef, useState, type ReactNode } from "react";
 
 import { RailMapView, StreetMap, useNearView } from "@/components/map-stage";
-import { BusNumbers, FlatCards, Item, Key, ListAndMap, MapWaiting, MeasureButtons, RankBelow, SectionShell, usePick, type MapFlat, type OpenFlat } from "@/components/map-section";
+import { BusNumbers, FlatCards, Item, ListAndMap, MapWaiting, MeasureButtons, RankBelow, SectionShell, usePick, type MapFlat, type OpenFlat } from "@/components/map-section";
 import { TRANSPORT_MEASURES, measureText, nationalPct, tonesFor } from "@/components/result-cards";
 import type { LocationBenchmarks, ModelRollupData } from "@/lib/api";
 import { TRIP_LIMITS, areasBetterThan, type TripLimit } from "@/lib/bus-area-ranks";
@@ -85,7 +85,6 @@ const KEYS: Record<Measure, string> = {
   first: "pt_access_cost_minutes", direct: "pt_direct_bus_areas_within_60_min", change: "pt_bus_areas_within_60_min", train: "pt_mrt_stations_within_30_min", backup: "pt_backup_entry_cost_minutes",
 };
 const OTHER_STOP = "#586761";
-const CHANGE_COLOUR = "#c25a00";
 
 /** Whole minutes that add up: the wait is what's left of the total after the walk. */
 function minutes(way: EntryWay) {
@@ -126,29 +125,30 @@ function placedWays(flat: TransportFlat, rollup: ModelRollupData | undefined) {
 
 function transportPicture(measure: Measure, flat: TransportFlat, rollup: ModelRollupData | undefined, picked: string | null, tripLimit: number): Picture {
   const home = flat.at;
-  if (measure === "direct") {
-    const shown = areasWithin(flat, tripLimit).direct.map(({ trip }, index) => ({ trip, index })).filter(({ trip }) => !picked || trip.name === picked);
-    // One line an area, by its quickest bus. A picked area shows every bus that goes there.
-    const buses = shown.flatMap(({ trip, index }) => {
-      const all = busesWithin(trip, tripLimit);
-      return (picked ? all : all.slice(0, 1)).map((bus, order) => ({ bus, line: decodeLine(bus.line), lane: picked ? order : index, colour: picked ? busColour(index, all, order) : areaColour(index) }));
+  if (measure === "direct" || measure === "change") {
+    const found = areasWithin(flat, tripLimit);
+    // Direct areas come first, so each keeps its colour in both measures.
+    const reached = measure === "direct" ? found.direct : [...found.direct, ...found.change];
+    const item = reached.find(({ trip }) => trip.name === picked);
+    if (item?.way.legs.length === 2) {
+      const { trip, way } = item;
+      const legs = way.legs.map((leg, order) => ({ line: decodeLine(leg.line), colour: BUS_COLOURS[order], text: leg.bus, lane: order }));
+      return {
+        home, room: "tags", apart: true, fit: [trip.at, ...legs.flatMap(({ line }) => line)], routes: legs, numbers: legs,
+        tags: [{ at: trip.at, text: `${trip.name}\n${way.minutes} min`, colour: BUS_COLOURS[1], order: 0 }, { at: way.legs[0].at, text: "Change here", colour: INK, order: 1 }],
+      };
+    }
+    const shown = reached.map(({ trip, way }, index) => ({ trip, way, index })).filter(({ trip }) => !item || trip === item.trip);
+    // One line an area, by its quickest trip. A picked area shows every direct bus that goes there.
+    const lines = shown.flatMap(({ trip, way, index }) => {
+      if (!item) return [{ line: way.legs.flatMap((leg) => decodeLine(leg.line)), lane: index, colour: areaColour(index), text: "" }];
+      const buses = busesWithin(trip, tripLimit);
+      return buses.map((bus, order) => ({ line: decodeLine(bus.line), lane: order, colour: busColour(index, buses, order), text: bus.number }));
     });
     return {
-      home, room: picked ? "lines" : "areas", apart: Boolean(picked), fit: [...shown.map(({ trip }) => trip.at), ...buses.flatMap(({ line }) => line)],
-      routes: buses.map(({ line, lane, colour }) => ({ line, lane, colour })),
-      numbers: picked ? buses.map(({ bus, line, colour }) => ({ line, colour, text: bus.number })) : [],
-      tags: shown.map(({ trip, index }) => ({ at: trip.at, text: trip.name, colour: areaColour(index), order: index })),
-    };
-  }
-  if (measure === "change") {
-    const { reached } = areasWithin(flat, tripLimit);
-    const found = reached.find(({ trip }) => trip.name === picked);
-    if (!found) return { home, room: "areas", fit: reached.map(({ trip }) => trip.at), tags: reached.map(({ trip, way }) => ({ at: trip.at, text: trip.name, colour: way.legs.length === 2 ? CHANGE_COLOUR : PINE, order: way.minutes })) };
-    const { trip, way } = found;
-    const legs = way.legs.map((leg, order) => ({ line: decodeLine(leg.line), colour: order ? CHANGE_COLOUR : PINE, text: leg.bus }));
-    return {
-      home, room: "tags", fit: [trip.at, ...legs.flatMap(({ line }) => line)], routes: legs, numbers: legs,
-      tags: [{ at: trip.at, text: `${trip.name}\n${way.minutes} min`, colour: legs[legs.length - 1].colour, order: 0 }, ...(way.legs.length === 2 ? [{ at: way.legs[0].at, text: "Change here", colour: INK, order: 1 }] : [])],
+      home, room: item ? "lines" : "areas", apart: Boolean(item), fit: [...shown.map(({ trip }) => trip.at), ...lines.flatMap(({ line }) => line)],
+      routes: lines, numbers: item ? lines : [],
+      tags: shown.map(({ trip, way, index }) => ({ at: trip.at, text: trip.name, colour: areaColour(index), order: way.minutes })),
     };
   }
   const { usual, backup, others, spot } = placedWays(flat, rollup);
@@ -174,36 +174,43 @@ function WayItem({ way, name }: { way: EntryWay; name: string }) {
   return <Item title={way.kind === "station" ? `${name} station` : `Bus stop ${name}`} value={`${total} min`} note={way.kind === "station" ? "Train" : undefined} below={way.buses.length > 0 && <BusNumbers buses={[...way.buses].sort(byNumber)} />} valueNote={`${walk} min walk, ${wait} min ${way.kind === "station" ? "to enter" : "wait"}`} />;
 }
 
-/** An area with its direct buses. Once picked, each bus says where it ends up. */
-function AreaItem({ name, buses, index, on, onPick }: { name: string; buses: AreaBus[]; index: number; on: boolean; onPick: () => void }) {
+/** An area and the buses to take. Once picked, it says where each bus goes. */
+function AreaRow({ name, about, chips, index, on, onPick, children }: { name: string; about: number; chips: ReactNode; index: number; on: boolean; onPick: () => void; children: ReactNode }) {
   return (
     <li>
       <button type="button" className="nh-mp-item is-place" aria-pressed={on} aria-expanded={on} onClick={onPick}>
         <span className="nh-mp-mark" style={{ background: areaColour(index) }} aria-hidden="true" />
-        <span><b>{name}</b><small>About {buses[0].minutes} min</small></span>
-        {!on && <BusNumbers buses={buses.map((bus) => bus.number).sort(byNumber)} label="Buses that go there" />}
+        <span><b>{name}</b><small>About {about} min</small></span>
+        {!on && chips}
       </button>
-      {on && (
-        <ul className="nh-mp-ends">
-          {buses.map((bus, order) => <li key={bus.number}><b style={{ background: busColour(index, buses, order) }}>{bus.number}</b><span>To {bus.end}<small>About {bus.minutes} min to {name}</small></span></li>)}
-        </ul>
-      )}
+      {on && <ul className="nh-mp-ends">{children}</ul>}
     </li>
   );
 }
 
+const BusRow = ({ number, colour, to, note }: { number: string; colour: string; to: string; note: string }) => <li><b style={{ background: colour }}>{number}</b><span>To {to}<small>{note}</small></span></li>;
+
 /** The bus stop where you change, said as a place: "the stop after Toa Payoh Rise". */
 const changeStop = (name: string) => name.replace(/^(after|before|opposite) /, "the stop $1 ");
 
-function TripItems({ title, colour, items, picked, onPick }: { title: string; colour: string; items: ReturnType<typeof areasWithin>["reached"]; picked: string | null; onPick: (item: string) => void }) {
-  if (items.length === 0) return null;
+/** Areas in the order of their colours. `first` is the colour of the first one. */
+function AreaRows({ items, first = 0, limit, picked, onPick }: { items: ReturnType<typeof areasWithin>["reached"]; first?: number; limit: number; picked: string | null; onPick: (item: string) => void }) {
   return (
-    <>
-      <h5 className="nh-mp-group"><Key colour={colour} />{title}</h5>
-      <ul className="nh-mp-items">
-        {items.map(({ trip, way }) => <Item key={trip.name} colour={colour} title={trip.name} value={`${way.minutes} min`} note={`Bus ${way.legs.map((leg) => leg.bus).join(", then ")}`} on={trip.name === picked} onPick={() => onPick(trip.name)} />)}
-      </ul>
-    </>
+    <ul className="nh-mp-items">
+      {items.map(({ trip, way }, order) => {
+        const index = first + order;
+        const [one, two] = way.legs;
+        const buses = busesWithin(trip, limit);
+        return (
+          <AreaRow key={trip.name} name={trip.name} about={way.minutes} index={index} on={trip.name === picked} onPick={() => onPick(trip.name)}
+            chips={two ? <BusNumbers buses={[one.bus, two.bus]} label="Buses to take, in order" then /> : <BusNumbers buses={buses.map((bus) => bus.number).sort(byNumber)} label="Buses that go there" />}>
+            {two
+              ? <><BusRow number={one.bus} colour={BUS_COLOURS[0]} to={changeStop(one.to)} note="Change here, at the same stop" /><BusRow number={two.bus} colour={BUS_COLOURS[1]} to={trip.name} note={`About ${way.minutes} min for the whole trip`} /></>
+              : buses.map((bus, place) => <BusRow key={bus.number} number={bus.number} colour={busColour(index, buses, place)} to={bus.end} note={`About ${bus.minutes} min to ${trip.name}`} />)}
+          </AreaRow>
+        );
+      })}
+    </ul>
   );
 }
 
@@ -211,40 +218,27 @@ const OnFoot = ({ trips }: { trips: BusTrip[] }) => trips.length > 0 && <><h5 cl
 
 /** The list and the words under the map for one flat and measure. */
 function details(measure: Measure, flat: TransportFlat, rollup: ModelRollupData | undefined, picked: string | null, limit: number, tripLimit: number, onPick: (item: string) => void): { list: { title: string; body: ReactNode } | null; caption: ReactNode } {
-  if (measure === "direct") {
-    const { direct, nearby, directCount } = areasWithin(flat, tripLimit);
-    const found = direct.find(({ trip }) => trip.name === picked)?.trip;
-    const buses = found ? busesWithin(found, tripLimit) : [];
-    return {
-      caption: found ? buses.length === 1 ? <>Bus <b>{buses[0].number}</b> goes to {found.name} in about {buses[0].minutes} min.</> : <><b>{buses.length} buses</b> go to {found.name}. Each colour is one bus.</>
-        : <><b>{direct.length}</b> {direct.length === 1 ? "area" : "areas"} by direct bus within about {tripLimit} min, with walking and waiting. Each line is the quickest bus to that area.</>,
-      list: {
-        title: "Areas you can reach by direct bus",
-        body: directCount === 0 ? <p className="nh-mp-hint">None of the {AREA_COUNT} areas in this time.</p> : (
-          <>
-            {direct.length > 0 && <p className="nh-mp-hint">Tap an area to see where each bus ends.</p>}
-            <ul className="nh-mp-items">
-              {direct.map(({ trip }, index) => <AreaItem key={trip.name} name={trip.name} buses={busesWithin(trip, tripLimit)} index={index} on={trip.name === picked} onPick={() => onPick(trip.name)} />)}
-            </ul>
-            <OnFoot trips={nearby} />
-          </>
-        ),
-      },
-    };
-  }
-  if (measure === "change") {
-    const { reached, nearby, direct, change, count } = areasWithin(flat, tripLimit);
-    const found = reached.find(({ trip }) => trip.name === picked);
+  if (measure === "direct" || measure === "change") {
+    const { direct, change, nearby, directCount, count } = areasWithin(flat, tripLimit);
+    const changing = measure === "change";
+    const found = (changing ? [...direct, ...change] : direct).find(({ trip }) => trip.name === picked);
+    const buses = found ? busesWithin(found.trip, tripLimit) : [];
     const [first, second] = found?.way.legs ?? [];
+    const within = `within about ${tripLimit} min, with walking and waiting`;
+    const rows = { limit: tripLimit, picked, onPick };
     return {
-      caption: found ? <><b>{found.trip.name}</b>, about {found.way.minutes} min: bus {first.bus}{second ? <> to {changeStop(first.to)}, then bus {second.bus} from the same stop.</> : ", no change."}</>
-        : <><Key colour={PINE} /><b>{direct.length}</b> by direct bus. <Key colour={CHANGE_COLOUR} /><b>{change.length}</b> more with one change. Within about {tripLimit} min, with walking and waiting. Tap an area in the list to see the buses.</>,
+      caption: !found ? changing ? <><b>{direct.length}</b> by direct bus and <b>{change.length}</b> more with one change, {within}. Each line is the quickest trip to that area.</>
+        : <><b>{direct.length}</b> {direct.length === 1 ? "area" : "areas"} by direct bus {within}. Each line is the quickest bus to that area.</>
+        : second ? <><b>{found.trip.name}</b>, about {found.way.minutes} min: bus {first.bus} to {changeStop(first.to)}, then bus {second.bus} from the same stop.</>
+          : buses.length === 1 ? <>Bus <b>{buses[0].number}</b> goes to {found.trip.name} in about {buses[0].minutes} min.</> : <><b>{buses.length} buses</b> go to {found.trip.name}. Each colour is one bus.</>,
       list: {
-        title: "Areas you can reach by bus",
-        body: count === 0 ? <p className="nh-mp-hint">None of the {AREA_COUNT} areas in this time.</p> : (
+        title: changing ? "Areas you can reach by bus" : "Areas you can reach by direct bus",
+        body: (changing ? count : directCount) === 0 ? <p className="nh-mp-hint">None of the {AREA_COUNT} areas in this time.</p> : (
           <>
-            <TripItems title="More areas with one change" colour={CHANGE_COLOUR} items={change} picked={picked} onPick={onPick} />
-            <TripItems title="By direct bus" colour={PINE} items={direct} picked={picked} onPick={onPick} />
+            <p className="nh-mp-hint">Tap an area to see {changing ? "its buses and where to change" : "where each bus ends"}.</p>
+            {changing && change.length > 0 && <><h5 className="nh-mp-group">More areas with one change</h5><AreaRows items={change} first={direct.length} {...rows} /></>}
+            {changing && direct.length > 0 && <h5 className="nh-mp-group">By direct bus</h5>}
+            {direct.length > 0 && <AreaRows items={direct} {...rows} />}
             <OnFoot trips={nearby} />
           </>
         ),
