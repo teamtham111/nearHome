@@ -4,7 +4,7 @@ from datetime import UTC, datetime, timedelta
 from uuid import UUID, uuid4
 
 import httpx
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request, status
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse
 from redis import Redis
@@ -18,6 +18,7 @@ from app.adapters.base import AdapterError
 from app.adapters.factory import get_places_adapter
 from app.core.config import settings
 from app.core.logging import get_logger
+from app.core.rate_limit import within_daily_client_cap
 from app.db.session import get_db
 from app.domain.enums import PriorityType
 from app.domain.models import (
@@ -48,6 +49,7 @@ from app.schemas.enrichment_jobs import EnrichmentJobStartResponse, EnrichmentJo
 from app.services.comparison_service import ComparisonService
 from app.services.enrichment_service import EnrichmentService
 from app.services.observation_service import ObservationService
+from app.services.place_search import PlaceSearchService
 from app.services.smart_paste.service import SmartPasteService
 
 router = APIRouter(prefix="/api/v1")
@@ -534,9 +536,18 @@ def _job_start_response(job_id: UUID, session_id: UUID, job_status: str) -> Enri
 
 
 def _require_places_endpoints() -> None:
-    """Google Places is metered and unused by the web app, so it is off unless enabled."""
+    """Google Places is metered, so it is off unless enabled. The web app then uses OneMap."""
     if not settings.places_endpoints_enabled:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Not found")
+
+
+def _place_search_service(request: Request, db: Session = Depends(get_db)) -> PlaceSearchService:
+    _require_places_endpoints()
+    return PlaceSearchService(
+        db,
+        get_places_adapter(),
+        allow_request=lambda: within_daily_client_cap(request, "places", settings.places_daily_cap_per_client),
+    )
 
 
 @router.get("/provider-usage")
@@ -551,11 +562,12 @@ def provider_usage_summary() -> dict:
 
 
 @router.get("/places/autocomplete", response_model=PlacesAutocompleteResponse)
-def places_autocomplete(q: str) -> PlacesAutocompleteResponse:
-    _require_places_endpoints()
-    adapter = get_places_adapter()
+def places_autocomplete(
+    q: str = Query(min_length=3, max_length=200),
+    places: PlaceSearchService = Depends(_place_search_service),
+) -> PlacesAutocompleteResponse:
     try:
-        suggestions = adapter.autocomplete(q)
+        suggestions = places.search(q)
     except (AdapterError, httpx.HTTPError, KeyError, ValueError) as exc:
         raise HTTPException(
             status_code=status.HTTP_502_BAD_GATEWAY,
@@ -569,11 +581,12 @@ def places_autocomplete(q: str) -> PlacesAutocompleteResponse:
 
 
 @router.get("/places/{place_id}")
-def place_details(place_id: str) -> dict:
-    _require_places_endpoints()
-    adapter = get_places_adapter()
+def place_details(
+    place_id: str = Path(pattern=r"^[A-Za-z0-9_-]{5,255}$"),
+    places: PlaceSearchService = Depends(_place_search_service),
+) -> dict:
     try:
-        details = adapter.get_details(place_id)
+        details = places.details(place_id)
     except (AdapterError, httpx.HTTPError, KeyError, ValueError) as exc:
         raise HTTPException(
             status_code=status.HTTP_502_BAD_GATEWAY,

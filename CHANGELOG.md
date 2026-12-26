@@ -3,6 +3,16 @@
 Project changes are recorded newest first. Each entry uses the local timestamp
 and briefly describes the files or behavior changed.
 
+## 2026-12-26 17:30:00 +08:00 (Asia/Singapore)
+
+- The saved-place search can use Google Places. It checks stored answers first,
+  then asks Google and stores the result, and uses OneMap if Google is off,
+  fails, finds nothing or reaches its monthly cap. It stays off until
+  `PLACES_ENDPOINTS_ENABLED=true`. Needs migration 014.
+- The search starts at three characters instead of two.
+- Listing addresses are located from our own HDB block registry. OneMap is asked
+  only for a block that is not in it.
+
 ## 2026-12-25 19:30:00 +08:00 (Asia/Singapore)
 
 - The second sample flat is now Blk 206 Serangoon Central (58 years of lease
