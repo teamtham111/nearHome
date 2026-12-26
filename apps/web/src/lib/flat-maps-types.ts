@@ -16,7 +16,7 @@ export interface AreaBus {
 /** One bus on a trip: where you get off, and the road it takes there. */
 export interface BusLeg { bus: string; to: string; at: LonLat; line: string }
 
-/** A well-known area, and how to get there by bus. */
+/** One of the areas we check, and how to get there by bus. */
 export interface BusTrip {
   name: string;
   at: LonLat;

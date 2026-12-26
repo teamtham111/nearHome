@@ -50,7 +50,7 @@ const NEAREST_INFO = (
 const BUS_TIMES = "Times are estimates: the walk to the stop, half the usual gap between buses at the morning peak for each bus, and the ride at 17 km/h. The walk at the other end isn't included.";
 const DIRECT_INFO = (
   <div>
-    <p>We check {AREA_COUNT} well-known areas around Singapore and count the ones a single bus takes you to in the time you choose. Areas within a 15 min walk count too.</p>
+    <p>We check the same {AREA_COUNT} areas for every flat, such as Tampines, Orchard and Changi Airport. We count the ones a single bus takes you to in the time you choose. Areas within a 15 min walk count too.</p>
     <p>Buses can leave from any stop within a 10 min walk. An area counts once, however many buses go there.</p>
     <p>“Areas with one bus change” uses the same areas, stops and times, so it is never lower than this.</p>
     <p>{BUS_TIMES}</p>
@@ -59,7 +59,7 @@ const DIRECT_INFO = (
 );
 const CHANGE_INFO = (
   <div>
-    <p>We check {AREA_COUNT} well-known areas around Singapore and count the ones you can reach by bus in the time you choose, changing once at most. Areas within a 15 min walk count too.</p>
+    <p>We check the same {AREA_COUNT} areas for every flat, such as Tampines, Orchard and Changi Airport. We count the ones you can reach by bus in the time you choose, changing once at most. Areas within a 15 min walk count too.</p>
     <p>This starts from the areas you reach by direct bus and adds the ones you gain by changing, so it is never lower than “Direct buses”.</p>
     <p>You start from any bus stop within a 10 min walk and change at the stop where you get off. We don&apos;t count changes that need a walk to another stop.</p>
     <p>{BUS_TIMES}</p>

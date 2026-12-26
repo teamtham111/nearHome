@@ -5,8 +5,8 @@ and briefly describes the files or behavior changed.
 
 ## 2026-12-27 01:15:00 +08:00 (Asia/Singapore)
 
-- "Direct buses" and "Areas with one bus change" now count the same 32 well-known
-  areas, from the same stops and within the same time, so the count with a change
+- "Direct buses" and "Areas with one bus change" now count the same 32 areas,
+  from the same stops and within the same time, so the count with a change
   can never be lower than the direct one. Every HDB block was checked. Both have
   the 30, 45, 60 or 90 min choice, are ranked for each time, and the 60 min counts
   are used in the public transport score. Publish the benchmarks before the web.
@@ -36,7 +36,7 @@ and briefly describes the files or behavior changed.
 
 - Direct buses: the list shows each place with its bus numbers. Tapping a place
   shows each bus's last stop, and only those buses on the map.
-- Areas with one bus change: the map now shows 32 well-known areas, the buses to
+- Areas with one bus change: the map now shows 32 areas, the buses to
   take and where to change, for trips of up to 30, 45, 60 or 90 min. Each time is
   ranked against every HDB block (`apps/web/scripts/rank-bus-areas.mjs`).
 - The public transport score now uses the 60 min count of those areas instead of

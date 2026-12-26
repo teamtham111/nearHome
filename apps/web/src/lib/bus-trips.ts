@@ -3,7 +3,7 @@ import { busLine, servicesByStop, stops, type BusService } from "@/lib/map-netwo
 import { encodeLine, metresBetween, type LonLat } from "@/lib/polyline";
 
 /*
- * Which well-known areas a flat reaches by bus, changing once at most. Server only.
+ * Which areas a flat reaches by bus, changing once at most. Server only.
  * scripts/rank-bus-areas.mjs runs this for every HDB block to make data/bus-area-ranks.json: run it again
  * after changing anything here or refreshing the bus data.
  */

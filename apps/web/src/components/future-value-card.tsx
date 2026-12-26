@@ -50,7 +50,8 @@ function sharedRange(flats: { flat: ValueFlat; path: ValuePoint[] }[]): GraphRan
   const low = Math.min(0.98, ...shares);
   const high = Math.max(1.06, ...shares);
   const space = (high - low) * 0.12;
-  return { low: low - space, high: high + space };
+  // More room below, where the lower line is named.
+  return { low: low - space * 2, high: high + space * 1.4 };
 }
 
 /** A bar for one side of market growth against the shorter lease, on a scale both sides share. */
@@ -96,8 +97,8 @@ export function FutureValueCard({ flats }: { flats: ValueFlat[] }) {
         </div>
       </div>
       <ul className="nh-vg-keys" aria-label="What the lines mean">
-        <li><i className="is-value" />The flat&apos;s value</li>
-        <li><i className="is-market" />With market growth alone</li>
+        <li><i className="is-market" />Market only</li>
+        <li><i className="is-value" />Market with lease decay</li>
         <li><i className="is-lease" />Lost to lease decay</li>
         {rows.some((row) => row.purchase) && <li><i className="is-asking" />Asking price</li>}
       </ul>

@@ -134,7 +134,7 @@ export function FeatureCards() {
       <div className="nh-features">
         <FeatureCard
           title="Public transport"
-          intro="How soon you’re on a train or bus, and how far it takes you. We count the well-known areas you can reach by direct bus, not how many bus numbers stop nearby."
+          intro="How soon you’re on a train or bus, and how far it takes you. We count the areas you can reach by direct bus, not how many bus numbers stop nearby."
           note="Also ranked: areas with one bus change, and your backup if the usual stop is down."
         >
           {() => (

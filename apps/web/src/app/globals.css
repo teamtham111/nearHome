@@ -2241,6 +2241,7 @@ a.nh-prev:focus-visible { outline: 3px solid var(--pine); outline-offset: 3px; }
 .nh-vg svg { display: block; width: 100%; height: 100%; overflow: visible; }
 .nh-vg text { fill: var(--muted); font-size: 13px; }
 .nh-vg text.is-end { fill: var(--ink); font-size: 14px; font-weight: 700; paint-order: stroke; stroke: var(--surface); stroke-width: 4px; stroke-linejoin: round; }
+.nh-vg text.is-name { fill: var(--body); font-weight: 600; paint-order: stroke; stroke: var(--surface); stroke-width: 4px; stroke-linejoin: round; }
 .nh-vg path, .nh-vg line { fill: none; stroke-linecap: round; stroke-linejoin: round; }
 .nh-vg .is-grid { stroke: var(--divider); }
 .nh-vg .is-sell { stroke: var(--ink); stroke-dasharray: 2 4; }

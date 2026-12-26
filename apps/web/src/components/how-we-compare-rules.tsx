@@ -231,7 +231,7 @@ export function HowWeCompareRules() {
         <h3 className="nh-hw-sub">Public transport</h3>
         <dl className="nh-method-terms nh-hw-terms">
           <dt>Walking and waiting time to your quickest bus or train</dt><dd>The easiest of three ways in: walk to a bus corridor, walk to a station, or take a feeder bus to a station. Typical wait is half the gap between buses at the morning peak.</dd>
-          <dt>Areas within 60 min by direct bus</dt><dd>How many of 32 well-known areas around Singapore one bus takes you to, counting the walk and the wait. You start from any stop within a 10 min walk, and each area counts once however many buses go there. Areas within a 15 min walk count too.</dd>
+          <dt>Areas within 60 min by direct bus</dt><dd>How many of 32 areas around Singapore one bus takes you to, counting the walk and the wait. You start from any stop within a 10 min walk, and each area counts once however many buses go there. Areas within a 15 min walk count too.</dd>
           <dt>Areas within 60 min by bus, changing once at most</dt><dd>The same areas, stops and time limit, but you may change once, at the stop where you get off. So this is never fewer than the areas by direct bus.</dd>
           <dt>Stations within 30 min by train</dt><dd>MRT and LRT stations you can reach within 30 minutes on the train.</dd>
           <dt>Walking and waiting time if your usual stop is down</dt><dd>The best way in that uses a different stop or station and a different bus corridor or rail line.</dd>
