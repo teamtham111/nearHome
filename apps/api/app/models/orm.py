@@ -676,3 +676,39 @@ class JourneyRouteCacheORM(Base):
             name="uq_journey_route_cache_trip",
         ),
     )
+
+
+class AmenityDatasetORM(Base):
+    """One build of the nearby amenities data. The newest is served; delete it to go back to the one before."""
+
+    __tablename__ = "amenity_datasets"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    payload_gz: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
+    place_count: Mapped[int] = mapped_column(Integer, nullable=False)
+    block_count: Mapped[int] = mapped_column(Integer, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+
+
+class PlaceSearchORM(Base):
+    """The places Google suggested for one search text, reused for every later search."""
+
+    __tablename__ = "place_searches"
+
+    query_key: Mapped[str] = mapped_column(String(200), primary_key=True)
+    suggestions_json: Mapped[list[dict[str, str]]] = mapped_column(JSONB, nullable=False)
+    provider: Mapped[str] = mapped_column(String(50), nullable=False)
+    retrieved_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+
+class PlaceDetailsORM(Base):
+    """The address and coordinates of one Google place, reused once stored."""
+
+    __tablename__ = "place_details"
+
+    place_id: Mapped[str] = mapped_column(String(255), primary_key=True)
+    formatted_address: Mapped[str] = mapped_column(Text, nullable=False)
+    latitude: Mapped[float] = mapped_column(Float, nullable=False)
+    longitude: Mapped[float] = mapped_column(Float, nullable=False)
+    provider: Mapped[str] = mapped_column(String(50), nullable=False)
+    retrieved_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)

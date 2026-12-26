@@ -12,14 +12,20 @@ HDB block fixtures:
 
     pip install osmium scipy numpy
     python data_pipeline/build_nearby_amenities.py singapore.osm.pbf
+
+With results collected by data_pipeline/collect_google_places.py, clinics and
+main-chain supermarkets come from Google instead. That version is loaded into
+the database (python -m app.jobs.load_amenities) and must not be committed:
+
+    python data_pipeline/build_nearby_amenities.py singapore.osm.pbf --google places.json --output amenities.json
 """
 
 from __future__ import annotations
 
+import argparse
 import json
 import math
 import re
-import sys
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 from typing import Any, NamedTuple
@@ -30,11 +36,14 @@ from scipy.sparse import csr_matrix
 from scipy.sparse.csgraph import connected_components, dijkstra
 from scipy.spatial import cKDTree
 
+from google_amenities import merge
+
 ROOT = Path(__file__).resolve().parents[1]
 FIXTURES = ROOT / "data_pipeline" / "fixtures"
 OUTPUT = ROOT / "apps" / "web" / "src" / "data" / "nearby-amenities.json"
 
 GROUPS = ("schools", "shopping", "healthcare", "parks")  # Same order as AMENITY_GROUPS in the web app.
+AMENITY_OF_KIND = {"Clinic": "healthcare", "Supermarket": "shopping"}
 NEAREST = 6
 WALK_SPEED = 80  # metres a minute
 WITHIN_MINUTES = 15
@@ -240,14 +249,20 @@ def walking_metres(points: np.ndarray, network: csr_matrix, homes: list[tuple[fl
         return np.vstack(list(pool.map(_walks, batches)))
 
 
-def build(extract: str) -> dict[str, Any]:
+def build(extract: str, google: list[dict[str, Any]] | None = None) -> dict[str, Any]:
     places, points, network = read_osm(extract)
+    places = without_repeats(places)
+    if google is not None:
+        places, changes = merge(
+            places, google, lambda p: Place(AMENITY_OF_KIND[p.kind], p.name, p.kind, p.detail, [p.centre], p.centre)
+        )
+        for what, names in changes.items():
+            print(f"{what} ({len(names)}): {', '.join(sorted(names)[:400])}")
     for school in json.loads((FIXTURES / "moe_schools.json").read_text()):
         level = school["level"]
         kind = SCHOOL_LEVELS.get(level) or ("Secondary" if level.startswith("SECONDARY") else "Secondary and junior college")
         spot = (school["latitude"], school["longitude"])
         places.append(Place("schools", school_name(school["school_name"]), kind, "", [spot], spot))
-    places = without_repeats(places)
 
     homes = [
         block
@@ -276,6 +291,9 @@ def build(extract: str) -> dict[str, Any]:
         blocks.setdefault(street, {})[number] = {"at": at, "near": near}
         if home.get("postal_code"):
             postal[home["postal_code"]] = home["block_key"]
+    # Trips by bus or car look at every place, not only the nearest few to a block.
+    for index in np.flatnonzero(np.isfinite(walks).any(axis=1)):
+        used.setdefault(int(index), len(used))
     listed = [places[index] for index in used]
     return {
         "places": [
@@ -283,11 +301,18 @@ def build(extract: str) -> dict[str, Any]:
         ],
         "blocks": blocks,
         "postal": postal,
+        "sources": ["OpenStreetMap", *(["Google Maps"] if google is not None else [])],
     }
 
 
 if __name__ == "__main__":
-    if len(sys.argv) != 2:
-        sys.exit("Usage: python data_pipeline/build_nearby_amenities.py singapore.osm.pbf")
-    OUTPUT.write_text(json.dumps(build(sys.argv[1]), separators=(",", ":"), ensure_ascii=False) + "\n")
-    print(f"Wrote {OUTPUT.relative_to(ROOT)} ({OUTPUT.stat().st_size / 1e6:.1f} MB)")
+    parser = argparse.ArgumentParser(description="Build the nearby amenities data")
+    parser.add_argument("extract", help="singapore.osm.pbf")
+    parser.add_argument("--google", type=Path, help="places.json from collect_google_places.py")
+    parser.add_argument("--output", type=Path, default=OUTPUT)
+    options = parser.parse_args()
+    if options.google and options.output.resolve() == OUTPUT:
+        parser.error("Google data must not go into the repository: give another --output.")
+    built = build(options.extract, json.loads(options.google.read_text()) if options.google else None)
+    options.output.write_text(json.dumps(built, separators=(",", ":"), ensure_ascii=False) + "\n")
+    print(f"Wrote {options.output} ({options.output.stat().st_size / 1e6:.1f} MB)")

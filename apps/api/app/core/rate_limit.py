@@ -80,6 +80,24 @@ def _too_many(detail: str) -> Response:
     )
 
 
+def _singapore_day() -> str:
+    day = datetime.now(SINGAPORE_TZ).strftime("%Y-%m-%d")
+    if _daily_counts_day[0] != day:
+        # A new day: earlier days' counts are no longer needed.
+        _daily_counts.clear()
+        _daily_counts_day[0] = day
+    return day
+
+
+def within_daily_client_cap(request: Request, kind: str, cap: int) -> bool:
+    """Count one use of ``kind`` by this client today, or return False at the cap."""
+    counter = (f"{kind}_client", client_key(request), _singapore_day())
+    if _daily_counts[counter] >= cap:
+        return False
+    _daily_counts[counter] += 1
+    return True
+
+
 def reset_rate_limits() -> None:
     """Clear all in-memory counters (tests)."""
     _buckets.clear()
@@ -147,9 +165,4 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
             kind, cap = "enrichment", settings.enrichment_daily_cap_per_session
         else:
             return None
-        day = datetime.now(SINGAPORE_TZ).strftime("%Y-%m-%d")
-        if _daily_counts_day[0] != day:
-            # A new day: earlier days' counts are no longer needed.
-            _daily_counts.clear()
-            _daily_counts_day[0] = day
-        return kind, cap, (kind, match.group("session_id"), day)
+        return kind, cap, (kind, match.group("session_id"), _singapore_day())

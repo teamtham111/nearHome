@@ -159,6 +159,8 @@ class Settings(BaseSettings):
     # caps because homes and mobile networks share one address.
     smart_paste_daily_cap_per_client: int = 60
     enrichment_daily_cap_per_client: int = 40
+    # New Google Places requests a day per network address. Stored answers do not count.
+    places_daily_cap_per_client: int = 200
 
     # Hard usage counters for metered providers (app/services/provider_usage.py).
     # Each request is counted in the database *before* it is sent, and once a
@@ -183,9 +185,12 @@ class Settings(BaseSettings):
     # nationwide block run keeps its own cap (MAPBOX_MONTHLY_REQUEST_CAP and the
     # per-task caps); saved-place drives get this share.
     mapbox_journeys_monthly_request_cap: int = 30000
-    # The Places endpoints are not used by the web app (address search goes
-    # through OneMap), so they are switched off unless explicitly enabled.
+    # Google Places search for a buyer's saved places. Answers are stored and
+    # reused. While this is off, the web app searches OneMap instead.
     places_endpoints_enabled: bool = False
+    # Shared with the web server, which reads the stored nearby amenities with
+    # it. While empty, the endpoint is off and the web app uses its own file.
+    amenity_data_token: str = ""
 
     # Saved-place journeys: "free" routes transit through OneMap and driving
     # through Mapbox typical traffic; "google" uses the Google route matrix.

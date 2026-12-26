@@ -3,6 +3,13 @@
 Project changes are recorded newest first. Each entry uses the local timestamp
 and briefly describes the files or behavior changed.
 
+## 2026-12-26 18:30:00 +08:00 (Asia/Singapore)
+
+- Nearby amenities can read its places from the database (`amenity_datasets`),
+  with family clinics and main-chain supermarkets from Google Places. Until
+  `AMENITY_DATA_TOKEN` is set on the API and the web app, the page keeps using
+  the OpenStreetMap file in the repository. Needs migration 015.
+
 ## 2026-12-26 17:30:00 +08:00 (Asia/Singapore)
 
 - Direct buses: the list shows each place with its bus numbers. Tapping a place
@@ -80,6 +87,13 @@ and briefly describes the files or behavior changed.
 - The Investment potential priority now scores 0 for no gain and 100 for a 20%
   gain after 10 years (it was a 10% loss to a 25% gain).
 - Removed the "Price you'd pay" box and the "Price you pay" row from the card.
+- The saved-place search can use Google Places. It checks stored answers first,
+  then asks Google and stores the result, and uses OneMap if Google is off,
+  fails, finds nothing or reaches its monthly cap. It stays off until
+  `PLACES_ENDPOINTS_ENABLED=true`. Needs migration 014.
+- The search starts at three characters instead of two.
+- Listing addresses are located from our own HDB block registry. OneMap is asked
+  only for a block that is not in it.
 
 ## 2026-12-25 19:30:00 +08:00 (Asia/Singapore)
 
