@@ -17,7 +17,7 @@ it("explains each question when its i is tapped", () => {
 it("names the years until you sell beside the lease they use up", () => {
   render(<FutureValueCard flats={[{ id: "a", name: "Flat A", estimate: 529_000, leaseYears: 58, asking: null }]} />);
   fireEvent.change(screen.getAllByLabelText(/Years until you sell/).at(-1)!, { target: { value: "1" } });
-  expect(screen.getAllByRole("term").map((term) => term.textContent)).toContain("Lease decay:58to57 years left");
+  expect(screen.getAllByRole("term").map((term) => term.textContent)).toContain("Lease decay:58to57 years");
 });
 
 it("says why the value falls when the market is slow", () => {
