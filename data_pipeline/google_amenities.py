@@ -40,7 +40,7 @@ SPECIALIST = re.compile(
     r"\(chinese\)|sian chay|thong chai|directive|molnlycke|ask a doctor|assessment|enrichment|student health|home care|"
     r"health club|clinic things|kinder|babes|clinical services|\b(cgh|skh|nuh|sgh|ttsh|ktph)\b|woodlands health medical|"
     r"mount elizabeth medical|medicentre|ageless|innerglow|hisential|lifestyle|pulse clinic|hey taylor|novi health|"
-    r"digital health|college of|^(?!dr\+).*paincare",
+    r"digital health|college of|internal medicine|^(?!dr\+).*paincare",
     re.IGNORECASE,
 )
 # Usually not one, unless the name also says it is a family or general clinic.

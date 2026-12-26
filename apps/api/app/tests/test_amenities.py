@@ -84,6 +84,7 @@ def test_family_doctors_are_kept(name: str) -> None:
         "CGH Medical Centre",
         "Gibson Medical Hall",
         "Singapore Paincare Center",
+        "Raffles Internal Medicine Centre",
         "College Of Family Physicians Singapore",
     ],
 )
