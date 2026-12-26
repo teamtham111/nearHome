@@ -1,30 +1,32 @@
 """Look for a backup major road for blocks whose saved drives have none, using free OneMap driving routes.
 
 The baseline stops routing once two entries validate, so a block can have a backup drive that was never tried.
-``measure`` reads each such block's saved baseline and routes further untried entries, nearest first across roads,
-until one validates and avoids enough of the usual drive (``BACKUP_MAX_SHARED_FRACTION``) or the per-block limit
-is reached. It never writes to the database: each finished block is one line in the output file, and a rerun
-skips blocks already there. A block with a failed request is not written, so a rerun tries it again.
+``export`` lists those blocks from the database into a store: a local directory or a ``gs://`` bucket. ``measure``
+needs only the store, so it can run as a cloud job without the database. It routes further untried entries, nearest
+first across roads, until one validates and avoids enough of the usual drive (``BACKUP_MAX_SHARED_FRACTION``) or the
+per-block limit is reached. Results are saved every ``CHUNK`` blocks and a rerun skips blocks already saved. A block
+with a failed request is not saved, so a rerun tries it again.
 
-    python -m app.jobs.backup_roads measure --out backup_roads.jsonl [--limit 20] [--cap 60000]
+    python -m app.jobs.backup_roads export --store STORE
+    python -m app.jobs.backup_roads measure --store STORE [--limit 20] [--cap 60000]
 
 ``apply`` adds the drives it found to the saved baselines and re-reads their measurements. The usual road and every
 other measurement stay as they are, and each added drive is marked ``backup_search``. Without ``--write`` it only
 reports what would change.
 
-    python -m app.jobs.backup_roads apply --source backup_roads.jsonl [--write]
+    python -m app.jobs.backup_roads apply --store STORE [--write]
 """
 
 from __future__ import annotations
 
 import argparse
+import gzip
 import json
 import math
 import sys
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
-from pathlib import Path
 from typing import Any
 
 from sqlalchemy import select
@@ -52,12 +54,28 @@ from app.engines.driving.major_road_geometry import (
 )
 from app.engines.location_benchmarks.measurements import extract_measurements
 from app.engines.transport_config import DRIVING_CONFIG
+from app.jobs.cloud_store import open_store
 from app.models.orm import BlockLocationFeatureORM
 from app.services.block_features import calculation_version, compress_payload, decompress_payload
 
 FEATURE_SET = "driving_baseline"
 MEASURE = "drive_next_road_extra_minutes"
 BATCH = 5
+CHUNK = 50
+BLOCKS_FILE = "backup-roads/blocks.jsonl.gz"
+RESULTS = "backup-roads/results/"
+
+
+def _pack(records: list[dict[str, Any]]) -> bytes:
+    return gzip.compress("\n".join(json.dumps(record) for record in records).encode())
+
+
+def _unpack(data: bytes) -> list[dict[str, Any]]:
+    return [json.loads(line) for line in gzip.decompress(data).decode().splitlines() if line]
+
+
+def saved_results(store: Any) -> dict[str, dict[str, Any]]:
+    return {r["block_key"]: r for name in store.list(RESULTS) for r in _unpack(store.read(name) or gzip.compress(b""))}
 
 
 def major_road_component(payload: dict[str, Any]) -> dict[str, Any]:
@@ -191,10 +209,22 @@ def blocks_without_backup(version: str) -> list[dict[str, Any]]:
     return blocks
 
 
+def cmd_export(args: argparse.Namespace) -> int:
+    blocks = blocks_without_backup(calculation_version(FEATURE_SET))
+    open_store(args.store).write(BLOCKS_FILE, _pack(blocks))
+    print(json.dumps({"exported": len(blocks)}), flush=True)
+    return 0
+
+
 def cmd_measure(args: argparse.Namespace) -> int:
-    out = Path(args.out)
-    done = {json.loads(line)["block_key"] for line in out.read_text().splitlines()} if out.exists() else set()
-    blocks = [b for b in blocks_without_backup(calculation_version(FEATURE_SET)) if b["block_key"] not in done]
+    store = open_store(args.store)
+    exported = store.read(BLOCKS_FILE)
+    if exported is None:
+        raise SystemExit(f"{BLOCKS_FILE} is missing from the store; run export first")
+    done = saved_results(store)
+    blocks = [block for block in _unpack(exported) if block["block_key"] not in done]
+    if any(block["calculation_version"] != calculation_version(FEATURE_SET) for block in blocks):
+        raise SystemExit("The blocks were exported for another baseline version; refusing to measure them.")
     if args.blocks:
         # A spread across the island rather than the first towns in the alphabet.
         blocks = blocks[:: max(1, len(blocks) // args.blocks)][: args.blocks]
@@ -206,13 +236,19 @@ def cmd_measure(args: argparse.Namespace) -> int:
     stop = threading.Event()
     started = time.monotonic()
     finished = found = failed = in_a_row = 0
+    buffer: list[dict[str, Any]] = []
+
+    def flush() -> None:
+        if buffer:
+            store.write(f"{RESULTS}{time.time_ns()}.jsonl.gz", _pack(buffer))
+            buffer.clear()
 
     def work(block: dict[str, Any]) -> dict[str, Any] | None:
         if stop.is_set() or routing.request_count >= args.cap:
             return None
         return search_block(block, routing, roads, mapping, args.limit)
 
-    with out.open("a") as handle, ThreadPoolExecutor(max_workers=args.workers) as pool:
+    with ThreadPoolExecutor(max_workers=args.workers) as pool:
         for future in as_completed([pool.submit(work, block) for block in blocks]):
             try:
                 record = future.result()
@@ -228,9 +264,9 @@ def cmd_measure(args: argparse.Namespace) -> int:
             in_a_row = 0
             finished += 1
             found += record["has_backup"]
-            handle.write(json.dumps(record) + "\n")
-            handle.flush()
-            if finished % 50 == 0 or finished == len(blocks):
+            buffer.append(record)
+            if len(buffer) >= CHUNK:
+                flush()
                 progress = {
                     "finished": finished,
                     "of": len(blocks),
@@ -240,6 +276,7 @@ def cmd_measure(args: argparse.Namespace) -> int:
                     "minutes": round((time.monotonic() - started) / 60, 1),
                 }
                 print(json.dumps(progress), flush=True)
+    flush()
     summary = {
         "done": finished + len(done),
         "left": len(blocks) - finished,
@@ -266,7 +303,7 @@ def cmd_apply(args: argparse.Namespace) -> int:
     if database != "nearhome_pilot" and not args.allow_db:
         raise SystemExit(f"Refusing to change database {database!r}; pass --allow-db to override.")
     version = calculation_version(FEATURE_SET)
-    records = [json.loads(line) for line in Path(args.source).read_text().splitlines()]
+    records = list(saved_results(open_store(args.store)).values())
     if any(record["calculation_version"] != version for record in records):
         raise SystemExit("The search was made for another baseline version; refusing to apply it.")
     counts = {"blocks": len(records), "drives_added": 0, "now_have_backup": 0, "still_none": 0, "missing_block": 0}
@@ -299,15 +336,18 @@ def cmd_apply(args: argparse.Namespace) -> int:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = parser.add_subparsers(dest="command", required=True)
-    measure = sub.add_parser("measure", help="Route untried entries; reads the database, writes only the output file")
-    measure.add_argument("--out", required=True)
+    export = sub.add_parser("export", help="List the blocks with no backup; only reads the database")
+    export.add_argument("--store", required=True)
+    export.set_defaults(func=cmd_export)
+    measure = sub.add_parser("measure", help="Route untried entries; needs only the store")
+    measure.add_argument("--store", required=True)
     measure.add_argument("--limit", type=int, default=20, help="Most OneMap requests per block")
     measure.add_argument("--cap", type=int, default=60_000, help="Stop starting blocks after this many requests")
     measure.add_argument("--blocks", type=int, default=0, help="Only this many blocks, spread out, for a trial")
     measure.add_argument("--workers", type=int, default=6)
     measure.set_defaults(func=cmd_measure)
     apply = sub.add_parser("apply", help="Add the drives found to the saved baselines")
-    apply.add_argument("--source", required=True)
+    apply.add_argument("--store", required=True)
     apply.add_argument("--write", action="store_true")
     apply.add_argument("--allow-db", action="store_true")
     apply.set_defaults(func=cmd_apply)

@@ -114,3 +114,26 @@ def test_added_drives_give_the_block_a_backup_and_keep_its_usual_road(search) ->
     assert (after[backup_roads.MEASURE]["status"], after[backup_roads.MEASURE]["value"]) == ("measured", 3.0)
     key = "drive_major_road_baseline_minutes"
     assert after[key] == before[key]
+
+
+def test_a_rerun_skips_saved_blocks_and_tries_failed_ones_again(tmp_path, monkeypatch) -> None:
+    store = backup_roads.open_store(str(tmp_path))
+    version = backup_roads.calculation_version(backup_roads.FEATURE_SET)
+    blocks = [{"block_key": key, "calculation_version": version} for key in ("a", "b")]
+    store.write(backup_roads.BLOCKS_FILE, backup_roads._pack(blocks))
+    asked: list[str] = []
+    down = {"b"}
+
+    def fake_search(block, *_):
+        asked.append(block["block_key"])
+        if block["block_key"] in down:
+            raise RoutingProviderError("down", "ONEMAP_ROUTING", retryable=True)
+        return {**block, "has_backup": True, "evidence": []}
+
+    monkeypatch.setattr(backup_roads, "search_block", fake_search)
+    monkeypatch.setattr(backup_roads, "OneMapRoutingProvider", lambda: SimpleNamespace(request_count=0))
+    assert backup_roads.main(["measure", "--store", str(tmp_path)]) == 1
+    down.clear()
+    assert backup_roads.main(["measure", "--store", str(tmp_path)]) == 0
+    assert sorted(asked) == ["a", "b", "b"]
+    assert set(backup_roads.saved_results(store)) == {"a", "b"}
