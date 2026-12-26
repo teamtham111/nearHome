@@ -23,7 +23,12 @@ from app.adapters.routing.onemap import (
 from app.domain.enums import ComponentStatus
 from app.engines.driving.engine import compute_driving_baseline, compute_driving_paid_evidence
 from app.engines.driving.major_road_access import BASELINE_MEASUREMENT, compute_major_road_access
-from app.engines.location_benchmarks.measurements import MEASUREMENTS_BY_KEY, UNRANKED_FEATURES, extract_measurements
+from app.engines.location_benchmarks.measurements import (
+    MEASUREMENTS_BY_KEY,
+    UNRANKED_FEATURES,
+    block_table_values,
+    extract_measurements,
+)
 from app.engines.time_utils import SINGAPORE_TZ
 from app.tests.routing_helpers import _driving_polyline
 from app.tests.test_driving_engine import (  # noqa: F401  (autouse fixture keeps artifacts synthetic)
@@ -320,11 +325,12 @@ def test_missing_or_static_google_results_leave_peak_delay_unavailable(google: G
 # Approved rankings only ----------------------------------------------------------------
 
 
-def test_only_the_ten_approved_measurements_are_ranked() -> None:
+def test_only_the_eleven_approved_measurements_are_ranked() -> None:
     assert set(MEASUREMENTS_BY_KEY) == {
         "pt_access_cost_minutes",
         "pt_direct_bus_corridors",
         "pt_one_transfer_bus_corridors",
+        "pt_direct_bus_areas_within_60_min",
         "pt_bus_areas_within_60_min",
         "pt_mrt_stations_within_30_min",
         "pt_backup_entry_cost_minutes",
@@ -363,3 +369,10 @@ def test_google_am_peak_major_road_results_are_never_comparable() -> None:
     assert (
         extract_measurements("driving_baseline", peak)["drive_major_road_baseline_minutes"]["status"] == "unavailable"
     )
+
+
+def test_a_bus_change_never_reaches_fewer_areas_than_the_direct_buses() -> None:
+    direct = block_table_values("pt_direct_bus_areas_within_60_min")
+    with_change = block_table_values("pt_bus_areas_within_60_min")
+    assert len(direct) > 10_000
+    assert all(with_change[block] >= count for block, count in direct.items())

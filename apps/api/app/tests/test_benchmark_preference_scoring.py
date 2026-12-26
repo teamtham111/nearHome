@@ -109,9 +109,10 @@ def test_unavailable_measurement_is_skipped_not_zero() -> None:
     assert score.overall_fit_score == 70
 
 
-def test_the_count_of_areas_replaces_the_older_bus_change_count() -> None:
+def test_the_counts_of_areas_replace_the_older_bus_corridor_counts() -> None:
     a, b = _listing(), _listing()
     older = {"pt_direct_bus_corridors": 60, "pt_one_transfer_bus_corridors": 10}
+    areas = {"pt_direct_bus_areas_within_60_min": 50, "pt_bus_areas_within_60_min": 80}
     scores = PreferenceScoringEngine.score(
         [a, b],
         [a.listing_id, b.listing_id],
@@ -119,11 +120,11 @@ def test_the_count_of_areas_replaces_the_older_bus_change_count() -> None:
         [],
         enriched_fields_by_listing={},
         benchmarks_by_listing={
-            str(a.listing_id): _bench("public_transport", {**older, "pt_bus_areas_within_60_min": 80}),
-            str(b.listing_id): _bench("public_transport", older),  # no count of areas yet
+            str(a.listing_id): _bench("public_transport", {**older, **areas}),
+            str(b.listing_id): _bench("public_transport", older),  # no counts of areas yet
         },
     )
-    assert {s.listing_id: s.overall_fit_score for s in scores} == {a.listing_id: 70, b.listing_id: 35}
+    assert {s.listing_id: s.overall_fit_score for s in scores} == {a.listing_id: 65, b.listing_id: 35}
 
 
 def test_driving_uses_its_own_percentile_and_ignores_transport_measurements() -> None:

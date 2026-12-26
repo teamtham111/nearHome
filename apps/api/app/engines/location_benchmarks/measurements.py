@@ -5,11 +5,13 @@ calculate, how to read it from the stored component result, and which
 direction is better. No new metric is introduced: every value below is a
 field the Public Transport or baseline Driving engines already produce.
 
-One is not in a stored result: ``pt_bus_areas_within_60_min`` is worked out from
-the LTA bus data for every registered block and read from ``BUS_AREA_COUNTS``.
+Two are not in a stored result: ``pt_direct_bus_areas_within_60_min`` and
+``pt_bus_areas_within_60_min`` are worked out from the LTA bus data for every
+registered block and read from ``BUS_AREA_COUNTS``. Both count the same areas,
+so allowing a change never gives fewer than the direct buses alone.
 
-Only the ten approved measurements are ranked. Each is a separate
-comparison; no overall transport or driving ranking is created and the two
+Only the eleven approved measurements are ranked. Each is a separate
+comparison; no overall transport or driving ranking is created and the
 bus measurements are never combined.
 
 Features that cannot sensibly be ranked are listed in ``UNRANKED_FEATURES``
@@ -36,6 +38,7 @@ MEASUREMENT_VERSION = "measurements-v6"
 
 # Written by apps/web/scripts/rank-bus-areas.mjs, which uses the same code as the results page's map.
 BUS_AREA_COUNTS = Path(__file__).resolve().parents[5] / "data_pipeline" / "fixtures" / "bus_area_counts.json"
+BUS_AREA_COLUMNS = {"pt_direct_bus_areas_within_60_min": 0, "pt_bus_areas_within_60_min": 1}
 
 BASELINE_MEASUREMENT = "baseline_estimated_driving_time"
 # Mock routing is only ever used in demo mode, which is never published.
@@ -341,6 +344,15 @@ MEASUREMENTS: tuple[MeasurementDefinition, ...] = (
         _field("bus_coverage", "one_transfer_new_corridors"),
     ),
     MeasurementDefinition(
+        "pt_direct_bus_areas_within_60_min",
+        "public_transport",
+        "bus_coverage",
+        "Well-known areas within 60 min by direct bus",
+        "areas",
+        "higher",
+        None,
+    ),
+    MeasurementDefinition(
         "pt_bus_areas_within_60_min",
         "public_transport",
         "bus_coverage",
@@ -469,12 +481,11 @@ def extract_measurements(feature_set: str, payload: dict[str, Any]) -> dict[str,
 
 
 @cache
-def _bus_area_counts() -> dict[str, int]:
+def _bus_area_counts() -> dict[str, list[int]]:
     return json.loads(BUS_AREA_COUNTS.read_text())["blocks"]
 
 
 def block_table_values(key: str) -> dict[str, float]:
     """``{block_key: value}`` for a measurement that is worked out for every block at once."""
-    if key != "pt_bus_areas_within_60_min":
-        raise KeyError(key)
-    return {block: float(count) for block, count in _bus_area_counts().items()}
+    column = BUS_AREA_COLUMNS[key]
+    return {block: float(counts[column]) for block, counts in _bus_area_counts().items()}

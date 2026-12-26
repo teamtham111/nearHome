@@ -26,8 +26,11 @@ _BENCHMARK_FEATURE_SET = {
 # Shown and ranked on the results page, but not counted in a buyer's driving score.
 _DISPLAY_ONLY_MEASUREMENTS = {"drive_next_road_extra_minutes"}
 
-# The older bus change count is used only where a block has no count of areas.
-_REPLACED_MEASUREMENTS = {"pt_one_transfer_bus_corridors": "pt_bus_areas_within_60_min"}
+# The older bus corridor counts are used only where a block has no count of areas.
+_REPLACED_MEASUREMENTS = {
+    "pt_direct_bus_corridors": "pt_direct_bus_areas_within_60_min",
+    "pt_one_transfer_bus_corridors": "pt_bus_areas_within_60_min",
+}
 
 TIE_THRESHOLD = 3.0  # absolute overall-fit points
 

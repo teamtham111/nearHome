@@ -15,6 +15,13 @@ other measurement stay as they are, and each added drive is marked ``backup_sear
 reports what would change.
 
     python -m app.jobs.backup_roads apply --store STORE [--write]
+
+A few blocks have a usual drive with a time but no saved path, so no backup can be judged for them. ``paths`` asks for
+that drive again and saves only its path; its time stays as measured. An answer whose distance differs from the saved
+one is another drive and is left out. ``--google N`` allows up to N Google Routes requests, only for drives OneMap
+didn't settle. Then run ``export``, ``measure`` and ``apply`` with a new store for the blocks that still need a backup.
+
+    python -m app.jobs.backup_roads paths [--google 0] [--write]
 """
 
 from __future__ import annotations
@@ -55,6 +62,7 @@ from app.engines.driving.major_road_geometry import (
 from app.engines.location_benchmarks.measurements import extract_measurements
 from app.engines.transport_config import DRIVING_CONFIG
 from app.jobs.cloud_store import open_store
+from app.jobs.google_baseline_fallback import CappedGoogleBaseline
 from app.models.orm import BlockLocationFeatureORM
 from app.services.block_features import calculation_version, compress_payload, decompress_payload
 
@@ -62,6 +70,9 @@ FEATURE_SET = "driving_baseline"
 MEASURE = "drive_next_road_extra_minutes"
 BATCH = 5
 CHUNK = 50
+# How far a re-asked drive may differ from the saved one and still be the same drive.
+PATH_TOLERANCE = 0.05
+PATH_TOLERANCE_METRES = 30
 BLOCKS_FILE = "backup-roads/blocks.jsonl.gz"
 RESULTS = "backup-roads/results/"
 
@@ -333,6 +344,76 @@ def cmd_apply(args: argparse.Namespace) -> int:
     return 0
 
 
+def same_drive(saved: dict[str, Any], route: Any) -> bool:
+    """Whether a new answer is the drive that was measured, going by its distance."""
+    metres = saved.get("baseline_driving_distance_metres")
+    if not route.encoded_polyline or not isinstance(metres, (int, float)):
+        return False
+    return abs(route.distance_metres - metres) <= max(PATH_TOLERANCE_METRES, PATH_TOLERANCE * metres)
+
+
+def find_path(origin: tuple[float, float], usual: dict[str, Any], routers: list[Any]) -> tuple[str, str] | None:
+    """The usual drive's path and who gave it, from the first router that answers with the same drive."""
+    target = (usual["catalogue_target_latitude"], usual["catalogue_target_longitude"])
+    for routing in routers:
+        try:
+            route = routing.get_baseline_driving_route(origin, target)
+        except RoutingProviderError as error:
+            print(json.dumps({"failed": str(error)[:200]}), file=sys.stderr, flush=True)
+            continue
+        if same_drive(usual, route):
+            return route.encoded_polyline, route.provider
+    return None
+
+
+def cmd_paths(args: argparse.Namespace) -> int:
+    database = make_url(str(engine.url)).database
+    if database != "nearhome_pilot" and not args.allow_db:
+        raise SystemExit(f"Refusing to change database {database!r}; pass --allow-db to override.")
+    onemap = OneMapRoutingProvider()
+    google = CappedGoogleBaseline(args.google) if args.google else None
+    routers = [onemap, google] if google else [onemap]
+    counts: dict[str, int] = {"no_path": 0, "found": 0, "now_have_backup": 0, "need_a_search": 0}
+    left: list[str] = []
+    with SessionLocal() as db:
+        rows = db.execute(
+            select(BlockLocationFeatureORM)
+            .where(BlockLocationFeatureORM.feature_set == FEATURE_SET)
+            .where(BlockLocationFeatureORM.calculation_version == calculation_version(FEATURE_SET))
+            .order_by(BlockLocationFeatureORM.block_key)
+            .execution_options(yield_per=500)
+        ).scalars()
+        for row in rows:
+            payload = decompress_payload(row.payload_gz) or {}
+            evidence = major_road_component(payload).get("evidence") or []
+            usual = next((item for item in evidence if item.get("selected")), None)
+            if usual is None or usual.get("encoded_polyline"):
+                continue
+            counts["no_path"] += 1
+            path = find_path((row.origin_latitude, row.origin_longitude), usual, routers)
+            if path is None:
+                left.append(row.block_key)
+                continue
+            usual["encoded_polyline"], usual["path_provider"] = path
+            counts["found"] += 1
+            counts[path[1]] = counts.get(path[1], 0) + 1
+            before = row.measurements_json or {}
+            measured = extract_measurements(FEATURE_SET, payload)[MEASURE]
+            counts["now_have_backup" if measured["status"] == "measured" else "need_a_search"] += 1
+            if args.write:
+                row.payload_gz = compress_payload(payload)
+                row.measurements_json = {**before, MEASURE: measured}
+        if args.write:
+            db.commit()
+        else:
+            db.rollback()
+    if google:
+        google.close()
+    summary = {"written": args.write, **counts, "google_requests": google.request_count if google else 0, "left": left}
+    print(json.dumps(summary), flush=True)
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = parser.add_subparsers(dest="command", required=True)
@@ -351,6 +432,11 @@ def main(argv: list[str] | None = None) -> int:
     apply.add_argument("--write", action="store_true")
     apply.add_argument("--allow-db", action="store_true")
     apply.set_defaults(func=cmd_apply)
+    paths = sub.add_parser("paths", help="Save the missing paths of usual drives")
+    paths.add_argument("--google", type=int, default=0, help="Most Google requests, for what OneMap can't answer")
+    paths.add_argument("--write", action="store_true")
+    paths.add_argument("--allow-db", action="store_true")
+    paths.set_defaults(func=cmd_paths)
     args = parser.parse_args(argv)
     return args.func(args)
 

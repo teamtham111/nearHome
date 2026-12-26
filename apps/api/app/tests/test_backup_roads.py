@@ -137,3 +137,20 @@ def test_a_rerun_skips_saved_blocks_and_tries_failed_ones_again(tmp_path, monkey
     assert backup_roads.main(["measure", "--store", str(tmp_path)]) == 0
     assert sorted(asked) == ["a", "b", "b"]
     assert set(backup_roads.saved_results(store)) == {"a", "b"}
+
+
+def test_a_missing_path_comes_from_the_first_router_with_the_same_drive() -> None:
+    usual = {"baseline_driving_distance_metres": 256, "catalogue_target_latitude": 1.3, "catalogue_target_longitude": 1}
+
+    def router(metres: int, provider: str):
+        route = RouteResult(5.0, metres, None, None, [], provider, None, None, False, encoded_polyline=USUAL)
+        return SimpleNamespace(get_baseline_driving_route=lambda *_: route)
+
+    def broken(*_):
+        raise RoutingProviderError("down", "ONEMAP_ROUTING")
+
+    onemap, google = router(260, "ONEMAP_ROUTING"), router(270, "GOOGLE_ROUTES")
+    assert backup_roads.find_path(HOME, usual, [onemap, google]) == (USUAL, "ONEMAP_ROUTING")
+    for unusable in (router(900, "ONEMAP_ROUTING"), SimpleNamespace(get_baseline_driving_route=broken)):
+        assert backup_roads.find_path(HOME, usual, [unusable, google]) == (USUAL, "GOOGLE_ROUTES")
+    assert backup_roads.find_path(HOME, usual, [router(900, "ONEMAP_ROUTING")]) is None

@@ -177,12 +177,13 @@ def test_bus_areas_are_ranked_from_the_table_of_every_block(db) -> None:
     _registry(db, [(fewer, "BH", None), (more, "SGN", None), ("1|NOT IN THE TABLE", "SGN", None)])
     svc.build_and_publish(db, feature_sets=("public_transport",), allow_demo=True)
 
-    def entry(key: str) -> dict | None:
-        found = svc.benchmarks_for_block(db, key)["measurements"]
-        return next((m for m in found if m["key"] == "pt_bus_areas_within_60_min"), None)
+    def values(block: str) -> list[float]:
+        found = {m["key"]: m["value"] for m in svc.benchmarks_for_block(db, block)["measurements"]}
+        keys = ("pt_direct_bus_areas_within_60_min", "pt_bus_areas_within_60_min")
+        return [found[key] for key in keys if key in found]
 
-    assert (entry(fewer)["value"], entry(more)["value"]) == (19, 22)
-    assert entry("1|NOT IN THE TABLE") is None
+    assert (values(fewer), values(more)) == ([12, 19], [17, 22])
+    assert values("1|NOT IN THE TABLE") == []
 
 
 def test_missing_blocks_reduce_coverage_and_rebuild_supersedes_old_version(db) -> None:
