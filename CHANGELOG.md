@@ -11,6 +11,7 @@ and briefly describes the files or behavior changed.
   New API routes: `POST`, `PUT` and `DELETE` on `/sessions/{id}/trips`. Deploy the
   API before the web.
 - Editing the priorities keeps the trips added on the comparison page.
+- Each similar sale shows its floor area beside its floors.
 - "How the estimate was made" is gone from Market estimate, with the code only it used.
 - "Feedback" beside "Save this comparison" opens the rating pop-up.
 - The meaning of slow, middle and fast growth is in an "i" on the slider.

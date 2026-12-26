@@ -34,6 +34,8 @@ function salesOf(fairPrice: FairPriceData | undefined, asking: number | null): S
 }
 
 const floorText = (floors: [number, number] | null) => (!floors ? "Floor not given" : floors[0] === floors[1] ? `Floor ${floors[0]}` : `Floors ${floors[0]} to ${floors[1]}`);
+/** Sizes differ a little between similar sales, so every row shows its own. */
+const rowText = (floors: [number, number] | null, area: number | null) => `${floorText(floors)}${area === null ? "" : `, ${area} sqm`}`;
 type Order = "recent" | "price";
 const ORDERS: Array<{ key: Order; text: string }> = [{ key: "recent", text: "Most recent" }, { key: "price", text: "Highest price" }];
 
@@ -56,7 +58,7 @@ export function FairPriceSection({ flats, listings, fairPrice, status, open, onO
     const found = fairPrice[flat.id];
     const estimate = found && found.status !== "INSUFFICIENT_EVIDENCE" ? finite(found.central_estimate) : null;
     const asking = found ? finite(resolveAskingPrice(listing, found)) : finite(listing?.asking_price);
-    return { found, estimate, asking, floors: floorsIn(listing?.storey_range), sales: salesOf(found, asking), low: finite(found?.range_low), high: finite(found?.range_high), pct: estimate === null ? null : formatValuationDifference(asking, estimate).percentage };
+    return { found, estimate, asking, area: finite(listing?.floor_area_sqm), floors: floorsIn(listing?.storey_range), sales: salesOf(found, asking), low: finite(found?.range_low), high: finite(found?.range_high), pct: estimate === null ? null : formatValuationDifference(asking, estimate).percentage };
   }), [flats, listings, fairPrice]);
   const tones = tonesFor(rows.map((row) => row.pct), false);
   const row = rows[open];
@@ -71,12 +73,12 @@ export function FairPriceSection({ flats, listings, fairPrice, status, open, onO
 
   const sale = picked === null ? null : row.sales[picked];
   const onMap = picked === null || !scene || scene.sales.some((item) => item.index === picked);
-  const own = row.asking !== null && <Item key="own" own colour="var(--ink)" title={money(row.asking)} note="This flat" value="Asking" valueNote={floorText(row.floors)} />;
+  const own = row.asking !== null && <Item key="own" own colour="var(--ink)" title={money(row.asking)} note="This flat" value="Asking" valueNote={rowText(row.floors, row.area)} />;
   // Sales keep their own numbers, which the map uses, whichever way the list is sorted.
   const ordered = row.sales.map((item, index) => ({ item, index }));
   if (order === "recent") ordered.sort((a, b) => b.item.month.localeCompare(a.item.month));
   const items: ReactNode[] = ordered.map(({ item, index }) => (
-    <Item key={index} colour={COLOURS[item.kind]} title={money(item.price)} note={item.when} value={`Blk ${item.block} ${streetName(item.street)}`} valueNote={floorText(item.floors)} on={picked === index} onPick={() => pick(index)} />
+    <Item key={index} colour={COLOURS[item.kind]} title={money(item.price)} note={item.when} value={`Blk ${item.block} ${streetName(item.street)}`} valueNote={rowText(item.floors, item.area)} on={picked === index} onPick={() => pick(index)} />
   ));
   const place = row.sales.findIndex((item) => item.price < (row.asking ?? 0));
   // By price, this flat sits among the sales. By date it has no place, so it goes on top.
