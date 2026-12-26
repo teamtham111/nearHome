@@ -231,7 +231,7 @@ export function HowWeCompareRules() {
         <h3 className="nh-hw-sub">Public transport</h3>
         <dl className="nh-method-terms nh-hw-terms">
           <dt>Walking and waiting time to your quickest bus or train</dt><dd>The easiest of three ways in: walk to a bus corridor, walk to a station, or take a feeder bus to a station. Typical wait is half the gap between buses at the morning peak.</dd>
-          <dt>Areas you can reach by direct bus</dt><dd>Different bus corridors you can ride without changing. A corridor only counts if its buses come at least every 15 minutes at the morning peak.</dd>
+          <dt>Areas you can reach by direct bus</dt><dd>Different bus corridors you can ride without changing, from every stop within a 400 m walk (about 5 minutes). A corridor only counts if its buses come at least every 15 minutes at the morning peak.</dd>
           <dt>Areas reachable with one bus change</dt><dd>Extra corridors you reach by changing once at the same stop.</dd>
           <dt>Stations within 30 min by train</dt><dd>MRT and LRT stations you can reach within 30 minutes on the train.</dd>
           <dt>Walking and waiting time if your usual stop is down</dt><dd>The best way in that uses a different stop or station and a different bus corridor or rail line.</dd>

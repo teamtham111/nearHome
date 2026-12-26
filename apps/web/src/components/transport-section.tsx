@@ -103,7 +103,7 @@ function details(measure: Measure, flat: TransportFlat, rollup: ModelRollupData 
   if (measure === "direct") {
     const area = flat.areas.find((item) => item.name === picked);
     return {
-      caption: area ? <>To <b>{area.name}</b>: bus {listed(area.buses.map(busText))}.</> : <><b>{flat.areas.length} {flat.areas.length === 1 ? "area" : "areas"}</b> by direct bus. Each colour is one area.</>,
+      caption: area ? <>To <b>{area.name}</b>: bus {listed(area.buses.map(busText))}.</> : <><b>{flat.areas.length} {flat.areas.length === 1 ? "area" : "areas"}</b> by direct bus. Each colour is one area. Counts every stop within a 400 m walk, about 5 minutes. Buses that mostly share a route are one area, and must come at least every 15 min in the morning peak.</>,
       list: {
         title: `${flat.areas.length} ${flat.areas.length === 1 ? "area" : "areas"} by direct bus`,
         body: flat.areas.length === 0 ? <p className="nh-mp-hint">No bus stop within a short walk.</p> : (
