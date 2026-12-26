@@ -3,14 +3,22 @@
 Project changes are recorded newest first. Each entry uses the local timestamp
 and briefly describes the files or behavior changed.
 
+## 2026-12-26 12:15:00 +08:00 (Asia/Singapore)
+
+- Driving: the third measure is now the extra time to the next nearest major
+  road, instead of a backup route. It comes from drives already saved, so it
+  needs no new requests. It is not counted in the driving priority. Deploy the
+  API and publish the benchmarks before the web.
+- Bus stops show their codes, and each stop lists its buses once, as numbers
+  with a bus icon.
+- Shorter list headings for similar sales and nearby amenities.
+
 ## 2026-12-26 11:48:02 +08:00 (Asia/Singapore)
 
 - The "Fair price" section has a shorter name, and its similar sales can be
   sorted by most recent or by highest price.
 - With three or more flats, results between the best and the weakest are amber
   instead of black, on every line, card and trip.
-- Driving: "Backup route" is now "Backup route extra time", which is what it
-  measures.
 
 ## 2026-12-26 11:30:38 +08:00 (Asia/Singapore)
 
@@ -40,6 +48,15 @@ and briefly describes the files or behavior changed.
   `data_pipeline/build_nearby_amenities.py` into
   `apps/web/src/data/nearby-amenities.json`, from the MOE school list and an
   OpenStreetMap extract. The map pictures load live from OneMap.
+
+## 2026-12-26 00:30:00 +08:00 (Asia/Singapore)
+
+- Investment potential is now measured against our fair price estimate instead
+  of the asking price, so it shows only market growth and the shorter lease.
+  Overpaying was counted both here and in Fair price.
+- The Investment potential priority now scores 0 for no gain and 100 for a 20%
+  gain after 10 years (it was a 10% loss to a 25% gain).
+- Removed the "Price you'd pay" box and the "Price you pay" row from the card.
 
 ## 2026-12-25 19:30:00 +08:00 (Asia/Singapore)
 

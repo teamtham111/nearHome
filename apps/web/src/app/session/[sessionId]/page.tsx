@@ -66,7 +66,7 @@ const PRIORITY_DESCRIPTIONS: Record<(typeof PRIORITY_VALUES)[number], string> = 
   DRIVING: "How quickly you can drive to a major road.",
   SCHOOLS: "How many schools are within 1 km and 2 km.",
   FAIR_PRICE: "How fair the asking price is, compared with what similar flats sell for.",
-  FUTURE_VALUE: "How much the flat is likely to gain on its asking price over 10 years.",
+  FUTURE_VALUE: "How much the flat is likely to gain on its fair price over 10 years.",
 };
 
 type PriorityValue = (typeof PRIORITY_VALUES)[number];
@@ -771,8 +771,8 @@ export default function SessionPage() {
                 }))}
                 onChange={(next) => setOrderedPriorities(next as PriorityValue[])}
               />
-              {orderedPriorities.includes("FUTURE_VALUE") && (orderedPriorities.includes("LEASE") || orderedPriorities.includes("FAIR_PRICE")) && (
-                <p className="mt-2 text-sm text-slate-600">{FUTURE_VALUE_NAME} already includes the lease and the fair price, so picking it with either one counts that part twice.</p>
+              {orderedPriorities.includes("FUTURE_VALUE") && orderedPriorities.includes("LEASE") && (
+                <p className="mt-2 text-sm text-slate-600">{FUTURE_VALUE_NAME} already includes the lease, so picking both counts it twice.</p>
               )}
             </div>
           </section>

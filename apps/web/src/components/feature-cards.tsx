@@ -7,7 +7,7 @@ import { DrivingScene, TransportScene } from "@/components/feature-scenes";
 import { DRIVING_MEASURES, RangeBar, RankedMeasures, TRANSPORT_MEASURES, fairPriceVerdict, money, selectedExpressway, sideForDriving, tonesFor } from "@/components/result-cards";
 import { buildResultsPreview } from "@/demo/fixtures";
 import { comparableDate, formatValuationDifference } from "@/lib/fair-price";
-import { FUTURE_VALUE_NAME, STANDARD_GROWTH, STANDARD_YEARS, projectValue, toPercent, valueInputs } from "@/lib/future-value";
+import { FUTURE_VALUE_NAME, STANDARD_GROWTH, STANDARD_YEARS, projectValue, valueInputs } from "@/lib/future-value";
 import { measurementFor } from "@/lib/location-benchmarks";
 
 // The four homepage cards. Every figure comes from the same sample flats, and the same
@@ -52,7 +52,7 @@ const SPEEDS = [["Slow", 1], ["Middle", STANDARD_GROWTH], ["Fast", 4.2]] as cons
 const signed = (points: number) => `${points > 0 ? "+" : points < 0 ? "−" : ""}${Math.abs(points).toFixed(1)}%`;
 const tone = (points: number) => (points > 0 ? "nh-rc-better" : points < 0 ? "nh-rc-worse" : "");
 
-function ValueSample({ name, estimate, asking, leaseYears, playing }: { name: string; estimate: number; asking: number; leaseYears: number; playing: boolean }) {
+function ValueSample({ name, estimate, leaseYears, playing }: { name: string; estimate: number; leaseYears: number; playing: boolean }) {
   const [years, setYears] = useState(playing ? 1 : STANDARD_YEARS);
   const [growth, setGrowth] = useState<number>(STANDARD_GROWTH);
   const timer = useRef<number | undefined>(undefined);
@@ -69,9 +69,8 @@ function ValueSample({ name, estimate, asking, leaseYears, playing }: { name: st
     return () => window.clearInterval(timer.current);
   }, [playing]);
 
-  const result = projectValue(estimate, asking, leaseYears, years, growth);
+  const result = projectValue(estimate, leaseYears, years, growth);
   const width = (Math.abs(result.total) / Math.max(30, Math.abs(result.total) * 1.05)) * 50;
-  const gap = toPercent(asking / estimate - 1);
   const yearsLabel = `${years} ${years === 1 ? "year" : "years"}`;
   return (
     <>
@@ -91,14 +90,13 @@ function ValueSample({ name, estimate, asking, leaseYears, playing }: { name: st
         <span className="nh-rc-flat">{name}</span>
         <div className="nh-feature-gain">
           <strong className={`nh-vc-gain ${tone(result.total)}`}>{signed(result.total)}</strong>
-          <p className="nh-rc-fp-facts">on the {money(asking)} you pay. Worth about {money(Math.round(result.value / 1000) * 1000)} in {yearsLabel}.</p>
+          <p className="nh-rc-fp-facts">on our {money(Math.round(estimate / 1000) * 1000)} estimate. Worth about {money(Math.round(result.value / 1000) * 1000)} in {yearsLabel}.</p>
         </div>
         <div>
           <div className="nh-vc-bar" aria-hidden="true"><i className={result.total < 0 ? "is-loss" : ""} style={{ left: `${result.total < 0 ? 50 - width : 50}%`, width: `${width}%` }} /><b /></div>
-          <p className="nh-vc-barnote">Line marks the price you pay</p>
+          <p className="nh-vc-barnote">Line marks today’s fair price estimate</p>
         </div>
         <dl className="nh-vc-parts">
-          <dt>Price you pay, {gap === 0 ? "same as" : `${Math.abs(gap).toFixed(1)}% ${gap > 0 ? "above" : "below"}`} our estimate</dt><dd className={tone(result.start)}>{signed(result.start)}</dd>
           <dt>Market</dt><dd className={tone(result.market)}>{signed(result.market)}</dd>
           <dt>Shorter lease, {Math.round(leaseYears)} to {Math.round(leaseYears) - years} years</dt><dd className={tone(result.lease)}>{signed(result.lease)}</dd>
           <dt className="is-total">Total</dt><dd className="is-total">{signed(result.total)}</dd>
@@ -192,8 +190,8 @@ export function FeatureCards() {
             </>
           )}
         </FeatureCard>
-        <FeatureCard title={FUTURE_VALUE_NAME} intro="What you could gain or lose on the price you pay, with the shorter lease counted in. Try it: move the slider." note="A projection, not a promise.">
-          {(playing) => <ValueSample name={flats[0].name} estimate={inputs.estimate!} asking={inputs.asking!} leaseYears={inputs.leaseYears!} playing={playing} />}
+        <FeatureCard title={FUTURE_VALUE_NAME} intro="What the flat could gain or lose on its fair price, from the market and the shorter lease. Try it: move the slider." note="A projection, not a promise.">
+          {(playing) => <ValueSample name={flats[0].name} estimate={inputs.estimate!} leaseYears={inputs.leaseYears!} playing={playing} />}
         </FeatureCard>
       </div>
       <p className="nh-v2-footnote">Sample flats: Blk 214 Bishan St 23 and Blk 206 Serangoon Ctrl. Rankings and peak delays are illustrative.</p>

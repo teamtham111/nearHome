@@ -65,7 +65,7 @@ function drivingPicture(measure: Measure, flat: DrivingFlat, roads: MajorRoad[],
   return {
     home, room: "lines", apart: true, fit: lines.flatMap(({ line }) => line),
     routes: lines.map(({ line }) => ({ line, colour: PEAK })),
-    tags: lines.map(({ route }) => ({ at: route.at, text: route.extra === null ? route.name : `${route.name}, +${extraText(route.extra)}`, colour: PEAK })),
+    tags: lines.map(({ route }) => ({ at: route.at, text: route.extra === null ? route.name : `${route.name}\n+${extraText(route.extra)}`, colour: PEAK })),
   };
 }
 

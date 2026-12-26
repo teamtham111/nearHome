@@ -269,8 +269,8 @@ class PreferenceScoringEngine:
                 used = field.get("remaining_lease_months_used")
                 months = used if isinstance(used, (int, float)) else cls._lease_months(listing, metrics)
                 result[lid] = (
-                    projected_gain(estimate, listing.asking_price, months / 12)
-                    if estimate is not None and months is not None and listing.asking_price > 0
+                    projected_gain(months / 12)
+                    if estimate is not None and months is not None
                     else None
                 )
             elif priority_type == PriorityType.SCHOOLS:

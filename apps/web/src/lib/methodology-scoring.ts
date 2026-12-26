@@ -33,9 +33,9 @@ export function fairPriceScore(askingPrice: number, estimate: number, factor: nu
   return clamp(50 + gap * factor * 500);
 }
 
-/** Projected gain on the asking price after 10 years, in percent: a 10% loss scores 0 and a 25% gain 100. */
+/** Projected gain on the fair price estimate after 10 years, in percent: no gain scores 0 and a 20% gain 100. */
 export function futureValueScore(gainPercent: number) {
-  return clamp(((gainPercent + 10) / 35) * 100);
+  return clamp((gainPercent / 20) * 100);
 }
 
 /** Weighted average of the assessed parts; weights are rescaled over the parts that have a score. */

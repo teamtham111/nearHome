@@ -29,7 +29,7 @@ const money = (value: number) => `$${value.toLocaleString("en-SG")}`;
 const SAMPLE = { askingPrice: 838_000, budget: 900_000, floorAreaSqm: 112, leaseYears: 63 };
 const BISHAN_TRANSPORT_BEATS = [71, 62, 66, 90, 86];
 const BISHAN_TRANSPORT = BISHAN_TRANSPORT_BEATS.reduce((sum, value) => sum + value, 0) / BISHAN_TRANSPORT_BEATS.length;
-const SAMPLE_GAIN = 16.1;
+const SAMPLE_GAIN = 7.5;
 const SERANGOON_SCORES = [100, 7, 84];
 
 function Curve({ path, ticks }: { path: string; ticks: Array<[number, string]> }) {
@@ -178,8 +178,8 @@ export function HowWeCompareRules() {
               </tr>
               <tr>
                 <th scope="row">{FUTURE_VALUE_NAME}</th>
-                <td>0 for a loss of 10% or more on the asking price after 10 years, rising evenly to 100 for a gain of 25%. The market always grows 2.4% a year here, whatever you set on the card. A flat with under 50 years of lease left scores 0.<small>A gain of {SAMPLE_GAIN}% scores about {Math.round(futureValueScore(SAMPLE_GAIN))}</small></td>
-                <td><Curve path="M4 42H34L120 6H156" ticks={[[34, "−10%"], [120, "+25%"]]} /></td>
+                <td>0 for no gain on the fair price estimate after 10 years, rising evenly to 100 for a gain of 20%. The asking price isn&apos;t counted. The market always grows 2.4% a year here, whatever you set on the card. A flat with under 50 years of lease left scores 0.<small>A gain of {SAMPLE_GAIN}% scores about {Math.round(futureValueScore(SAMPLE_GAIN))}</small></td>
+                <td><Curve path="M4 42H34L120 6H156" ticks={[[34, "0%"], [120, "+20%"]]} /></td>
               </tr>
             </tbody>
           </table>
