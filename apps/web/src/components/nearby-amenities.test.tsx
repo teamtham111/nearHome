@@ -36,6 +36,16 @@ describe("NearbyAmenities", () => {
     expect(onOpen).toHaveBeenCalledWith(1);
   });
 
+  it("credits Google only when its places are used", async () => {
+    show();
+    await screen.findByText("4 min");
+    expect(screen.queryByText("Google Maps")).toBeNull();
+    cleanup();
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({ flats: [flat, null], sources: ["OpenStreetMap", "Google Maps"] })));
+    show();
+    expect(await screen.findByText("Google Maps")).toBeTruthy();
+  });
+
   it("says when a block isn't found", async () => {
     show(1);
     expect(await screen.findByText(/couldn't find this block/)).toBeTruthy();

@@ -513,3 +513,22 @@ def test_old_saved_unavailable_does_not_hide_a_newer_valid_result(db) -> None:
     assert live["national"]["status"] in ("available", "suppressed")
     # A still-valid published row is not replaced by the live path.
     assert direct(keys[0])["source"] == "published_block_result"
+
+
+def test_a_registered_block_is_located_without_onemap(db) -> None:
+    from app.models.orm import HdbBlockORM
+    from app.repositories.block_repository import BlockRepository
+    from app.services.block_features import registry_geocode
+
+    _registry(db, [("123|BISHAN STREET 12", "BH", "570123")])
+    repo = BlockRepository(db)
+    for address in ("Blk 123 Bishan St 12 #05-67", "123 Bishan Street 12, Singapore 570123"):
+        found = registry_geocode(repo, address)
+        assert found is not None, address
+        assert (found.latitude, found.longitude, found.postal_code) == (1.35, 103.85, "570123")
+
+    assert registry_geocode(repo, "124 Bishan Street 12") is None
+    assert registry_geocode(repo, "123 Bishan Street 12 Singapore 570999") is None
+    assert registry_geocode(repo, "The Interlace") is None
+    db.get(HdbBlockORM, "123|BISHAN STREET 12").latitude = None
+    assert registry_geocode(repo, "123 Bishan Street 12") is None

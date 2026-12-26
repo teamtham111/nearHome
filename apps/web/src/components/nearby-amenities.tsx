@@ -107,7 +107,7 @@ export function NearbyAmenities({ flats, open, onOpen }: OpenFlat & { flats: Map
       />
       <p className="nh-cp-note">
         {shownMode === "walk" ? "Walking times are estimates along mapped paths." : shownMode === "transit" ? "Times are estimates: the walk, half the time between buses, and the ride, with at most one bus to a station." : "Drive times are estimates without traffic or parking."}
-        {group === "healthcare" && " Some clinics may be missing, moved or closed."} Places and roads: © <a className="underline" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap contributors</a>.{shownMode === "transit" && " Buses and trains: LTA DataMall."}
+        {group === "healthcare" && " Some clinics may be missing, moved or closed."} Places and roads: © <a className="underline" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap contributors</a>.{data?.sources?.includes("Google Maps") && group !== "parks" && <> {group === "healthcare" ? "Clinics" : "Some supermarkets"}: <span translate="no">Google Maps</span>.</>}{shownMode === "transit" && " Buses and trains: LTA DataMall."}
       </p>
     </SectionShell>
   );

@@ -1,10 +1,10 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 
-import data from "@/data/nearby-amenities.json";
+import { amenityData } from "@/lib/amenity-data";
 import { flatAmenities } from "@/lib/amenity-trips";
 import { MAX_FLATS } from "@/lib/check-a-place";
-import { TRAVEL_MODES, findBlock, type AmenityData } from "@/lib/nearby-amenities";
+import { TRAVEL_MODES, findBlock } from "@/lib/nearby-amenities";
 
 export const runtime = "nodejs";
 
@@ -19,10 +19,10 @@ export async function POST(request: Request) {
   if (!body.success) {
     return NextResponse.json({ code: "INVALID_REQUEST", message: "Send one to five flat addresses." }, { status: 400 });
   }
-  const amenities = data as unknown as AmenityData;
+  const amenities = await amenityData();
   const { addresses, mode } = body.data;
   return NextResponse.json(
-    { flats: addresses.map((address) => { const block = findBlock(amenities, address); return block && flatAmenities(amenities, block, mode); }) },
+    { flats: addresses.map((address) => { const block = findBlock(amenities, address); return block && flatAmenities(amenities, block, mode); }), sources: amenities.sources },
     { headers: { "Cache-Control": "no-store" } },
   );
 }

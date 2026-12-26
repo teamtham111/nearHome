@@ -15,6 +15,7 @@ from __future__ import annotations
 import gzip
 import hashlib
 import json
+import re
 from collections.abc import Callable
 from dataclasses import asdict, dataclass
 from datetime import UTC, datetime, timedelta
@@ -22,6 +23,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
+from app.adapters.base import GeocodeResult
 from app.adapters.reference_data import FIXTURES
 from app.core.config import settings
 from app.core.logging import get_logger
@@ -194,6 +196,35 @@ class BlockIdentity:
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
+
+
+def registry_geocode(repo: BlockRepository, address: str) -> GeocodeResult | None:
+    """Locate a listing from the stored HDB block registry, without a provider request.
+
+    ``None`` when the exact block and street are not a located residential
+    block, or when the address carries a postal code that disagrees with it.
+    """
+    # A unit number such as #05-123 is not part of the block's address.
+    key = block_key_from_address(re.sub(r"#\s*\w+(\s*-\s*\w+)?", " ", address))
+    row = repo.get_block(key) if key else None
+    if row is None or not row.residential or row.latitude is None or row.longitude is None:
+        return None
+    postal_codes = re.findall(r"\b\d{6}\b", address)
+    if postal_codes and row.postal_code not in postal_codes:
+        return None
+    return GeocodeResult(
+        latitude=row.latitude,
+        longitude=row.longitude,
+        formatted_address=" ".join(filter(None, [row.block, row.street, "SINGAPORE", row.postal_code])),
+        postal_code=row.postal_code,
+        # Left empty like OneMap's answer, so the town still comes from sale records.
+        town=None,
+        block=row.block,
+        street=row.street,
+        provider="HDB_BLOCK_REGISTRY",
+        provenance="OFFICIAL",
+        retrieved_at=row.refreshed_at,
+    )
 
 
 def resolve_block(

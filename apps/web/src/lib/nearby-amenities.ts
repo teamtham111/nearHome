@@ -16,6 +16,8 @@ export interface AmenityData {
   /** By street, then block. "near" lists schools, then AMENITY_GROUPS; each entry is [places within 15 minutes, [place index, metres][]]. */
   blocks: Record<string, Record<string, { at: [number, number]; near: Array<[number, Array<[number, number]>]> }>>;
   postal: Record<string, string>;
+  /** Who the places come from; OpenStreetMap alone if missing. */
+  sources?: string[];
 }
 
 /** One part of a trip. The line is an encoded polyline. */
@@ -36,6 +38,8 @@ export interface FlatAmenities {
   at: LonLat;
   groups: Record<AmenityGroup, { within: number; list: Amenity[]; /** Every place within reach, as an encoded polyline. */ all?: string }>;
 }
+
+export interface AmenityAnswer { flats: Array<FlatAmenities | null>; sources?: string[] }
 
 export const WALK_SPEED = 80;
 
@@ -58,7 +62,7 @@ export function distanceText(metres: number): string {
   return metres < 995 ? `${Math.round(metres / 10) * 10} m` : `${(metres / 1000).toFixed(1)} km`;
 }
 
-export async function fetchAmenities(addresses: string[], mode: TravelMode, signal?: AbortSignal): Promise<{ flats: Array<FlatAmenities | null> }> {
+export async function fetchAmenities(addresses: string[], mode: TravelMode, signal?: AbortSignal): Promise<AmenityAnswer> {
   const response = await fetch("/api/amenities", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -66,5 +70,5 @@ export async function fetchAmenities(addresses: string[], mode: TravelMode, sign
     signal,
   });
   if (!response.ok) throw new Error("The nearby places could not be loaded.");
-  return response.json() as Promise<{ flats: Array<FlatAmenities | null> }>;
+  return response.json() as Promise<AmenityAnswer>;
 }

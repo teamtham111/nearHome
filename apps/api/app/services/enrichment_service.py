@@ -10,6 +10,7 @@ from uuid import UUID
 
 from sqlalchemy.orm import Session
 
+from app.adapters.base import GeocodeResult
 from app.adapters.factory import (
     get_free_routing_provider,
     get_geocoding_adapter,
@@ -58,6 +59,7 @@ from app.services.block_features import (
     BlockFeatureService,
     BlockIdentity,
     payload_provenance,
+    registry_geocode,
     resolve_block,
 )
 from app.services.enrichment_metrics import collect_enrichment_metrics, measure_stage
@@ -150,6 +152,18 @@ class EnrichmentService:
         self.block_repo = BlockRepository(db)
         self.block_features = BlockFeatureService(self.block_repo)
         self.free_routing = None
+
+    def _geocode_listing(self, address: str) -> GeocodeResult:
+        """Use the stored block location; ask OneMap only for a block we do not hold."""
+        if not settings.demo_mode:
+            try:
+                stored = registry_geocode(self.block_repo, address)
+            except Exception as exc:  # registry problems must never block enrichment
+                logger.warning("registry_geocode_failed", error_type=type(exc).__name__)
+                stored = None
+            if stored is not None:
+                return stored
+        return get_geocoding_adapter().geocode(address)
 
     def _resolve_block(self, listing: ConfirmedListing, geo) -> BlockIdentity | None:
         """Associate the listing with its HDB block and persist the link."""
@@ -467,8 +481,8 @@ class EnrichmentService:
         if simulate_delay:
             time.sleep(0.05)
         try:
-            with measure_stage("onemap_geocoding", listing_id=str(lid)):
-                geo = get_geocoding_adapter().geocode(listing.address)
+            with measure_stage("geocoding", listing_id=str(lid)):
+                geo = self._geocode_listing(listing.address)
             if geo.town:
                 town = geo.town
                 town_source = "reverse_geocode"

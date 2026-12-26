@@ -14,12 +14,15 @@ import {
   discardListingInput,
   deleteListing,
   geocodeAddress,
+  isGoogleOption,
+  resolvePlace,
+  searchPlaces,
   getSession,
   isClientApiError,
   saveBuyerProfile,
   smartPaste,
 } from "@/lib/api";
-import type { GeocodeSuggestion, SessionListing } from "@/lib/api";
+import type { GeocodeSuggestion, PlaceOption, SessionListing } from "@/lib/api";
 import { canonicalFloorAreaSqm, convertFloorArea, type FloorAreaUnit } from "@/lib/floor-area";
 import { isOnlyLink } from "@/lib/smart-paste";
 import { SmartPasteProgress } from "@/components/smart-paste-progress";
@@ -170,7 +173,7 @@ export default function SessionPage() {
 
   const [locLabel, setLocLabel] = useState("Work");
   const [locQuery, setLocQuery] = useState("");
-  const [locSuggestions, setLocSuggestions] = useState<GeocodeSuggestion[]>([]);
+  const [locSuggestions, setLocSuggestions] = useState<PlaceOption[]>([]);
   const [selectedPlace, setSelectedPlace] = useState<GeocodeSuggestion | null>(null);
   const [locSearchError, setLocSearchError] = useState<string | null>(null);
   const [locSearchPending, setLocSearchPending] = useState(false);
@@ -557,11 +560,33 @@ export default function SessionPage() {
     setLocSearchError(null);
   }
 
-  function selectPlace(place: GeocodeSuggestion) {
-    setSelectedPlace(place);
-    setLocSuggestions([]);
+  async function selectPlace(option: PlaceOption) {
+    // Typing again, or picking another result, cancels this pick.
+    locSearchAbortRef.current?.abort();
+    const pick = new AbortController();
+    locSearchAbortRef.current = pick;
     setLocSearchError(null);
-    setLocQuery(place.formatted_address);
+    try {
+      setLocSearchPending(true);
+      const place = await resolvePlace(option);
+      if (pick.signal.aborted) return;
+      setSelectedPlace(place);
+      setLocSuggestions([]);
+      setLocQuery(place.formatted_address);
+    } catch {
+      if (pick.signal.aborted) return;
+      // Google could not locate it, so offer OneMap's matches for the same name.
+      const fallback = await geocodeAddress(option.main_text, pick.signal).catch(() => ({ suggestions: [] }));
+      if (pick.signal.aborted) return;
+      setLocSuggestions(fallback.suggestions);
+      setLocSearchError(
+        fallback.suggestions.length > 0
+          ? "We couldn't load that place. Pick the closest match below."
+          : "We couldn't load that place. Try another search.",
+      );
+    } finally {
+      if (!pick.signal.aborted) setLocSearchPending(false);
+    }
   }
 
   function clearDestination() {
@@ -584,7 +609,7 @@ export default function SessionPage() {
     locSearchAbortRef.current?.abort();
     locSearchAbortRef.current = null;
 
-    if (query.length < 2) {
+    if (query.length < 3) {
       setLocSuggestions([]);
       setLocSearchPending(false);
       return;
@@ -600,7 +625,7 @@ export default function SessionPage() {
     locSearchAbortRef.current = controller;
     const timeout = window.setTimeout(() => {
       setLocSearchPending(true);
-      geocodeAddress(query, controller.signal)
+      searchPlaces(query, controller.signal)
         .then((result) => {
           if (controller.signal.aborted) return;
           setLocSuggestions(result.suggestions);
@@ -830,7 +855,7 @@ export default function SessionPage() {
                   <label className="nh-label">Label <input className="nh-input" placeholder="e.g. Work" value={locLabel} onChange={(e) => setLocLabel(e.target.value)} /></label>
                   <label className="nh-label md:col-span-2">Search Singapore address <input data-demo-id="destination-query" className="nh-input" placeholder="Search address…" value={locQuery} onChange={(e) => handleLocationQueryChange(e.target.value)} aria-describedby={locSearchError ? "location-search-error" : undefined} /></label>
                   {locSearchPending && <p className="text-xs text-slate-500 md:col-span-2">Searching Singapore addresses…</p>}
-                  {locSuggestions.length > 0 && <ul className="rounded-lg border border-slate-200 bg-white text-sm md:col-span-2">{locSuggestions.map((s) => <li key={s.place_id}><button type="button" data-demo-id="destination-suggestion" className="w-full px-3 py-2 text-left hover:bg-slate-50" onClick={() => selectPlace(s)}>{s.description}</button></li>)}</ul>}
+                  {locSuggestions.length > 0 && <ul className="rounded-lg border border-slate-200 bg-white text-sm md:col-span-2">{locSuggestions.map((s) => <li key={s.place_id}><button type="button" data-demo-id="destination-suggestion" className="w-full px-3 py-2 text-left hover:bg-slate-50" onClick={() => void selectPlace(s)}>{s.description}</button></li>)}{locSuggestions.some(isGoogleOption) && <li className="px-3 py-2 text-right text-xs text-[#5E5E5E]"><span translate="no">Google Maps</span></li>}</ul>}
                   {locSearchError && <div className="flex items-center gap-2 text-xs text-red-700 md:col-span-2" role="alert" id="location-search-error"><span>{locSearchError}</span><button type="button" className="font-medium underline" onClick={retryLocationSearch} disabled={locSearchPending}>Retry</button></div>}
                   <label className="nh-label">Typical day <select className="nh-select" value={locDay} onChange={(e) => setLocDay(e.target.value as "WEEKDAY" | "WEEKEND")}><option value="WEEKDAY">Weekday</option><option value="WEEKEND">Weekend</option></select></label>
                   <label className="nh-label">Leave home at <input type="time" className="nh-input" value={locTime} onChange={(e) => setLocTime(e.target.value)} /></label>
