@@ -43,24 +43,11 @@ export const busesWithin = (trip: BusTrip, limit: number) => trip.buses.filter((
 const NEAREST_INFO = (
   <p>We look at bus stops within a 10-minute walk and MRT or LRT stations within 20 minutes, along real walking paths. We then add the walk to the usual wait for the bus at the morning peak.</p>
 );
-const BUS_TIMES = "Times are estimates: the walk to the stop, half the usual gap between buses at the morning peak for each bus, and the ride at 17 km/h. The walk at the other end isn't included.";
 const DIRECT_INFO = (
-  <div>
-    <p>We check the same {AREA_COUNT} towns for every flat: every HDB town, plus busy places such as Orchard and Changi Airport, which we count as towns too. We count the ones a single bus takes you to in the time you choose. Towns within a 15 min walk count too.</p>
-    <p>Buses can leave from any stop within a 10 min walk. A town counts once, however many buses go there.</p>
-    <p>“Towns reachable with one bus change” uses the same towns, stops and times, so it is never lower than this.</p>
-    <p>{BUS_TIMES}</p>
-    <p>Every HDB block is ranked on this count for each time. The overall public transport score uses the 60 min count.</p>
-  </div>
+  <p>We only consider bus stops within a 10-minute walk. We then map where every bus from those stops goes, and count the towns you can reach in the time you choose.</p>
 );
 const CHANGE_INFO = (
-  <div>
-    <p>We check the same {AREA_COUNT} towns for every flat: every HDB town, plus busy places such as Orchard and Changi Airport, which we count as towns too. We count the ones you can reach by bus in the time you choose, changing once at most. Towns within a 15 min walk count too.</p>
-    <p>This starts from the towns you reach by direct bus and adds the ones you gain by changing, so it is never lower than “Towns reachable via direct buses”.</p>
-    <p>You start from any bus stop within a 10 min walk and change at the stop where you get off. We don&apos;t count changes that need a walk to another stop.</p>
-    <p>{BUS_TIMES}</p>
-    <p>Every HDB block is ranked on this count for each time. The overall public transport score uses the 60 min count.</p>
-  </div>
+  <p>We only consider bus stops within a 10-minute walk. We then map where every bus from those stops goes, and where you can get to by changing to one more bus on the way. We count all the towns you can reach in the time you choose, including those on a direct bus.</p>
 );
 const TRAIN_INFO = (
   <div>
