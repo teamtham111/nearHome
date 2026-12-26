@@ -17,7 +17,8 @@ import { decodeLine } from "@/lib/polyline";
 
 type Measure = "road" | "peak" | "next";
 const KEYS: Record<Measure, string> = { road: "drive_major_road_baseline_minutes", peak: "drive_peak_delay_minutes", next: "drive_next_road_extra_minutes" };
-const NEAREST = "#586761";
+/** Far from the usual way's dark green, so the two drives are easy to tell apart. */
+const BACKUP = "#1f5fbf";
 const PEAK = "#b04a12";
 const NEXT_INFO = (
   <div>
@@ -56,7 +57,7 @@ function drivingPicture(measure: Measure, flat: DrivingFlat, roads: MajorRoad[],
     return { home, room: "tags", fit: [...line, end], routes: line.length ? [{ line, colour: PINE }] : [], walks: line.length ? [{ line: [home, line[0]], colour: "#586761" }] : [], tags: [{ at: end, text: road.name, colour: PINE }] };
   }
   if (measure === "next") {
-    const drives = [{ ...driveOnto(roads[0]), colour: NEAREST }, { ...driveOnto(backup), colour: PINE }].flatMap(({ road, end, ...drive }) => (road && end ? [{ ...drive, road, end }] : []));
+    const drives = [{ ...driveOnto(roads[0]), colour: PINE }, { ...driveOnto(backup), colour: BACKUP }].flatMap(({ road, end, ...drive }) => (road && end ? [{ ...drive, road, end }] : []));
     return {
       home, room: "tags", apart: true, fit: drives.flatMap(({ line, end }) => [...line, end]),
       routes: drives.filter(({ line }) => line.length).map(({ line, colour }, lane) => ({ line, colour, lane })),
@@ -116,8 +117,8 @@ export function DrivingSection({ flats, benchmarks, rollups, open, onOpen }: Ope
           title: "Your usual way and a backup",
           body: !next || gap === null ? <p className="nh-mp-hint">{noBackup ? "No backup available. Every other drive we measured uses most of your usual way." : "We haven't measured these drives yet."}</p> : (
             <ul className="nh-mp-items">
-              <Item title={nearest.name} value={exact(nearest.minutes)} note="Your nearest major road" colour={NEAREST} />
-              <Item title={next.name} value={exact(next.minutes)} note={sameRoad ? "The same road by another path" : "A different major road and path"} valueNote={`${gap.toFixed(1)} min longer`} />
+              <Item title={nearest.name} value={exact(nearest.minutes)} note="Your nearest major road" colour={PINE} />
+              <Item title={next.name} value={exact(next.minutes)} note={sameRoad ? "The same road by another path" : "A different major road and path"} valueNote={`${gap.toFixed(1)} min longer`} colour={BACKUP} />
             </ul>
           ),
         }
