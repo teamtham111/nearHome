@@ -35,7 +35,7 @@ function salesOf(fairPrice: FairPriceData | undefined, asking: number | null): S
 
 const floorText = (floors: [number, number] | null) => (!floors ? "Floor not given" : floors[0] === floors[1] ? `Floor ${floors[0]}` : `Floors ${floors[0]} to ${floors[1]}`);
 type Order = "recent" | "price";
-const ORDERS: Array<{ key: Order; text: string; title: string }> = [{ key: "recent", text: "Most recent", title: "most recent first" }, { key: "price", text: "Highest price", title: "highest price first" }];
+const ORDERS: Array<{ key: Order; text: string }> = [{ key: "recent", text: "Most recent" }, { key: "price", text: "Highest price" }];
 
 const short = (price: number) => `$${Math.round(price / 1000)}k`;
 
@@ -108,7 +108,7 @@ export function FairPriceSection({ flats, listings, fairPrice, status, details, 
           <p className="nh-mp-hint">In each bar, the shaded part is the likely range, the line is our estimate and the dot is the asking price.</p>
           <div data-demo-id="comparison-fair-price-comparables">
             <ListAndMap
-              list={{ title: `${flats[open].name}: ${row.sales.length} most similar ${row.sales.length === 1 ? "sale" : "sales"}, ${ORDERS.find(({ key }) => key === order)?.title}`, body: row.sales.length ? <><div className="nh-mp-sort" role="group" aria-label="Sort similar sales"><span>Sort by</span>{ORDERS.map(({ key, text }) => <button key={key} type="button" aria-pressed={key === order} onClick={() => setOrder(key)}>{text}</button>)}</div><ul className="nh-mp-items">{items}</ul></> : <p className="nh-mp-hint">No similar sales to show for this flat.</p> }}
+              list={{ title: "Similar sales", body: row.sales.length ? <><div className="nh-mp-sort" role="group" aria-label="Sort similar sales"><span>Sort by</span>{ORDERS.map(({ key, text }) => <button key={key} type="button" aria-pressed={key === order} onClick={() => setOrder(key)}>{text}</button>)}</div><ul className="nh-mp-items">{items}</ul></> : <p className="nh-mp-hint">No similar sales to show for this flat.</p> }}
               map={scene ? <SalesMapView scene={scene} onPick={pick} /> : <MapWaiting query={query} found={Boolean(map)} />}
               caption={sale ? (
                 <><b>{money(sale.price)}</b>{row.asking !== null && `, ${money(Math.abs(sale.price - row.asking))} ${sale.price < row.asking ? "less" : "more"} than this flat's asking price`}. Blk {sale.block} {streetName(sale.street)}, sold {sale.when}, {floorText(sale.floors).toLowerCase()}{sale.area !== null && `, ${sale.area} sqm`}.{!onMap && " We don't have this block on the map."}</>

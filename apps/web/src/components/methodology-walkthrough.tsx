@@ -116,7 +116,7 @@ export function MethodologyWalkthrough() {
         <MeasureTable rows={[
           ["Drive to the nearest major road", "expressway or major road, at a normal hour", "min", "Shorter is better"],
           ["Extra time at the morning peak", "weekday 8 am compared with 11 am", "min", "Less is better"],
-          ["Extra time on your backup route", "the best route that avoids most of the usual one", "min", "Less is better"],
+          ["Extra time if you have to take a detour", "the best route that avoids most of the usual one", "min", "Less is better"],
         ]} />
       </section>
 

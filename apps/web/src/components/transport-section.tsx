@@ -4,7 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useMemo, useRef, useState, type ReactNode } from "react";
 
 import { RailMapView, StreetMap, useNearView } from "@/components/map-stage";
-import { FlatCards, Item, Key, ListAndMap, MapWaiting, MeasureButtons, RankBelow, SectionShell, listed, usePick, type MapFlat, type OpenFlat } from "@/components/map-section";
+import { BusNumbers, FlatCards, Item, Key, ListAndMap, MapWaiting, MeasureButtons, RankBelow, SectionShell, listed, usePick, type MapFlat, type OpenFlat } from "@/components/map-section";
 import { TRANSPORT_MEASURES, measureText, nationalPct, tonesFor } from "@/components/result-cards";
 import type { LocationBenchmarks, ModelRollupData } from "@/lib/api";
 import type { AreaBus, EntryWay, TransportFlat } from "@/lib/flat-maps-types";
@@ -35,6 +35,19 @@ function minutes(way: EntryWay) {
 const busText = (bus: AreaBus) => (bus.every ? `${bus.number} (every ${bus.every} min${bus.partDay ? ", certain hours only" : ""})` : `${bus.number} (few trips)`);
 const areaColour = (index: number) => AREA_COLOURS[index % AREA_COLOURS.length];
 
+/** A stop's name with the code printed on its pole, as many stops share a name. Stations have no code. */
+const withCode = (way: EntryWay, name: string | undefined) => (!name || way.kind === "station" ? way.id : `${name} (${way.id})`);
+
+/** The ranking lists a stop once for each group of buses. The list shows it once, with the quickest group's times and every bus. */
+export function oncePerStop(ways: EntryWay[]): EntryWay[] {
+  const stops = new Map<string, EntryWay>();
+  for (const way of ways) {
+    const seen = stops.get(way.id);
+    stops.set(way.id, seen ? { ...seen, buses: [...new Set([...seen.buses, ...way.buses])] } : way);
+  }
+  return [...stops.values()];
+}
+
 /** Bus stops and train entries for one flat, with where they are. */
 function placedWays(flat: TransportFlat, rollup: ModelRollupData | undefined) {
   const all = measuredWays(rollup) ?? flat.ways;
@@ -63,7 +76,7 @@ function transportPicture(measure: Measure, flat: TransportFlat, rollup: ModelRo
   const { usual, backup, others, spot } = placedWays(flat, rollup);
   const from = usual && spot(usual);
   if (!usual || !from || measure === "train") return { home, room: "tags", fit: [] };
-  const tag = (way: EntryWay, colour: string, order: number) => ({ at: spot(way).at, text: `${spot(way).name}, ${minutes(way).total} min`, colour, order });
+  const tag = (way: EntryWay, colour: string, order: number) => ({ at: spot(way).at, text: `${withCode(way, spot(way).name)}\n${minutes(way).total} min`, colour, order });
   if (measure === "first") {
     const next = others.find((way) => spot(way) && metresBetween(spot(way).at, from.at) > 90);
     const train = usual.kind === "station" ? undefined : others.find((way) => way.kind === "station" && spot(way));
@@ -74,13 +87,15 @@ function transportPicture(measure: Measure, flat: TransportFlat, rollup: ModelRo
   return {
     home, room: "tags", fit: [from.at, ...(to ? [to.at] : [])],
     walks: [{ line: [home, from.at], colour: "#d99c97" }, ...(to ? [{ line: [home, to.at] as LonLat[], colour: PINE }] : [])],
-    tags: [{ at: from.at, text: `✕ ${from.name}`, colour: WARN_RED }, ...(backup && to ? [tag(backup, PINE, 0)] : [])],
+    tags: [{ at: from.at, text: `✕ ${withCode(usual, from.name)}`, colour: WARN_RED }, ...(backup && to ? [tag(backup, PINE, 0)] : [])],
   };
 }
 
+const byNumber = (a: string, b: string) => a.localeCompare(b, "en", { numeric: true });
+
 function WayItem({ way, name }: { way: EntryWay; name: string }) {
   const { total, walk, wait } = minutes(way);
-  return <Item title={way.kind === "station" ? `${name} station` : `Bus stop ${name}`} value={`${total} min`} note={way.kind === "station" ? "Train" : `Bus ${way.buses.length > 5 ? `${way.buses.slice(0, 5).join(", ")} and more` : listed(way.buses)}`} valueNote={`${walk} min walk, ${wait} min ${way.kind === "station" ? "to enter" : "wait"}`} />;
+  return <Item title={way.kind === "station" ? `${name} station` : `Bus stop ${name}`} value={`${total} min`} note={way.kind === "station" ? "Train" : undefined} below={way.buses.length > 0 && <BusNumbers buses={[...way.buses].sort(byNumber)} />} valueNote={`${walk} min walk, ${wait} min ${way.kind === "station" ? "to enter" : "wait"}`} />;
 }
 
 /** The list and the words under the map for one flat and measure. */
@@ -115,20 +130,20 @@ function details(measure: Measure, flat: TransportFlat, rollup: ModelRollupData 
     return { list: null, caption: picked ? <><b>{picked}</b>: {answer}.</> : <><b>{count} stations</b> within {TRAIN_LIMIT} min of {flat.station} by train. Faded ones are further. Tap a station to see its train time here.</> };
   }
   const { usual, backup, others, spot } = placedWays(flat, rollup);
-  const name = (way: EntryWay) => spot(way)?.name ?? way.id;
+  const name = (way: EntryWay) => withCode(way, spot(way)?.name);
   const place = (way: EntryWay) => (way.kind === "station" ? `${name(way)} station` : `bus stop ${name(way)}`);
   if (!usual) return { list: { title: "Stops and stations", body: <p className="nh-mp-hint">No bus stop or station within a short walk.</p> }, caption: "No bus stop or station within a short walk." };
-  const items = (ways: EntryWay[]) => <ul className="nh-mp-items">{ways.map((way) => <WayItem key={`${way.id}-${way.lines.join()}`} way={way} name={name(way)} />)}</ul>;
+  const items = (ways: EntryWay[]) => <ul className="nh-mp-items">{ways.map((way) => <WayItem key={way.id} way={way} name={name(way)} />)}</ul>;
   const { total, walk, wait } = minutes(usual);
   if (measure === "first") {
     return {
-      list: { title: "The quickest stops, with walking and waiting", body: items([usual, ...others].slice(0, 5)) },
+      list: { title: "The quickest stops, with walking and waiting", body: items(oncePerStop([usual, ...others]).slice(0, 5)) },
       caption: <><b>{total} min</b> to {place(usual)}: {walk} min walk plus about {wait} min {usual.kind === "station" ? "to enter the station" : usual.buses.length > 1 ? `wait for the next of ${usual.buses.length} buses` : `wait for bus ${usual.buses[0] ?? ""}`}.</>,
     };
   }
   const independent = others.filter((way) => way.id !== usual.id && way.lines.length > 0 && !way.lines.some((line) => usual.lines.includes(line)));
   return {
-    list: { title: `If ${place(usual)} is down`, body: independent.length ? items(independent.slice(0, 4)) : <p className="nh-mp-hint">No other stop or station with different buses or lines within a short walk.</p> },
+    list: { title: `If ${place(usual)} is down`, body: independent.length ? items(oncePerStop(independent).slice(0, 4)) : <p className="nh-mp-hint">No other stop or station with different buses or lines within a short walk.</p> },
     caption: backup ? <>If {place(usual)} is down, use {place(backup)}. <b>{minutes(backup).total} min</b>, against {total} min usually. It shares no buses or train lines with your usual stop.</> : <>There is no backup with different buses or train lines within a short walk.</>,
   };
 }

@@ -250,7 +250,7 @@ export function HowWeCompareRules() {
         <dl className="nh-method-terms nh-hw-terms">
           <dt>Drive to the nearest major road</dt><dd>A confirmed drive to a real place where a car can join an expressway or major road, at a normal hour. A road that&apos;s close on the map but can&apos;t be joined doesn&apos;t count.</dd>
           <dt>Extra time at the morning peak</dt><dd>The same drives at 8 am on a weekday compared with 11 am, using typical traffic.</dd>
-          <dt>Extra time on your backup route</dt><dd>The extra minutes on the best route that avoids most of the usual one, averaged over drives to the nearest major road, the city centre, Jurong East and Tampines.</dd>
+          <dt>Extra time if you have to take a detour</dt><dd>The extra minutes on the best route that avoids most of the usual one, averaged over drives to the nearest major road, the city centre, Jurong East and Tampines.</dd>
         </dl>
         <details className="nh-method-more">
           <summary>Diagram: why we time the drive, not the distance <span aria-hidden="true">＋</span></summary>

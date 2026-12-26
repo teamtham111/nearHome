@@ -91,7 +91,6 @@ export function NearbyAmenities({ flats, open, onOpen }: OpenFlat & { flats: Map
       />
       <ListAndMap
         list={flat && {
-          title: `${flats[open].name}: ${shownMode === "walk" ? "the nearest, closest first" : "the closest of each type"}`,
           body: list.length === 0 ? <p className="nh-mp-hint">None within {shownMode === "walk" ? "a 35 min walk" : MODES[shownMode].within}.</p> : (
             <ol className="nh-mp-items">
               {list.map((item, index) => <Item key={`${item.name}-${item.at.join()}`} mark={index + 1} colour={GROUPS[group].colour} title={item.name} note={[item.kind, item.detail].filter(Boolean).join(", ")} value={`${item.minutes} min`} valueNote={how(item)} on={picked === index} onPick={() => pick(index)} />)}

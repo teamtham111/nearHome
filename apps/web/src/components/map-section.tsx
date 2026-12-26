@@ -56,32 +56,45 @@ export function MeasureButtons<K extends string>({ label, options, value, onChan
 }
 
 /** The full list for the open flat on the left, one map on the right. Without a list, the map takes the full width. */
-export function ListAndMap({ list, map, caption }: { list?: { title: string; body: ReactNode } | null; map: ReactNode; caption: ReactNode }) {
+export function ListAndMap({ list, map, caption }: { list?: { title?: string; body: ReactNode } | null; map: ReactNode; caption: ReactNode }) {
   return (
     <div className={list ? "nh-mp-split" : "nh-mp-split is-wide"}>
       <div className="nh-mp-side">
         <div className="nh-mp-stage">{map}</div>
         <p className="nh-mp-caption" aria-live="polite">{caption}</p>
       </div>
-      {list && <div className="nh-mp-list"><h4>{list.title}</h4>{list.body}</div>}
+      {list && <div className="nh-mp-list">{list.title && <h4>{list.title}</h4>}{list.body}</div>}
     </div>
   );
 }
 
 /** One line of a list. With `onPick` it is a button that shows the item on the map. */
-export function Item({ mark, colour, title, note, value, valueNote, on, own, onPick }: {
-  mark?: ReactNode; colour?: string; title: ReactNode; note?: ReactNode; value?: ReactNode; valueNote?: ReactNode; on?: boolean; own?: boolean; onPick?: () => void;
+export function Item({ mark, colour, title, note, value, valueNote, below, on, own, onPick }: {
+  mark?: ReactNode; colour?: string; title: ReactNode; note?: ReactNode; value?: ReactNode; valueNote?: ReactNode; below?: ReactNode; on?: boolean; own?: boolean; onPick?: () => void;
 }) {
   const inside = (
     <>
       <span className="nh-mp-mark" style={{ background: colour ?? "var(--pine)" }} aria-hidden="true">{mark}</span>
       <span><b>{title}</b>{note && <small>{note}</small>}</span>
       <span className="nh-mp-right"><b>{value}</b>{valueNote && <small>{valueNote}</small>}</span>
+      {below}
     </>
   );
   if (!onPick) return <li className={own ? "nh-mp-item is-own" : "nh-mp-item"}>{inside}</li>;
   return <li><button type="button" className="nh-mp-item" aria-pressed={Boolean(on)} onClick={onPick}>{inside}</button></li>;
 }
+
+/** Every bus at a stop, each as a bus icon with its number. */
+export const BusNumbers = ({ buses }: { buses: string[] }) => (
+  <span className="nh-mp-buses" role="list" aria-label="Buses at this stop">
+    {buses.map((bus) => (
+      <span key={bus} role="listitem">
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 1.5h9A1.5 1.5 0 0 1 14 3v9.5h-1V14h-2v-1.5H5V14H3v-1.5H2V3a1.5 1.5 0 0 1 1.5-1.5ZM3.6 4v4h8.8V4ZM4 9.6v1.3h1.8V9.6Zm6.2 0v1.3H12V9.6Z" fill="currentColor" fillRule="evenodd" /></svg>
+        {bus}
+      </span>
+    ))}
+  </span>
+);
 
 export const Key = ({ colour }: { colour: string }) => <i className="nh-mp-key" style={{ background: colour }} aria-hidden="true" />;
 

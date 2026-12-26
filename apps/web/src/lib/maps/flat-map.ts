@@ -142,7 +142,7 @@ function padding({ room, routes }: Picture, small: boolean) {
   if (room === "rings") return { top: 14, bottom: 26, left: small ? 26 : 60, right: small ? 26 : 60 };
   if (room === "pins") return { top: 40, bottom: 40, left: small ? 26 : 60, right: small ? 26 : 60 };
   if (room === "lines") return { top: 44, bottom: 48, left: small ? 64 : 150, right: small ? 64 : 160 };
-  return { top: 64, bottom: 64, left: small ? (routes?.length ? 78 : 58) : 125, right: small ? 116 : 235 };
+  return { top: 64, bottom: 64, left: small ? (routes?.length ? 104 : 96) : 150, right: small ? 116 : 235 };
 }
 
 /** The live street map. Create it once and call `show` for each change, so the map stays open. */

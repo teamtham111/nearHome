@@ -62,7 +62,7 @@ export const TRANSPORT_MEASURES: Array<{ key: string; label: string }> = [
 export const DRIVING_MEASURES: Array<{ key: string; label: string }> = [
   { key: "drive_major_road_baseline_minutes", label: "Drive to the nearest major road" },
   { key: "drive_peak_delay_minutes", label: "Extra time at the morning peak" },
-  { key: "drive_route_flexibility_extra_minutes", label: "Extra time on your backup route" },
+  { key: "drive_route_flexibility_extra_minutes", label: "Extra time if you have to take a detour" },
 ];
 
 export function measureText(measurement: BenchmarkMeasurement | null): string {

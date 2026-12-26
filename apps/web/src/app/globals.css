@@ -2328,6 +2328,9 @@ button.nh-mp-item[aria-pressed="true"] { background: var(--pine-light); }
 button.nh-mp-item:focus-visible { outline: 3px solid var(--warn-mid); outline-offset: -3px; }
 .nh-mp-item b { display: block; font-weight: 600; }
 .nh-mp-item small { display: block; color: var(--muted); font-size: 14px; }
+.nh-mp-buses { display: flex; grid-column: 2 / -1; flex-wrap: wrap; gap: 5px; margin-top: -4px; }
+.nh-mp-buses > span { display: inline-flex; align-items: center; gap: 4px; padding: 2px 7px 2px 5px; border-radius: 5px; background: var(--pine-light); color: var(--pine); font-size: 14px; font-weight: 600; line-height: 1.35; }
+.nh-mp-buses svg { width: 14px; height: 14px; }
 .nh-mp-item.is-own { border-radius: 6px; background: #ffc21a; }
 .nh-mp-item.is-own small { color: #3b3000; }
 .nh-mp-mark { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; color: #fff; font-size: 14px; font-weight: 700; }
