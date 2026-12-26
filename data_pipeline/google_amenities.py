@@ -26,48 +26,64 @@ class GooglePlace(NamedTuple):
 
 # Never a family doctor, whatever else the name says.
 SPECIALIST = re.compile(
-    r"dental|dentist|orthodon|\btcm\b|chinese (medic|physician)|sinseh|acupunct|physio|chiropr|osteopath|podiat|"
+    r"dental|dentist|orthodon|\btcm\b|chinese (medic|physician)|sinseh|physio|chiropr|osteopath|podiat|"
     r"\bvet\b|\bvets\b|veterinar|animal|derma|\beyes?\b|vision|ophthal|optic|lasik|cataract|ear,? nose|\bent\b|cardio|"
     r"heart (centre|center|clinic|specialist)|kidney|dialysis|renal|nephro|urolog|gastr|colorectal|endoscop|liver|"
-    r"orthop|\bbones?\b|joints?\b|spine|sports|obstet|gyna?ec|\bo ?& ?g\b|fertility|\bivf\b|p(a)?ediat|psych|mental|"
-    r"mind|neuro|cancer|onco|ha?ema|allerg|asthma|\blungs?\b|respirat|\bchest\b|endocrin|rheumat|radiolog|x-?ray|"
+    r"orthop|\bbones?\b|joints?\b|spine|sports|obstet|gyna?ec|\bo ?& ?g\b|fertility|\bivf\b|psych|mental|"
+    r"mind|neuro|cancer|onco|ha?ema|allerg|asthma|\blungs?\b|respirat|\bchest\b|endocrin|rheumat|radiolog|"
     r"imaging|diagnostic|\blab(s|oratory)?\b|specialist|hospital|polyclinic|nursing|hospice|rehab|pharmac|counsel|"
     r"surgeon|surgical|breast|hernia|vascular|vein|plastic|anaesth|wound|speech|sleep|staff clinic|medical cent(re|er) for "
     r"|\bmri\b|ultrasound|ambulance|medical (supplies|equipment|device|board|college)|homeo|ayurved|confinement|"
-    r"foot ?care|massage|wellness spa|insurance|academy|association|society|foundation|temple|church|laundry",
+    r"foot ?care|massage|wellness spa|insurance|academy|association|society|foundation|temple|church|laundry|"
+    # Read off the December 2026 results: surgeons, Chinese medicine, hospital departments, services and lifestyle clinics.
+    r"cardiac|digestive|urohealth|abortion|surgery centre|emergency|urgent care|fever clinic|medical hall|integrative|"
+    r"\(chinese\)|sian chay|thong chai|directive|molnlycke|ask a doctor|assessment|enrichment|student health|home care|"
+    r"health club|clinic things|kinder|babes|clinical services|\b(cgh|skh|nuh|sgh|ttsh|ktph)\b|woodlands health medical|"
+    r"mount elizabeth medical|medicentre|ageless|innerglow|hisential|lifestyle|pulse clinic|hey taylor|novi health|"
+    r"digital health|^(?!dr\+).*paincare",
     re.IGNORECASE,
 )
 # Usually not one, unless the name also says it is a family or general clinic.
 DOUBTFUL = re.compile(
     r"wom[ae]n|\bkids?\b|child|\bbaby|babies|aesthet|\bbeauty\b(?! world)|\bskin|laser|\bhair|slim|screening|"
-    r"\bpain|general surgery|\bheart\b|executive|vaccin|travel clinic|men'?s (health|clinic)|weight|corporate|"
+    r"\bpain\b|p(a)?ediat|acupunct|x-?ray|general surgery|\bheart\b|executive|vaccin|travel clinic|men'?s (health|clinic)|weight|corporate|"
     r"management|headquarters|\bhq\b|office|jobs?\b|training",
     re.IGNORECASE,
 )
-FAMILY_DOCTOR = re.compile(r"family (clinic|medic|doctor|practice|health|physician)|general practi|\bgps?\b|\b24[- ]?h|chas\b", re.IGNORECASE)
+FAMILY_DOCTOR = re.compile(r"family (clinic|medic|doctor|practice|health|physician|(&|and) aesthetic)|^ata medical|general practi|\bgps?\b|\b24[- ]?h|chas\b", re.IGNORECASE)
 MEDICAL_WORD = re.compile(
-    r"clinic|klinik|medical|medic|surgery|healthcare|health ?care|doctors|dispensary|physicians|raffles|parkway|health",
+    r"clinic|klinik|mydoctor|family practice|\bgp\b|medical|medic|surgery|healthcare|health ?care|doctors|dispensary|physicians|raffles|parkway|health",
     re.IGNORECASE,
 )
 PERSON = re.compile(r"\bdrs?\b|\bdoctor\b", re.IGNORECASE)
 CLINIC_TYPES = {"medical_clinic", "doctor", "medical_center", "health", "general_hospital", "hospital", None}
+# A few clinics carry an odd type, so a clear name is enough unless the type is one of another trade.
+OTHER_TRADES = {
+    "dental_clinic", "dentist", "chiropractor", "veterinary_care", "beauty_salon", "spa", "massage", "pharmacy", "drugstore",
+    "physiotherapist", "point_of_interest", "establishment",
+}
+CLEAR_NAME = re.compile(r"clinic (&|and) surgery|medical (clinic|group)|family", re.IGNORECASE)
+# A surgeon's practice ("Tan Surgery"), not a "Clinic & Surgery".
+SURGEON = re.compile(r"^(?!.*(clinic|medical|family|(&|and) surgery)).*\bsurgery\b", re.IGNORECASE)
 CLINIC_SEARCHES = {"family_clinic", "gp_clinic"}
 
 CHAINS = {
-    "FairPrice": r"fair ?price",
+    "FairPrice": r"fair ?price|^ntuc$",
     "Sheng Siong": r"sheng ?siong|昇菘",
     "Giant": r"\bgiant\b",
     "Cold Storage": r"cold ?storage|\bcs fresh\b",
-    "Prime": r"\bprime super ?market",
+    "Prime": r"^prime$|\bprime super ?market",
     "Hao Mart": r"\bhao ?mart\b",
     "U Stars": r"\bu ?-?stars?\b",
     "Ang Mo": r"\bang mo super ?market",
 }
 NOT_THE_SHOP = re.compile(
     r"singapore pools|\batm\b|pharmacy|\bunity\b|car ?park|office|warehouse|distribution|logistic|bus stop|xpress|cheers|"
-    r"food ?(fare|court)|kopitiam|locker|collection|headquarter|trading|self[- ]checkout",
+    r"food ?(fare|court)|kopitiam|locker|collection|headquarter|trading|\bsoy\b|self[- ]checkout",
     re.IGNORECASE,
 )
+# Company premises listed as shops.
+NOT_A_SHOP_STREET = re.compile(r"defu lane|mandai link", re.IGNORECASE)
 SAME_CHAIN_METRES = 150
 SAME_SPOT_METRES = 60
 
@@ -103,23 +119,39 @@ def street(address: str) -> str:
     return ""
 
 
+OTHER_SCRIPTS = re.compile(r"[\u0e00-\u0e7f\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af\uff00-\uffef]+")
+KEEP_CAPITALS = {"AMK", "EI", "HMI", "ATA"}
+KEEP_LOWER = {"AND", "OF", "THE"}
+
+
+def _calm(word: re.Match[str]) -> str:
+    text = word[0]
+    if text in KEEP_CAPITALS or (len(text) == 3 and not re.search(r"[AEIOUY]", text)):
+        return text
+    if text in KEEP_LOWER and word.start():
+        return text.lower()
+    return text[0] + text[1:].lower()
+
+
 def tidy_name(name: str) -> str:
-    """The clinic's own name, without slogans, Chinese repeats or shouting."""
-    name = re.split(r"\s*[|｜]\s*|\s+[-–—:]\s+(?=.*\b(?:gp|chas|health screening|24|after hours|clinic near|doctor)\b)", name, flags=re.IGNORECASE)[0]
-    name = re.sub(r"[\u3400-\u9fff\uff00-\uffef]+", " ", name)
-    name = re.sub(r"\bpte\.? ?(ltd|td)\b\.?|\(?\bchas\b( clinic)?\)?", " ", name, flags=re.IGNORECASE)
-    name = re.sub(r"\(\s*\)", " ", name)
-    name = re.sub(r"\s+", " ", name).strip(" ,-–:|.")
-    if name.isupper():
-        name = re.sub(r"[A-Z]+('S\b)?", lambda m: m[0] if len(m[0]) <= 3 and not re.search(r"[AEIOU]", m[0]) else m[0][0] + m[0][1:].lower(), name)
-    return name
+    """The place's own name, without slogans, repeats in other scripts or shouting."""
+    slogan = r"\s*[|｜]\s*|\s+[-–—:]\s+(?=.*\b(?:gp|chas|health screening|24|after hours|clinic near|doctor|open daily)\b)"
+    name = OTHER_SCRIPTS.sub(" ", re.split(slogan, name, flags=re.IGNORECASE)[0])
+    name = re.sub(r"\bpte\.? ?(ltd|td|limited)\b\.?|\(?\bchas\b( clinic)?\)?", " ", name, flags=re.IGNORECASE)
+    if name.count("(") > name.count(")"):
+        name = name[: name.rindex("(")]
+    name = re.sub(r"\s+", " ", re.sub(r"\(\s*\)", " ", name)).strip(" ,-–:|.")
+    return re.sub(r"[A-Z]+('S\b)?", _calm, name) if name.isupper() else name
 
 
 def family_clinic(place: dict[str, Any]) -> bool:
     name = _name(place)
-    if not CLINIC_SEARCHES & set(place.get("groups", ())) or place.get("primaryType") not in CLINIC_TYPES:
+    kind = place.get("primaryType")
+    if not CLINIC_SEARCHES & set(place.get("groups", ())):
         return False
-    if SPECIALIST.search(name) or (DOUBTFUL.search(name) and not FAMILY_DOCTOR.search(name)):
+    if kind not in CLINIC_TYPES and (kind in OTHER_TRADES or not CLEAR_NAME.search(name)):
+        return False
+    if SPECIALIST.search(name) or SURGEON.search(name) or (DOUBTFUL.search(name) and not FAMILY_DOCTOR.search(name)):
         return False
     return bool(MEDICAL_WORD.search(name) or PERSON.search(name))
 
@@ -160,7 +192,7 @@ def supermarkets(places: Iterable[dict[str, Any]]) -> list[GooglePlace]:
     for p in sorted(places, key=lambda p: (len(_name(p)), _name(p), _spot(p))):
         name = _name(p)
         brand = chain(name)
-        if not brand or "supermarket" not in p.get("groups", ()) or NOT_THE_SHOP.search(name) or not _in_singapore(p):
+        if not brand or "supermarket" not in p.get("groups", ()) or NOT_THE_SHOP.search(name) or NOT_A_SHOP_STREET.search(p.get("formattedAddress", "")) or not _in_singapore(p):
             continue
         if p.get("businessStatus", "OPERATIONAL") != "OPERATIONAL" or not {"supermarket", "hypermarket", "grocery_store"} & {p.get("primaryType"), *p.get("types", ())}:
             continue
@@ -170,18 +202,13 @@ def supermarkets(places: Iterable[dict[str, Any]]) -> list[GooglePlace]:
     return kept
 
 
-def closed_supermarkets(places: Iterable[dict[str, Any]]) -> list[tuple[str, tuple[float, float]]]:
-    return [(_name(p), _spot(p)) for p in places if "supermarket" in p.get("groups", ()) and p.get("businessStatus", "").startswith("CLOSED")]
-
-
 def merge(ours: list[Any], raw: list[dict[str, Any]], make: Callable[[GooglePlace], Any]) -> tuple[list[Any], dict[str, list[str]]]:
     """Our places with Google's clinics and main-chain supermarkets, and what changed.
 
     ``ours`` are objects with ``name``, ``kind`` and ``centre``; ``make`` builds one from a Google place.
     """
     google_clinics, google_shops = clinics(raw), supermarkets(raw)
-    closed = closed_supermarkets(raw)
-    changes: dict[str, list[str]] = {"clinics removed": [], "shops replaced": [], "shops closed": [], "shops added": []}
+    changes: dict[str, list[str]] = {"clinics removed": [], "shops replaced": [], "shops added": []}
     kept: list[Any] = []
     for place in ours:
         if place.kind == "Clinic":
@@ -194,10 +221,6 @@ def merge(ours: list[Any], raw: list[dict[str, Any]], make: Callable[[GooglePlac
             same_brand = any(chain(shop.name) == brand and metres(shop.centre, place.centre) <= SAME_CHAIN_METRES for shop in google_shops)
             if brand and here and not same_brand:
                 changes["shops replaced"].append(f"{place.name} -> {here[0].name}")
-                continue
-            words = _words(place.name)
-            if not same_brand and any(metres(spot, place.centre) <= SAME_CHAIN_METRES and words & _words(name) for name, spot in closed):
-                changes["shops closed"].append(place.name)
                 continue
         kept.append(place)
     shops = [place for place in kept if place.kind == "Supermarket"]

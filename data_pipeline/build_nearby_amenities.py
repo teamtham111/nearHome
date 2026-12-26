@@ -173,6 +173,8 @@ def read_osm(path: str) -> tuple[list[Place], np.ndarray, csr_matrix]:
         if kind == "Polyclinic":  # "Kallang Polyclinic And Long Term Care"
             name = re.split(r"(?<=polyclinic)\b", name, flags=re.IGNORECASE)[0]
         centre = (sum(p[0] for p in outline) / len(outline), sum(p[1] for p in outline) / len(outline))
+        if centre[0] > 1.456 and centre[1] < 103.8:  # Johor Bahru
+            continue
         detail = re.sub(r"^\d+[A-Z]?\s+", "", tags.get("addr:street", "").split(",")[0].strip())
         if group == "parks":
             if len(outline) < 3 or (size := square_metres(outline)) < MIN_PARK_SQM:
