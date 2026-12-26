@@ -213,7 +213,7 @@ export class FlatMap {
     for (const layer of ["routes", "routes-edge"]) {
       map.setPaintProperty(layer, "line-offset", picture.apart ? byZoom(9, shift(2.6), 13.5, shift(4.6), 16, shift(6.6)) : byZoom(11, 0, 13.5, shift(3), 16, shift(6.4)));
     }
-    map.setLayoutProperty("tags", "text-max-width", small ? (picture.room === "tags" ? 6 : 8) : picture.room === "lines" ? 10 : 14);
+    map.setLayoutProperty("tags", "text-max-width", small ? (picture.room === "tags" || picture.room === "areas" ? 6 : 8) : picture.room === "lines" ? 10 : 14);
     if (small) map.setLayoutProperty("tags", "text-variable-anchor", ["bottom", "top", "left", "right", "bottom-left", "bottom-right", "top-left", "top-right"]);
     const all = [home, ...picture.fit, ...circles.flat()];
     const lons = all.map(([lon]) => lon);
