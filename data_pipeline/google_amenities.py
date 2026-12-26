@@ -40,7 +40,7 @@ SPECIALIST = re.compile(
     r"\(chinese\)|sian chay|thong chai|directive|molnlycke|ask a doctor|assessment|enrichment|student health|home care|"
     r"health club|clinic things|kinder|babes|clinical services|\b(cgh|skh|nuh|sgh|ttsh|ktph)\b|woodlands health medical|"
     r"mount elizabeth medical|medicentre|ageless|innerglow|hisential|lifestyle|pulse clinic|hey taylor|novi health|"
-    r"digital health|^(?!dr\+).*paincare",
+    r"digital health|college of|^(?!dr\+).*paincare",
     re.IGNORECASE,
 )
 # Usually not one, unless the name also says it is a family or general clinic.
@@ -65,6 +65,12 @@ OTHER_TRADES = {
 CLEAR_NAME = re.compile(r"clinic (&|and) surgery|medical (clinic|group)|family", re.IGNORECASE)
 # A surgeon's practice ("Tan Surgery"), not a "Clinic & Surgery".
 SURGEON = re.compile(r"^(?!.*(clinic|medical|family|(&|and) surgery)).*\bsurgery\b", re.IGNORECASE)
+# Family doctors the rules above miss, checked by hand in December 2026.
+CHECKED = re.compile(
+    r"^(our bukit timah family clinic|soh well clinic|everest medical clinic|i-health medical clinic|medihealth clinic|"
+    r"phoenix medical group|looi surgery|cavenagh medical clinic)",
+    re.IGNORECASE,
+)
 CLINIC_SEARCHES = {"family_clinic", "gp_clinic"}
 
 CHAINS = {
@@ -112,7 +118,7 @@ def _in_singapore(place: dict[str, Any]) -> bool:
 
 def street(address: str) -> str:
     """"Blk 47 Lor 6 Toa Payoh, #01-138, Singapore 310047" -> "Lor 6 Toa Payoh"."""
-    for part in address.split(","):
+    for part in re.sub(r"\(?\bS(ingapore)?\b\)?\s*\d{6}\b", "", address).split(","):
         part = re.sub(r"^\s*(blk|block)?\s*\d+[A-Za-z]?(?:[-/]\d+[A-Za-z]?)?\s+", "", part, flags=re.IGNORECASE).strip()
         if len(part) < 60 and re.search(r"[A-Za-z]{3}", part) and not re.search(r"#|https?:|singapore|^\s*(level|unit|blk|block)\b", part, re.IGNORECASE):
             return part
@@ -120,7 +126,7 @@ def street(address: str) -> str:
 
 
 OTHER_SCRIPTS = re.compile(r"[\u0e00-\u0e7f\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af\uff00-\uffef]+")
-KEEP_CAPITALS = {"AMK", "EI", "HMI", "ATA"}
+KEEP_CAPITALS = {"AMK", "GP", "EI", "HMI", "ATA"}
 KEEP_LOWER = {"AND", "OF", "THE"}
 
 
@@ -137,7 +143,7 @@ def tidy_name(name: str) -> str:
     """The place's own name, without slogans, repeats in other scripts or shouting."""
     slogan = r"\s*[|｜]\s*|\s+[-–—:]\s+(?=.*\b(?:gp|chas|health screening|24|after hours|clinic near|doctor|open daily)\b)"
     name = OTHER_SCRIPTS.sub(" ", re.split(slogan, name, flags=re.IGNORECASE)[0])
-    name = re.sub(r"\bpte\.? ?(ltd|td|limited)\b\.?|\(?\bchas\b( clinic)?\)?", " ", name, flags=re.IGNORECASE)
+    name = re.sub(r"\bpte\.? ?(ltd|td|limited)\b\.?|\([^()]*\bchas\b[^()]*\)|\bchas\b( clinic)?", " ", name, flags=re.IGNORECASE)
     if name.count("(") > name.count(")"):
         name = name[: name.rindex("(")]
     name = re.sub(r"\s+", " ", re.sub(r"\(\s*\)", " ", name)).strip(" ,-–:|.")
@@ -149,6 +155,8 @@ def family_clinic(place: dict[str, Any]) -> bool:
     kind = place.get("primaryType")
     if not CLINIC_SEARCHES & set(place.get("groups", ())):
         return False
+    if CHECKED.search(name):
+        return True
     if kind not in CLINIC_TYPES and (kind in OTHER_TRADES or not CLEAR_NAME.search(name)):
         return False
     if SPECIALIST.search(name) or SURGEON.search(name) or (DOUBTFUL.search(name) and not FAMILY_DOCTOR.search(name)):

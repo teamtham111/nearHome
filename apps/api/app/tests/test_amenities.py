@@ -59,6 +59,7 @@ def _google(
         "MyDoctor@Balestier",
         "JR Family Clinic and Acupuncture Centre",
         "Goodhealth Medical & Surgery",
+        "Looi Surgery Pte Ltd",
     ],
 )
 def test_family_doctors_are_kept(name: str) -> None:
@@ -83,6 +84,7 @@ def test_family_doctors_are_kept(name: str) -> None:
         "CGH Medical Centre",
         "Gibson Medical Hall",
         "Singapore Paincare Center",
+        "College Of Family Physicians Singapore",
     ],
 )
 def test_other_places_are_dropped(name: str) -> None:
@@ -116,6 +118,8 @@ def test_names_and_streets_are_tidied() -> None:
     assert tidy_name("I-Health Medical Clinic - after hours GP clinic") == "I-Health Medical Clinic"
     assert tidy_name("MY FAMILY CLINIC (ST GEORGE)") == "My Family Clinic (St George)"
     assert tidy_name("Digital Clinic (Holland Village MRT | Teleconsult)") == "Digital Clinic"
+    assert tidy_name("THK Family Clinic (CHAS, HSG accredited, On-site X-ray)") == "THK Family Clinic"
+    assert street("Blk 283 Bishan Street 22 (S)570283") == "Bishan Street 22"
     assert tidy_name("FairPrice Finest 职总平价") == "FairPrice Finest"
     assert street("https://maps.app.goo.gl/8x, BLK 51 Lor 6 Toa Payoh, #01-86, Singapore 310051") == "Lor 6 Toa Payoh"
 
