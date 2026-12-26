@@ -10,8 +10,9 @@ and briefly describes the files or behavior changed.
 - Train accessibility: choose rides of up to 15, 30 or 45 min. A key on the map
   and an "i" explain the coloured and faded stations. Blocks are still ranked on
   30 min.
-- Investment potential says up front that it starts from our fair price
-  estimate, not the asking price, and shows that estimate for each flat.
+- Investment potential says that the percentage comes only from the market and
+  the lease, and that dollar amounts start from our fair price estimate, not the
+  asking price. Each flat shows that estimate.
 - On the map, the usual drive to a major road is dark green and the backup blue.
 
 ## 2026-12-26 12:25:00 +08:00 (Asia/Singapore)
