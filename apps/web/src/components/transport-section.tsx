@@ -47,7 +47,7 @@ const DIRECT_INFO = (
   <p>We only consider bus stops within a 10-minute walk. We then map where every bus from those stops goes, and count the towns you can reach in the time you choose.</p>
 );
 const CHANGE_INFO = (
-  <p>We only consider bus stops within a 10-minute walk. We then map where every bus from those stops goes, and where you can get to by changing to one more bus on the way. We count all the towns you can reach in the time you choose, including those on a direct bus.</p>
+  <p>We only consider bus stops within a 10-minute walk. We then map where every bus from those stops goes, and where you can get to by <mark>changing to one more bus on the way</mark>. We count all the towns you can reach in the time you choose, including those on a direct bus.</p>
 );
 const TRAIN_INFO = (
   <div>
