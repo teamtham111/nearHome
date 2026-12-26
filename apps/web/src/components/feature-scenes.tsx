@@ -96,7 +96,7 @@ function Scene({ label, height, captions, children }: { label: string; height: n
   );
 }
 
-const AREAS: Array<[number, number]> = [[204, 20], [240, 14], [276, 18], [310, 34], [338, 62], [332, 96], [298, 118], [256, 130]];
+const AREAS: Array<[number, number]> = [[204, 20], [240, 14], [276, 18], [310, 34], [338, 62], [332, 96], [298, 118], [256, 130], [212, 136]];
 
 /** Walk to the bus or the MRT, then see how far each one goes. */
 export function TransportScene({ areas, stations }: { areas: number; stations: number }) {
@@ -105,7 +105,7 @@ export function TransportScene({ areas, stations }: { areas: number; stations: n
   const secondLine = Math.min(12, stations - firstLine);
   return (
     <Scene
-      label={`Walk from the flat to the bus stop or the MRT. ${shown.length} bus corridors lead to ${shown.length} areas, and trains reach ${stations} stations within 30 minutes.`}
+      label={`Walk from the flat to the bus stop or the MRT. ${areas} bus corridors lead to ${areas} areas, and trains reach ${stations} stations within 30 minutes.`}
       height={242}
       captions={[{ text: "Walk and wait", color: INK, delay: 0.3 }, { text: "Bus corridors, one area each", color: TEAL, delay: 2.1 }, { text: "Trains, within 30 min", color: PINE, delay: 4.5 }]}
     >

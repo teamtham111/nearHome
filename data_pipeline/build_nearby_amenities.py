@@ -55,7 +55,7 @@ NOT_WALKABLE = {
 # current list of hospitals (checked December 2026).
 NOT_A_HOSPITAL = re.compile(r"nursing|veterinary|animal|\bvet\b|testing|dialysis|eastern general|bright vision|west point", re.IGNORECASE)
 NOT_A_CLINIC = re.compile(r"dental|dentist|\bvet\b|veterinary|animal|aesthetic|\btcm\b|chinese medic|physio|osteopath|chiropract|nursing", re.IGNORECASE)
-NOT_A_PARK = re.compile(r"lawn|playground|\bpcn\b|park connector|dog run|car ?park", re.IGNORECASE)
+NOT_A_PARK = re.compile(r"lawn|playground|\bpcn\b|park connector|dog run|car ?park|domain of the istana", re.IGNORECASE)
 SCHOOL_LEVELS = {
     "PRIMARY": "Primary",
     "JUNIOR COLLEGE": "Junior college",

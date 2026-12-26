@@ -3,6 +3,25 @@
 Project changes are recorded newest first. Each entry uses the local timestamp
 and briefly describes the files or behavior changed.
 
+## 2026-12-26 11:30:38 +08:00 (Asia/Singapore)
+
+- The comparison page now has a map in every section, with the flats as cards
+  along the top. Choosing a flat opens its full list beside one map, in every
+  section. It works for two, three or four flats.
+- Fair price: every similar sale in one list, on a 3D map that shows the floors
+  each one sold on. If the flat's floor is blank, its whole block is marked.
+- Public transport: the nearest stops, direct buses, areas reachable with one
+  bus change, a train map of the whole network, and the backup stop. Driving:
+  the nearest major road, the morning peak and a different route.
+- Nearby amenities covers shopping, healthcare and parks, by walking, public
+  transport or driving. Schools have their own section, with rings at 1 km and
+  2 km. The private Istana grounds are no longer listed as a park.
+- The maps come from our own files (`apps/web/public/map-tiles/` and
+  `apps/web/src/data/map-network.json`), built by
+  `data_pipeline/build_map_tiles.py` and `build_comparison_maps.py`. No map
+  provider is called and no ranking changes. OneMap's map pictures are gone.
+- The sample comparison uses real buses, roads, schools and places.
+
 ## 2026-12-26 00:40:00 +08:00 (Asia/Singapore)
 
 - The comparison page has a new "Nearby amenities" section. For each flat it

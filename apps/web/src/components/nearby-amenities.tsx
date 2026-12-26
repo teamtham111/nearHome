@@ -1,153 +1,115 @@
 "use client";
 
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { GraduationCap, ShoppingBag, Stethoscope, Trees, type LucideIcon } from "lucide-react";
-import { useMemo, useState } from "react";
+import { BusFront, CarFront, Footprints, ShoppingBag, Stethoscope, Trees, type LucideIcon } from "lucide-react";
+import { useMemo, useRef, useState } from "react";
 
-import { AMENITY_GROUPS, MAP_HEIGHT, MAP_WIDTH, distanceText, fetchAmenities, mapView, type AmenityGroup, type FlatAmenities } from "@/lib/nearby-amenities";
+import { StreetMap, useNearView } from "@/components/map-stage";
+import { FlatCards, Item, ListAndMap, MapWaiting, MeasureButtons, SectionShell, usePick, type MapFlat, type OpenFlat } from "@/components/map-section";
+import { tonesFor } from "@/components/result-cards";
+import type { Picture } from "@/lib/maps/flat-map";
+import { PINE } from "@/lib/maps/map-style";
+import { AMENITY_GROUPS, MODE_LIMITS, TRAVEL_MODES, distanceText, fetchAmenities, type Amenity, type AmenityGroup, type FlatAmenities, type TravelMode } from "@/lib/nearby-amenities";
+import { decodeLine } from "@/lib/polyline";
 
-const LABELS: Record<AmenityGroup, { tab: string; one: string; many: string; Icon: LucideIcon }> = {
-  schools: { tab: "Schools", one: "school", many: "schools", Icon: GraduationCap },
-  shopping: { tab: "Shopping", one: "supermarket or mall", many: "supermarkets and malls", Icon: ShoppingBag },
-  healthcare: { tab: "Healthcare", one: "clinic or hospital", many: "clinics and hospitals", Icon: Stethoscope },
-  parks: { tab: "Parks", one: "park", many: "parks", Icon: Trees },
+const GROUPS: Record<AmenityGroup, { tab: string; one: string; many: string; colour: string; Icon: LucideIcon }> = {
+  shopping: { tab: "Shopping", one: "supermarket or mall", many: "supermarkets and malls", colour: "#b0501a", Icon: ShoppingBag },
+  healthcare: { tab: "Healthcare", one: "clinic or hospital", many: "clinics and hospitals", colour: "#8a3a72", Icon: Stethoscope },
+  parks: { tab: "Parks", one: "park", many: "parks", colour: "#3d7a34", Icon: Trees },
 };
+const MODES: Record<TravelMode, { name: string; within: string; Icon: LucideIcon }> = {
+  walk: { name: "Walking", within: "a 15 min walk", Icon: Footprints },
+  transit: { name: "Public transport", within: "30 min by public transport", Icon: BusFront },
+  drive: { name: "Driving", within: "a 15 min drive", Icon: CarFront },
+};
+const LEG_COLOURS = { bus: "#1f5fbf", train: "#8a2fb0", drive: PINE, walk: PINE };
 
-const percent = (value: number, whole: number) => `${(value / whole) * 100}%`;
+const count = (group: AmenityGroup, within: number) => `${within.toLocaleString("en-SG")} ${within === 1 ? GROUPS[group].one : GROUPS[group].many}`;
 
-function FlatMap({ name, amenities, group, selected, onSelect }: {
-  name: string;
-  amenities: FlatAmenities;
-  group: AmenityGroup;
-  selected: number | null;
-  onSelect: (index: number) => void;
-}) {
-  const { nearest } = amenities.groups[group];
-  const view = useMemo(() => mapView(amenities.at, nearest.map((place) => place.at)), [amenities.at, nearest]);
-  return (
-    <div className="nh-na-map" role="group" aria-label={`Map of ${LABELS[group].many} near ${name}`}>
-      <div className="nh-na-tiles" aria-hidden="true">
-        {view.tiles.map((tile) => (
-          // Map tiles are already the right size, so next/image has nothing to do.
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
-            key={`${tile.z}/${tile.x}/${tile.y}`}
-            src={`https://www.onemap.gov.sg/maps/tiles/Grey_HD/${tile.z}/${tile.x}/${tile.y}.png`}
-            alt=""
-            loading="lazy"
-            style={{ left: percent(tile.left, MAP_WIDTH), top: percent(tile.top, MAP_HEIGHT), width: percent(tile.size, MAP_WIDTH), height: percent(tile.size, MAP_HEIGHT) }}
-          />
-        ))}
-      </div>
-      <span className="nh-na-home" style={{ left: percent(view.home[0], MAP_WIDTH), top: percent(view.home[1], MAP_HEIGHT) }}>
-        <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 1.5 1.5 7.3h1.8V14h3.4v-3.8h2.6V14h3.4V7.3h1.8z" /></svg>
-        <span className="sr-only">{name}</span>
-      </span>
-      {view.pins.map(([x, y], index) => (
-        <button
-          key={index}
-          type="button"
-          className={selected === index ? "nh-na-pin is-on" : "nh-na-pin"}
-          aria-label={`${index + 1}. ${nearest[index].name}`}
-          aria-pressed={selected === index}
-          style={{ left: percent(x, MAP_WIDTH), top: percent(y, MAP_HEIGHT) }}
-          onClick={() => onSelect(index)}
-        >
-          {index + 1}
-        </button>
-      ))}
-      <span className="nh-na-credit">
-        {/* OneMap requires its logo and this wording wherever its map is shown. */}
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src="https://www.onemap.gov.sg/web-assets/images/logo/om_logo.png" alt="" width={16} height={16} />
-        <a href="https://www.onemap.gov.sg/" target="_blank" rel="noopener noreferrer">OneMap</a> © contributors | <a href="https://www.sla.gov.sg/" target="_blank" rel="noopener noreferrer">Singapore Land Authority</a>
-      </span>
-    </div>
-  );
+function amenityPicture(flat: FlatAmenities, group: AmenityGroup, picked: number | null): Picture {
+  const { list, all } = flat.groups[group];
+  const { colour } = GROUPS[group];
+  const place = picked === null ? null : list[picked];
+  const legs = (place?.legs ?? []).map((leg) => ({ ...leg, points: decodeLine(leg.line) }));
+  return {
+    home: flat.at, room: "pins",
+    fit: legs.length ? legs.flatMap((leg) => leg.points) : list.map((item) => item.at),
+    dots: all ? decodeLine(all).map((at) => ({ at, colour })) : [],
+    pins: list.map((item, index) => ({ at: item.at, text: String(index + 1), colour, on: index === picked })),
+    routes: legs.filter((leg) => leg.kind !== "walk").map((leg) => ({ line: leg.points, colour: LEG_COLOURS[leg.kind] })),
+    // On foot the exact path isn't kept, so the line is straight.
+    walks: legs.length ? legs.filter((leg) => leg.kind === "walk").map((leg) => ({ line: leg.points, colour: PINE })) : place ? [{ line: [flat.at, place.at], colour }] : [],
+  };
 }
 
-function Flat({ name, amenities, group }: { name: string; amenities: FlatAmenities | null; group: AmenityGroup }) {
-  const [selected, setSelected] = useState<number | null>(null);
-  if (!amenities) {
-    return (
-      <div className="nh-na-flat">
-        <h4>{name}</h4>
-        <p className="nh-cp-note">We couldn&apos;t find this block, so the places near it can&apos;t be shown.</p>
-      </div>
-    );
-  }
-  const { within, nearest } = amenities.groups[group];
-  const toggle = (index: number) => setSelected((current) => (current === index ? null : index));
-  return (
-    <div className="nh-na-flat">
-      <h4>{name}</h4>
-      <p className="nh-na-count"><strong>{within}</strong> {within === 1 ? LABELS[group].one : LABELS[group].many} within a 15 min walk</p>
-      <FlatMap name={name} amenities={amenities} group={group} selected={selected} onSelect={toggle} />
-      {nearest.length === 0 ? (
-        <p className="nh-cp-note">None within a 35 min walk.</p>
-      ) : (
-        <ol className="nh-na-list" aria-label={`Nearest ${LABELS[group].many} to ${name}`}>
-          {nearest.map((place, index) => (
-            <li key={`${place.name}-${place.at.join()}`}>
-              <button type="button" className={selected === index ? "is-on" : undefined} aria-pressed={selected === index} onClick={() => toggle(index)}>
-                <span className="nh-na-number" aria-hidden="true">{index + 1}</span>
-                <span><b>{place.name}</b><small>{[place.kind, place.detail].filter(Boolean).join(" · ")}</small></span>
-                <span className="nh-na-walk"><b>{place.minutes} min</b><small>{distanceText(place.metres)}</small></span>
-              </button>
-            </li>
-          ))}
-        </ol>
-      )}
-    </div>
-  );
-}
+const how = (place: Amenity) => (place.metres !== undefined ? distanceText(place.metres) : place.legs?.some((leg) => leg.kind === "drive") ? "by car" : place.legs?.some((leg) => leg.kind === "train") ? "by train" : place.legs?.some((leg) => leg.kind === "bus") ? "by bus" : "on foot");
+const sentence = (text: string) => text[0].toUpperCase() + text.slice(1);
 
-/** Schools, shops, healthcare and parks near each flat: a map and a list per flat, next to each other. */
-export function NearbyAmenities({ flats }: { flats: Array<{ id: string; name: string; address: string }> }) {
-  const [group, setGroup] = useState<AmenityGroup>("shopping");
+/** The places each flat can get to. Everything on the page that asks for the same flats and way of travelling shares one request. */
+export function useAmenities(flats: MapFlat[], mode: TravelMode, enabled: boolean) {
   const addresses = flats.map((flat) => flat.address);
-  const { data, isError, refetch } = useQuery({
-    queryKey: ["nearby-amenities", addresses],
-    queryFn: ({ signal }) => fetchAmenities(addresses, signal),
-    staleTime: Infinity,
-    placeholderData: keepPreviousData,
+  return useQuery({
+    queryKey: ["nearby-amenities", mode, addresses],
+    queryFn: async ({ signal }) => ({ mode, ...(await fetchAmenities(addresses, mode, signal)) }),
+    enabled, staleTime: Infinity, placeholderData: keepPreviousData,
   });
+}
+
+/** Shops, healthcare and parks each flat can get to on foot, by public transport or by car. */
+export function NearbyAmenities({ flats, open, onOpen }: OpenFlat & { flats: MapFlat[] }) {
+  const section = useRef<HTMLElement>(null);
+  const near = useNearView(section);
+  const [group, setGroup] = useState<AmenityGroup>("shopping");
+  const [mode, setMode] = useState<TravelMode>("walk");
+  const [picked, pick] = usePick<number>(`${mode} ${group} ${open}`);
+  const query = useAmenities(flats, mode, near);
+  const { data, isPlaceholderData: changing } = query;
+  // Until the new way of travelling has loaded, everything still describes the old one.
+  const shownMode = data?.mode ?? mode;
+  const flat = data?.flats[open] ?? null;
+  const picture = useMemo(() => flat && amenityPicture(flat, group, changing ? null : picked), [flat, group, picked, changing]);
+  const within = flats.map((_, index) => data?.flats[index]?.groups[group].within ?? null);
+  const tones = tonesFor(within, true);
+  const list = flat?.groups[group].list ?? [];
+  const place = picked === null || changing ? null : list[picked];
   return (
-    <section id="sec-amenities" data-demo-id="comparison-amenities" className="nh-card nh-rc-card" aria-labelledby="amenities-heading">
-      <h3 id="amenities-heading" className="nh-rc-title">Nearby amenities</h3>
-      <p className="nh-rc-intro">The nearest places you can walk to from each flat. Tap a place to find it on the map.</p>
-      {isError ? (
-        <p className="nh-cp-note" role="alert">
-          The nearby places could not be loaded. <button type="button" className="font-semibold text-teal-700 hover:underline" onClick={() => refetch()}>Try again</button>
-        </p>
-      ) : (
-        <>
-          <div className="nh-na-groups" role="group" aria-label="Type of place">
-            {AMENITY_GROUPS.map((key) => {
-              const { tab, Icon } = LABELS[key];
-              return (
-                <button key={key} type="button" className={`nh-na-${key}`} aria-pressed={key === group} onClick={() => setGroup(key)}>
-                  <Icon size={18} aria-hidden="true" />{tab}
-                </button>
-              );
-            })}
-          </div>
-          {!data ? (
-            <p className="nh-cp-note" role="status">Finding places nearby…</p>
-          ) : (
-            <div className={`nh-na-flats nh-na-${group}`}>
-              {/* The key drops the highlighted place when the type of place changes. */}
-              {flats.map((flat, index) => <Flat key={`${flat.id}-${group}`} name={flat.name} amenities={data.flats[index] ?? null} group={group} />)}
-            </div>
-          )}
-          <p className="nh-cp-note">
-            Up to six nearest places are listed. Walking times are estimates along mapped paths. {group === "healthcare" && "Some clinics may be missing, moved or closed. "}
-            {group === "schools"
-              ? <>Schools: MOE, under the <a className="underline" href="https://data.gov.sg/open-data-licence" target="_blank" rel="noopener noreferrer">Open Data Licence</a>. Paths</>
-              : "Places and paths"}: © <a className="underline" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap contributors</a>.
-          </p>
-        </>
-      )}
-    </section>
+    <SectionShell id="sec-amenities" demoId="comparison-amenities" title="Nearby amenities" intro="What you can get to from each flat. Choose how you would travel." sectionRef={section}>
+      <div className="nh-mp-travel" role="group" aria-label="How you would get there">
+        {TRAVEL_MODES.map((key) => {
+          const { name, Icon } = MODES[key];
+          return <button key={key} type="button" aria-pressed={key === mode} onClick={() => setMode(key)}><Icon size={24} aria-hidden="true" /><span>{name}<small>up to {MODE_LIMITS[key]} min</small></span></button>;
+        })}
+      </div>
+      <MeasureButtons label="Type of place" value={group} onChange={setGroup} options={AMENITY_GROUPS.map((key) => { const { tab, Icon } = GROUPS[key]; return { key, text: tab, icon: <Icon size={18} aria-hidden="true" /> }; })} />
+      <h4 className="nh-mp-heading">{GROUPS[group].tab} within {MODES[shownMode].within}{changing && <span role="status"> (finding places…)</span>}</h4>
+      <FlatCards
+        flats={flats} open={open} onOpen={onOpen}
+        card={(index) => {
+          const found = data?.flats[index]?.groups[group];
+          return { value: found ? found.within.toLocaleString("en-SG") : "—", tone: tones[index], below: <small>{found ? `${found.within === 1 ? GROUPS[group].one : GROUPS[group].many}${found.list[0] ? `. Nearest ${found.list[0].minutes} min` : ""}` : data ? "Block not found" : "Finding places…"}</small> };
+        }}
+      />
+      <ListAndMap
+        list={flat && {
+          title: `${flats[open].name}: ${shownMode === "walk" ? "the nearest, closest first" : "the closest of each type"}`,
+          body: list.length === 0 ? <p className="nh-mp-hint">None within {shownMode === "walk" ? "a 35 min walk" : MODES[shownMode].within}.</p> : (
+            <ol className="nh-mp-items">
+              {list.map((item, index) => <Item key={`${item.name}-${item.at.join()}`} mark={index + 1} colour={GROUPS[group].colour} title={item.name} note={[item.kind, item.detail].filter(Boolean).join(", ")} value={`${item.minutes} min`} valueNote={how(item)} on={picked === index} onPick={() => pick(index)} />)}
+            </ol>
+          ),
+        }}
+        map={flat && picture ? <StreetMap picture={picture} onPin={pick} /> : <MapWaiting query={query} found={Boolean(flat)} />}
+        caption={flat && (place ? (
+          place.metres !== undefined ? <><b>{place.name}</b>, {place.minutes} min walk ({distanceText(place.metres)}).</>
+            : shownMode === "drive" ? <><b>{place.name}</b>, about {place.minutes} min by car, before parking.</>
+              : <><b>{place.name}</b>, about {place.minutes} min door to door. {sentence((place.legs ?? []).map((leg) => leg.text).join(", "))}.</>
+        ) : shownMode === "walk" ? <><b>{count(group, flat.groups[group].within)}</b> within {MODES.walk.within}. {flat.groups[group].within > list.length ? `The nearest ${list.length} are numbered.` : flat.groups[group].within === 0 && list.length > 0 && "The nearest ones are numbered."}</>
+          : <><b>{count(group, flat.groups[group].within)}</b> within {MODES[shownMode].within}. Each dot is one. {list.length > 0 && "The numbered ones are in the list. Tap one to see the way there."}</>)}
+      />
+      <p className="nh-cp-note">
+        {shownMode === "walk" ? "Walking times are estimates along mapped paths." : shownMode === "transit" ? "Times are estimates: the walk, half the time between buses, and the ride, with at most one bus to a station." : "Drive times are estimates without traffic or parking."}
+        {group === "healthcare" && " Some clinics may be missing, moved or closed."} Places and roads: © <a className="underline" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap contributors</a>.{shownMode === "transit" && " Buses and trains: LTA DataMall."}
+      </p>
+    </SectionShell>
   );
 }

@@ -8,7 +8,7 @@ import { useStartComparison } from "@/lib/use-start-comparison";
 
 // The two sample flats, shown as the real comparison page.
 // Prices, sizes and leases come from the listings and HDB resale records in
-// demo/fixtures.ts; transport, driving and school figures are illustrative.
+// demo/fixtures.ts; rankings, peak delays and trip times are illustrative.
 export function SampleComparison() {
   const { comparison, session } = useMemo(() => buildResultsPreview("BOTH"), []);
   const data = useMemo(() => ({ ...comparison, demo_mode: false }), [comparison]);
@@ -27,7 +27,7 @@ export function SampleComparison() {
         {error && <p className="nh-landing-error" role="alert">{error}</p>}
         <ComparisonView data={data} session={session} />
         <p className="nh-v2-footnote">
-          Prices, floor areas and leases come from the listings, and the fair price estimate from HDB resale records. The buses and trains under Check a place use real routes. Other transport, driving and school figures here are illustrative.
+          Prices, floor areas and leases come from the listings, and the fair price estimate from HDB resale records. The maps use real buses, trains, roads, schools and places. The &ldquo;Top X%&rdquo; rankings, peak delays and trip times here are illustrative.
         </p>
       </section>
     </div>

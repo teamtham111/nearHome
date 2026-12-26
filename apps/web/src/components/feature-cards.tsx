@@ -147,7 +147,7 @@ export function FeatureCards() {
         </FeatureCard>
         <FeatureCard
           title="Driving"
-          intro="How quickly you can get out of the estate and onto a major road, on a normal day, at the morning peak, and when your usual road is blocked."
+          intro="How quickly you can get out of the estate and onto a major road, on a normal day, at the morning peak, and by a different route."
           note="Timed along real routes. Being close to a road doesn’t count if there’s no way on."
         >
           {() => (
@@ -196,7 +196,7 @@ export function FeatureCards() {
           {(playing) => <ValueSample name={flats[0].name} estimate={inputs.estimate!} asking={inputs.asking!} leaseYears={inputs.leaseYears!} playing={playing} />}
         </FeatureCard>
       </div>
-      <p className="nh-v2-footnote">Sample flats: Blk 214 Bishan St 23 and Blk 206 Serangoon Ctrl. Transport and driving figures are illustrative.</p>
+      <p className="nh-v2-footnote">Sample flats: Blk 214 Bishan St 23 and Blk 206 Serangoon Ctrl. Rankings and peak delays are illustrative.</p>
     </section>
   );
 }

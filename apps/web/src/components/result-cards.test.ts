@@ -1,8 +1,6 @@
-import { createElement } from "react";
-import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
-import { BenchmarkCard, TRANSPORT_MEASURES, fairPriceVerdict, groupPct, tonesFor, topBottomLabel } from "@/components/result-cards";
+import { fairPriceVerdict, groupPct, tonesFor, topBottomLabel } from "@/components/result-cards";
 import type { LocationBenchmarks } from "@/lib/api";
 
 describe("topBottomLabel", () => {
@@ -50,17 +48,5 @@ describe("groupPct", () => {
     expect(groupPct(benchmarks, ["a", "b", "c"])).toBe(70);
     expect(groupPct(benchmarks, ["c"])).toBeNull();
     expect(groupPct(undefined, ["a"])).toBeNull();
-  });
-});
-
-describe("BenchmarkCard", () => {
-  it("says so in one line when no flat has a ranking", () => {
-    const card = (names: string[]) => renderToStaticMarkup(createElement(BenchmarkCard, {
-      id: "card", title: "Public transport", intro: "", benchmarks: {}, measures: TRANSPORT_MEASURES,
-      flats: names.map((name) => ({ id: name, name })),
-    }));
-    expect(card(["A", "B"])).toContain("rank these blocks yet.");
-    expect(card(["A"])).toContain("rank this block yet.");
-    expect(card(["A", "B"])).not.toContain("Not ranked yet");
   });
 });

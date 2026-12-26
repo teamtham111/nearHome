@@ -42,14 +42,14 @@ export function MethodologyWalkthrough() {
         <p className="nh-method-question">You pick up to three priorities. Your first counts {pct(PRIORITY_WEIGHTS_BY_RANK[0])}, the second {pct(PRIORITY_WEIGHTS_BY_RANK[1])} and the third {pct(PRIORITY_WEIGHTS_BY_RANK[2])}. Each flat gets a score from 0 to 100 on each priority, and the weighted total picks the best match.</p>
         <p>If two flats are within {TIE_THRESHOLD} points, we say &ldquo;Too close to call&rdquo; instead of naming one. Otherwise the ticks under the best match show which of your priorities it wins outright. On the comparison page you can tap the priority chips to add or remove one, and the best match updates straight away.</p>
         <div className="nh-mw-example" aria-label="Example: three priorities and their weights">
-          {[["Price vs budget", 63, 100], ["Space", 87, 7], ["Public transport", 68, 56]].map(([label, a, b], index) => (
+          {[["Price vs budget", 63, 100], ["Space", 87, 7], ["Public transport", 75, 84]].map(([label, a, b], index) => (
             <div key={String(label)} className="nh-mw-weight">
               <span className="nh-mw-chip"><b>{index + 1}</b>{label}</span>
               <span className="nh-mw-weight-pct">{pct(PRIORITY_WEIGHTS_BY_RANK[index])}</span>
               <span className="nh-mw-weight-scores">Bishan {a} · Serangoon {b}</span>
             </div>
           ))}
-          <p className="nh-mw-total">Weighted total: <b>Bishan 72</b> · Serangoon 59</p>
+          <p className="nh-mw-total">Weighted total: <b>Bishan 74</b> · Serangoon 64</p>
         </div>
       </section>
 
@@ -102,11 +102,11 @@ export function MethodologyWalkthrough() {
         <h2 id="bus-train-heading">Public transport</h2>
         <p className="nh-method-question">Each line is measured for every HDB block in Singapore and ranked on its own. The headline &ldquo;Top X%&rdquo; for public transport is the average of the five.</p>
         <MeasureTable rows={[
-          ["Time to your first train or bus", "walk plus typical wait", "min", "Shorter is better"],
+          ["Walking and waiting time to your quickest bus or train", "walk plus typical wait", "min", "Shorter is better"],
           ["Areas you can reach by direct bus", "different bus corridors", "count", "More is better"],
           ["Areas reachable with one bus change", "extra corridors with one change at the same stop", "count", "More is better"],
           ["Stations within 30 min by train", "", "count", "More is better"],
-          ["Backup route if your usual stop is down", "best route that doesn't share your usual stop or line", "min", "Shorter is better"],
+          ["Walking and waiting time if your usual stop is down", "best route that doesn't share your usual stop or line", "min", "Shorter is better"],
         ]} />
       </section>
 
@@ -115,8 +115,8 @@ export function MethodologyWalkthrough() {
         <p className="nh-method-question">The same Singapore-wide ranking for three driving lines. The green sign shows the expressway you reach first.</p>
         <MeasureTable rows={[
           ["Drive to the nearest major road", "expressway or major road, at a normal hour", "min", "Shorter is better"],
-          ["Extra time at peak", "weekday 8 am compared with 11 am", "min", "Less is better"],
-          ["Backup route if your usual road is blocked", "extra time on the best route that avoids it", "min", "Less is better"],
+          ["Extra time at the morning peak", "weekday 8 am compared with 11 am", "min", "Less is better"],
+          ["Extra time if you take a different route", "the best route that avoids most of the usual one", "min", "Less is better"],
         ]} />
       </section>
 

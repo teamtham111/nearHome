@@ -27,10 +27,10 @@ const money = (value: number) => `$${value.toLocaleString("en-SG")}`;
 
 // Worked example: the same Bishan and Serangoon flats the walkthrough uses.
 const SAMPLE = { askingPrice: 838_000, budget: 900_000, floorAreaSqm: 112, leaseYears: 63 };
-const BISHAN_TRANSPORT_BEATS = [62, 74, 69, 77, 58];
+const BISHAN_TRANSPORT_BEATS = [71, 62, 66, 90, 86];
 const BISHAN_TRANSPORT = BISHAN_TRANSPORT_BEATS.reduce((sum, value) => sum + value, 0) / BISHAN_TRANSPORT_BEATS.length;
 const SAMPLE_GAIN = 16.1;
-const SERANGOON_SCORES = [100, 7, 56];
+const SERANGOON_SCORES = [100, 7, 84];
 
 function Curve({ path, ticks }: { path: string; ticks: Array<[number, string]> }) {
   return (
@@ -210,17 +210,17 @@ export function HowWeCompareRules() {
       <section id="singapore-ranking" className="nh-method-section nh-hw" aria-labelledby="singapore-ranking-heading">
         <h2 id="singapore-ranking-heading">How the Singapore ranking works</h2>
         <p className="nh-method-question">Every HDB block in Singapore is measured once on each public transport and driving line, and then lined up from worst to best. A flat&apos;s place in that line is what &ldquo;Top&rdquo; and &ldquo;Bottom&rdquo; describe.</p>
-        <div className="nh-hw-strip" aria-label="Bishan beats 68% of blocks, so it is Top 32%">
-          <i style={{ left: "68%" }} />
+        <div className="nh-hw-strip" aria-label={`Bishan beats ${BISHAN_TRANSPORT}% of blocks, so it is ${topBottomLabel(BISHAN_TRANSPORT)}`}>
+          <i style={{ left: `${BISHAN_TRANSPORT}%` }} />
           <span className="nh-hw-strip-l">Worst block</span>
-          <span className="nh-hw-strip-m" style={{ left: "68%" }}>Bishan: beats 68%, so {topBottomLabel(68)}</span>
+          <span className="nh-hw-strip-m" style={{ left: `${BISHAN_TRANSPORT}%` }}>Bishan: beats {BISHAN_TRANSPORT}%, so {topBottomLabel(BISHAN_TRANSPORT)}</span>
           <span className="nh-hw-strip-r">Best block</span>
         </div>
         <div className="nh-method-grid">
-          <div className="nh-method-card"><h3>Ties count as not beaten</h3><p>&ldquo;Beats 68%&rdquo; means 68% of blocks did strictly worse. Blocks with the same result aren&apos;t counted as beaten.</p></div>
+          <div className="nh-method-card"><h3>Ties count as not beaten</h3><p>&ldquo;Beats 75%&rdquo; means 75% of blocks did strictly worse. Blocks with the same result aren&apos;t counted as beaten.</p></div>
           <div className="nh-method-card"><h3>Your list doesn&apos;t change it</h3><p>A block is always compared with every HDB block, never with the other flats you paste.</p></div>
           <div className="nh-method-card"><h3>Worst isn&apos;t the same as unavailable</h3><p>If the routes worked but there&apos;s nothing practical (no frequent bus, no station within reach), the block ranks last on that line. If our data or routing failed, the line shows as unavailable and is left out.</p></div>
-          <div className="nh-method-card"><h3>Real minutes on screen</h3><p>Time to your first train or bus, and the backup route, are ranked on an effort figure where walking and waiting weigh more. What you see is the real time: walk plus typical wait.</p></div>
+          <div className="nh-method-card"><h3>Real minutes on screen</h3><p>The walk and wait for your quickest bus or train, and for your backup, are ranked on an effort figure where walking and waiting weigh more. What you see is the real time: walk plus typical wait.</p></div>
         </div>
       </section>
 
@@ -230,11 +230,11 @@ export function HowWeCompareRules() {
 
         <h3 className="nh-hw-sub">Public transport</h3>
         <dl className="nh-method-terms nh-hw-terms">
-          <dt>Time to your first train or bus</dt><dd>The easiest of three ways in: walk to a bus corridor, walk to a station, or take a feeder bus to a station. Typical wait is half the gap between buses at the morning peak.</dd>
+          <dt>Walking and waiting time to your quickest bus or train</dt><dd>The easiest of three ways in: walk to a bus corridor, walk to a station, or take a feeder bus to a station. Typical wait is half the gap between buses at the morning peak.</dd>
           <dt>Areas you can reach by direct bus</dt><dd>Different bus corridors you can ride without changing. A corridor only counts if its buses come at least every 15 minutes at the morning peak.</dd>
           <dt>Areas reachable with one bus change</dt><dd>Extra corridors you reach by changing once at the same stop.</dd>
           <dt>Stations within 30 min by train</dt><dd>MRT and LRT stations you can reach within 30 minutes on the train.</dd>
-          <dt>Backup route if your usual stop is down</dt><dd>The best way in that uses a different stop or station and a different bus corridor or rail line.</dd>
+          <dt>Walking and waiting time if your usual stop is down</dt><dd>The best way in that uses a different stop or station and a different bus corridor or rail line.</dd>
         </dl>
         <details className="nh-method-more">
           <summary>Diagram: what a bus corridor is <span aria-hidden="true">＋</span></summary>
@@ -249,8 +249,8 @@ export function HowWeCompareRules() {
         <h3 className="nh-hw-sub">Driving and road access</h3>
         <dl className="nh-method-terms nh-hw-terms">
           <dt>Drive to the nearest major road</dt><dd>A confirmed drive to a real place where a car can join an expressway or major road, at a normal hour. A road that&apos;s close on the map but can&apos;t be joined doesn&apos;t count.</dd>
-          <dt>Extra time at peak</dt><dd>The same drives at 8 am on a weekday compared with 11 am, using typical traffic.</dd>
-          <dt>Backup route if your usual road is blocked</dt><dd>The extra minutes on the best route that avoids your usual way out.</dd>
+          <dt>Extra time at the morning peak</dt><dd>The same drives at 8 am on a weekday compared with 11 am, using typical traffic.</dd>
+          <dt>Extra time if you take a different route</dt><dd>The extra minutes on the best route that avoids most of the usual one, averaged over drives to the nearest major road, the city centre, Jurong East and Tampines.</dd>
         </dl>
         <details className="nh-method-more">
           <summary>Diagram: why we time the drive, not the distance <span aria-hidden="true">＋</span></summary>

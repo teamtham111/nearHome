@@ -1,51 +1,42 @@
 import { describe, expect, it } from "vitest";
 
 import data from "@/data/nearby-amenities.json";
-import { MAP_HEIGHT, MAP_WIDTH, distanceText, flatAmenities, mapView, type AmenityData } from "@/lib/nearby-amenities";
+import { flatAmenities } from "@/lib/amenity-trips";
+import { AMENITY_GROUPS, MODE_LIMITS, TRAVEL_MODES, distanceText, findBlock, type AmenityData } from "@/lib/nearby-amenities";
 
 const amenities = data as unknown as AmenityData;
+const bishan = findBlock(amenities, "Blk 214 Bishan Street 23, Singapore")!;
 
-describe("flatAmenities", () => {
-  it("lists the nearest places first, by address or postal code", () => {
-    const flat = flatAmenities(amenities, "Blk 214 Bishan Street 23, Singapore");
-    const { nearest, within } = flat!.groups.shopping;
-    expect(nearest).toHaveLength(6);
-    expect(nearest.map((place) => place.metres)).toEqual([...nearest.map((place) => place.metres)].sort((a, b) => a - b));
-    expect(within).toBeGreaterThanOrEqual(nearest.filter((place) => place.minutes <= 15).length);
+describe("findBlock", () => {
+  it("finds a block by address or postal code, and says when it isn't in the register", () => {
     const postal = Object.keys(amenities.postal).find((code) => amenities.postal[code] === "214|BISHAN STREET 23");
-    expect(flatAmenities(amenities, `Somewhere ${postal}`)).toEqual(flat);
-  });
-
-  it("says when a block isn't in the register", () => {
-    expect(flatAmenities(amenities, "1 Nowhere Road")).toBeNull();
+    expect(findBlock(amenities, `Somewhere ${postal}`)).toEqual(bishan);
+    expect(findBlock(amenities, "1 Nowhere Road")).toBeNull();
   });
 });
 
-describe("mapView", () => {
-  const home: [number, number] = [1.35751, 103.8483];
-
-  it("covers the whole map with tiles and keeps every pin on it", () => {
-    const places: Array<[number, number]> = [[1.3506, 103.8487], [1.3507, 103.8488], [1.3506, 103.8487], [1.36, 103.846]];
-    const { tiles, pins, home: at } = mapView(home, places);
-    expect(Math.min(...tiles.map((tile) => tile.left))).toBeLessThanOrEqual(0);
-    expect(Math.min(...tiles.map((tile) => tile.top))).toBeLessThanOrEqual(0);
-    expect(Math.max(...tiles.map((tile) => tile.left + tile.size))).toBeGreaterThanOrEqual(MAP_WIDTH);
-    expect(Math.max(...tiles.map((tile) => tile.top + tile.size))).toBeGreaterThanOrEqual(MAP_HEIGHT);
-    expect(tiles.length).toBeLessThan(20);
-    for (const [x, y] of pins) {
-      expect(x).toBeGreaterThan(0);
-      expect(x).toBeLessThan(MAP_WIDTH);
-      expect(y).toBeGreaterThan(0);
-      expect(y).toBeLessThan(MAP_HEIGHT);
+describe("flatAmenities", () => {
+  it.each(TRAVEL_MODES)("lists places closest first and within the limit, going by %s", (mode) => {
+    const { groups } = flatAmenities(amenities, bishan, mode);
+    for (const group of AMENITY_GROUPS) {
+      const { within, list } = groups[group];
+      const minutes = list.map((place) => place.minutes);
+      expect(list.length).toBeGreaterThan(0);
+      expect(minutes).toEqual([...minutes].sort((a, b) => a - b));
+      expect(within).toBeGreaterThanOrEqual(list.length);
+      expect(Math.max(...minutes)).toBeLessThanOrEqual(MODE_LIMITS[mode]);
     }
-    // Places in the same mall get pins that don't cover each other or the flat.
-    pins.forEach((pin, index) => [at, ...pins.slice(0, index)].forEach((other) => expect(Math.hypot(pin[0] - other[0], pin[1] - other[1])).toBeGreaterThan(24)));
   });
 
-  it("still draws a map when nothing is nearby", () => {
-    const { tiles, pins } = mapView(home, []);
-    expect(tiles.length).toBeGreaterThan(0);
-    expect(pins).toEqual([]);
+  it("reaches more places by public transport than on foot, and says how to get there", () => {
+    const [walk, transit] = (["walk", "transit"] as const).map((mode) => flatAmenities(amenities, bishan, mode).groups.shopping);
+    expect(transit.within).toBeGreaterThan(walk.within);
+    expect(transit.list.some((place) => place.legs?.some((leg) => leg.kind === "bus" || leg.kind === "train"))).toBe(true);
+  });
+
+  it("leaves schools to their own section, and leaves out the private Istana grounds", () => {
+    expect(Object.keys(flatAmenities(amenities, bishan, "walk").groups)).toEqual(["shopping", "healthcare", "parks"]);
+    expect(amenities.places.some((place) => place.name === "Domain of the Istana")).toBe(false);
   });
 });
 
