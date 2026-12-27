@@ -144,10 +144,11 @@ export function transportPicture(measure: Measure, flat: TransportFlat, rollup: 
   if (measure === "first") {
     // Every stop in the list, with its number there. Names show where they fit; the list has the codes and times.
     // The line goes to the picked stop, or to the usual one. The exact path isn't kept, so it is straight.
+    // A picked stop is brought closer, or its line can be too short to see.
     const near = pinnedStops(flat, rollup).map(({ way, index }) => ({ way, index, on: way.id === picked, colour: index ? OTHER_STOP : PINE }));
     const chosen = near.find(({ on }) => on);
     return {
-      home, room: "tags", fit: near.map(({ way }) => spot(way).at), walks: [{ line: [home, chosen ? spot(chosen.way).at : from.at], colour: PINE }],
+      home, room: "tags", fit: (chosen ? [chosen] : near).map(({ way }) => spot(way).at), walks: [{ line: [home, chosen ? spot(chosen.way).at : from.at], colour: PINE }],
       tags: near.map(({ way, index, on, colour }) => ({ at: spot(way).at, text: spot(way).name, colour, order: on ? -1 : index })),
       pins: near.map(({ way, index, on, colour }) => ({ at: spot(way).at, text: String(index + 1), colour, on })),
     };
