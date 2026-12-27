@@ -4,7 +4,7 @@ test.describe("Homepage feature cards", () => {
   test("show the four features and lead to the full sample comparison", async ({ page }) => {
     await page.goto("/");
     const features = page.locator("#features");
-    await expect(features.getByRole("heading", { level: 3 })).toHaveText(["Public transport", "Driving", "Value for money", "Investment potential"]);
+    await expect(features.getByRole("heading", { level: 3 })).toHaveText(["Public transport connectivity", "Driving connectivity", "Value for money", "Investment potential"]);
     await expect(features.getByText("Areas you can reach by direct bus")).toBeVisible();
 
     await features.getByRole("link", { name: "See a full sample comparison" }).click();

@@ -265,11 +265,11 @@ test.describe("NearHome manual comparison (no external API)", () => {
     const transport = page.getByRole("group", { name: "Main transport mode" });
     await transport.getByRole("button", { name: "Driving" }).click();
     await expect(transport.getByRole("button", { name: /Driving/ })).toHaveAttribute("aria-pressed", "true");
-    await expect(page.getByLabel("Priority 1 factor")).toHaveValue("AFFORDABILITY");
+    await expect(page.getByLabel("Priority 1 factor")).toHaveValue("FAIR_PRICE");
 
     await page.getByRole("button", { name: /Add a priority/ }).click();
     await page.getByRole("button", { name: "Choose a priority to add" }).click();
-    await page.getByRole("listbox", { name: "Available priorities" }).getByRole("option", { name: "Public transport" }).click();
+    await page.getByRole("listbox", { name: "Available priorities" }).getByRole("option", { name: "Public transport connectivity" }).click();
     await expect(page.getByRole("list", { name: "Decision priorities" }).getByRole("listitem")).toHaveCount(2);
     const transportDragHandle = page.getByRole("button", { name: "Drag to reorder Public transport" });
     await transportDragHandle.focus();
@@ -280,7 +280,7 @@ test.describe("NearHome manual comparison (no external API)", () => {
     await transportDragHandle.press("Space");
     await expect(page.getByLabel("Priority 1 factor")).toHaveValue("PUBLIC_TRANSPORT");
     await page.getByRole("button", { name: /Remove Public transport/ }).click();
-    await expect(page.getByLabel("Priority 1 factor")).toHaveValue("AFFORDABILITY");
+    await expect(page.getByLabel("Priority 1 factor")).toHaveValue("FAIR_PRICE");
   });
 
   test("collapses, edits and removes a confirmed regular destination", async ({ page }) => {

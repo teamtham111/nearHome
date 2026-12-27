@@ -12,6 +12,11 @@ and briefly describes the files or behavior changed.
   fee can be changed, and so can each flat's asking price, for this section only. The break-even
   price is the most a buyer can pay and still get back what they put in. "How we got the sale price" opens and closes. The sums are in
   `apps/web/src/lib/purchase.ts`. The ranking still uses only the flat's change in value.
+- New names, for the priorities, sections and guides: "Public transport connectivity", "Driving connectivity", "School access" and
+  "Remaining lease" (was "Lease left").
+- "Value for money" replaces "Price vs budget" as a priority. Comparisons saved with the old one
+  open with Value for money in its place and are ranked again on the page. The API still accepts and
+  scores `AFFORDABILITY`. The budget still shows how far each flat is over or under it.
 - "How the flats compare for schools" is gone. A chosen school we can't find by name is now a note
   in the Schools section.
 

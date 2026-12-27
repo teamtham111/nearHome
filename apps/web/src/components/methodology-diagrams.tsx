@@ -293,7 +293,7 @@ export function OverallFitFlow({ steps }: { steps: Array<{ title: string; detail
   );
 }
 
-type CurveKind = "affordability" | "space" | "lease" | "journey" | "fair-price";
+type CurveKind = "space" | "lease" | "journey" | "fair-price";
 type Curve = {
   domain: [number, number];
   ticks: number[];
@@ -303,7 +303,6 @@ type Curve = {
 };
 
 const curves: Record<CurveKind, Curve> = {
-  affordability: { domain: [50, 130], ticks: [50, 75, 100, 125], lines: [{ points: [[50, 100], [75, 100], [125, 0], [130, 0]], color: pine }], sample: [93.1, 63.8], xLabel: "Asking price, % of budget" },
   space: { domain: [50, 130], ticks: [60, 90, 120], lines: [{ points: [[50, 0], [60, 0], [120, 100], [130, 100]], color: pine }], sample: [112, 86.7], xLabel: "Floor area, sqm" },
   lease: { domain: [30, 90], ticks: [40, 60, 80], lines: [{ points: [[30, 0], [40, 0], [80, 100], [90, 100]], color: pine }], sample: [63, 57.5], xLabel: "Remaining lease, years" },
   journey: { domain: [0, 90], ticks: [15, 45, 75], lines: [{ points: [[0, 100], [15, 100], [75, 0], [90, 0]], color: pine }], xLabel: "Journey time, minutes" },

@@ -1,5 +1,5 @@
 import { SAMPLE_ROUTES } from "@/demo/trip-routes";
-import { futureValueScore } from "@/lib/methodology-scoring";
+import { fairPriceScore, futureValueScore } from "@/lib/methodology-scoring";
 import { standardGain, valueInputs } from "@/lib/future-value";
 
 type DemoListing = {
@@ -217,11 +217,12 @@ const mockComparison = (state: DemoState) => {
   const namedSchools = Array.isArray(state.buyer_profile?.named_schools) ? state.buyer_profile.named_schools.map(String) : [];
   const profilePriorities = Array.isArray(state.buyer_profile?.priorities) ? state.buyer_profile.priorities : [];
   const priorityNames = profilePriorities.map((priority) => typeof priority === "string" ? priority : String((priority as Record<string, unknown>).priority_type ?? ""));
-  const priorities = priorityNames.length ? priorityNames.slice(0, 3) : ["AFFORDABILITY", "SPACE", "PUBLIC_TRANSPORT"];
+  const priorities = priorityNames.length ? priorityNames.slice(0, 3) : ["FAIR_PRICE", "SPACE", "PUBLIC_TRANSPORT"];
+  const valueScore = (listing: DemoState["listings"][number], index: number) => Math.round(fairPriceScore(listing.asking_price, demoFairPrice(listing, index).central_estimate, 1));
   const perListingFit = state.listings.map((listing, index) => {
     const factor = illustrativeFactors[index];
     const scores: Record<string, number> = {
-      AFFORDABILITY: Math.max(20, Math.min(100, Math.round((budget / listing.asking_price) * 100))),
+      FAIR_PRICE: valueScore(listing, index),
       SPACE: Math.max(20, Math.min(100, Math.round((listing.floor_area_sqm / Math.max(...state.listings.map((item) => item.floor_area_sqm))) * 100))),
       PUBLIC_TRANSPORT: factor.publicTransport,
       DRIVING_ACCESS: factor.driving,
@@ -236,13 +237,12 @@ const mockComparison = (state: DemoState) => {
     const factor = illustrativeFactors[index];
     const gain = standardGain(valueInputs(listing, demoFairPrice(listing, index)));
     return {
-      AFFORDABILITY: Math.max(20, Math.min(100, Math.round((budget / listing.asking_price) * 100))),
+      FAIR_PRICE: valueScore(listing, index),
       SPACE: Math.max(20, Math.min(100, Math.round((listing.floor_area_sqm / Math.max(...state.listings.map((item) => item.floor_area_sqm))) * 100))),
       LEASE: Math.min(100, Math.round((listing.remaining_lease_years / 75) * 100)),
       PUBLIC_TRANSPORT: factor.publicTransport,
       DRIVING: factor.driving,
       SCHOOLS: factor.schools,
-      FAIR_PRICE: index === 0 ? 62 : 41,
       FUTURE_VALUE: gain === null ? 0 : Math.round(futureValueScore(gain)),
     };
   });
@@ -395,14 +395,14 @@ export function buildResultsPreview(transportMode: "MAINLY_PUBLIC_TRANSPORT" | "
   const state: DemoState = {
     ...emptyState(),
     profile_saved: true,
-    buyer_profile: { max_budget: 750000, main_transport_mode: transportMode, schools_matter: true, named_schools: namedSchools, priorities: ["AFFORDABILITY", "SPACE", "PUBLIC_TRANSPORT"] },
+    buyer_profile: { max_budget: 750000, main_transport_mode: transportMode, schools_matter: true, named_schools: namedSchools, priorities: ["FAIR_PRICE", "SPACE", "PUBLIC_TRANSPORT"] },
     listings: listings.map(({ image: _image, ...listing }, index) => ({ ...listing, listing_id: `demo-flat-${index + 1}` })),
   };
   return {
     comparison: mockComparison(state),
     session: {
       listings: state.listings,
-      buyer_profile: { main_transport_mode: transportMode, max_budget: 750000, priorities: ["AFFORDABILITY", "SPACE", "PUBLIC_TRANSPORT"], schools_matter: true, named_schools: namedSchools, named_school: null, important_locations: importantLocations },
+      buyer_profile: { main_transport_mode: transportMode, max_budget: 750000, priorities: ["FAIR_PRICE", "SPACE", "PUBLIC_TRANSPORT"], schools_matter: true, named_schools: namedSchools, named_school: null, important_locations: importantLocations },
     },
   };
 }

@@ -3,9 +3,9 @@ import { buildDemoFixtureState } from "./fixtures";
 import { demoListingClipboardText } from "./listings";
 
 export const PRIORITY_STEPS: Record<string, { option: string; selection: string[] }> = {
-  "priority-1": { option: "priority-option-affordability", selection: ["AFFORDABILITY"] },
-  "priority-2": { option: "priority-option-space", selection: ["AFFORDABILITY", "SPACE"] },
-  "priority-3": { option: "priority-option-transport", selection: ["AFFORDABILITY", "SPACE", "PUBLIC_TRANSPORT"] },
+  "priority-1": { option: "priority-option-value", selection: ["FAIR_PRICE"] },
+  "priority-2": { option: "priority-option-space", selection: ["FAIR_PRICE", "SPACE"] },
+  "priority-3": { option: "priority-option-transport", selection: ["FAIR_PRICE", "SPACE", "PUBLIC_TRANSPORT"] },
 };
 
 export const DEMO_WORK_LOCATION = {

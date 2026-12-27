@@ -9,6 +9,7 @@ import { benchmarksEnabled, measurementFor } from "@/lib/location-benchmarks";
 import { TIE_THRESHOLD } from "@/lib/methodology-scoring";
 import { buildTrips } from "@/lib/trips";
 import { FUTURE_VALUE_NAME, leaseTooShort, standardGain, valueInputs } from "@/lib/future-value";
+import { currentPriorities } from "@/lib/priorities";
 import { FutureValueCard } from "@/components/future-value-card";
 import { DrivingSection } from "@/components/driving-section";
 import { FairPriceSection } from "@/components/fair-price-section";
@@ -55,13 +56,12 @@ function formatFiniteCurrency(value: unknown) {
 }
 
 const PRIORITY_NAMES: Record<string, string> = {
-  AFFORDABILITY: "Price vs budget",
-  SPACE: "Space",
-  LEASE: "Lease left",
-  PUBLIC_TRANSPORT: "Public transport",
-  DRIVING: "Driving",
-  SCHOOLS: "Schools",
   FAIR_PRICE: "Value for money",
+  SPACE: "Space",
+  LEASE: "Remaining lease",
+  PUBLIC_TRANSPORT: "Public transport connectivity",
+  DRIVING: "Driving connectivity",
+  SCHOOLS: "School access",
   FUTURE_VALUE: FUTURE_VALUE_NAME,
 };
 
@@ -178,7 +178,8 @@ export function ComparisonView({ data, session, editHref, tripsSessionId }: Prop
   const sortedFits = [...fits].sort((a, b) => b - a);
   const fitGap = sortedFits.length >= 2 ? sortedFits[0] - sortedFits[1] : null;
   const tooClose = Boolean(rec?.is_tie) || (fitGap !== null && fitGap <= TIE_THRESHOLD);
-  const priorities = (session?.buyer_profile?.priorities ?? []).filter((value) => PRIORITY_NAMES[value]);
+  const savedPriorities = session?.buyer_profile?.priorities ?? [];
+  const priorities = currentPriorities(savedPriorities).filter((value) => PRIORITY_NAMES[value]);
   const nameOf = (id: string) => listingNames[id] ?? id.slice(0, 8);
 
   const metricNumber = (id: string, metric: string) => {
@@ -200,7 +201,8 @@ export function ComparisonView({ data, session, editHref, tripsSessionId }: Prop
     return entry?.all_priority_scores ?? entry?.sub_scores ?? {};
   };
   const canRerank = data.preference_scores.some((score) => Object.keys(score.all_priority_scores ?? {}).length > 0);
-  const changed = chosen.join("|") !== priorities.join("|");
+  // The API ranked the flats on the saved priorities, which may hold one we have since replaced.
+  const changed = chosen.join("|") !== savedPriorities.filter((value) => PRIORITY_NAMES[value] || currentPriorities([value])[0] !== value).join("|");
   const liveFit = (id: string) => {
     const scores = scoreSet(id);
     let total = 0;
@@ -286,7 +288,7 @@ export function ComparisonView({ data, session, editHref, tripsSessionId }: Prop
   const glanceLines: Line[] = [
     {
       key: "transport",
-      label: <a href="#sec-transport">Public transport</a>,
+      label: <a href="#sec-transport">Public transport connectivity</a>,
       values: transportPct.some((pct) => pct !== null) ? transportPct : listingIds.map(transportScore),
       higherIsBetter: true,
       show: (id, index) => topBottomLabel(transportPct[index]) ?? fallbackText(id, "transport"),
@@ -294,7 +296,7 @@ export function ComparisonView({ data, session, editHref, tripsSessionId }: Prop
     },
     {
       key: "driving",
-      label: <a href="#sec-driving">Driving</a>,
+      label: <a href="#sec-driving">Driving connectivity</a>,
       values: drivingPct.some((pct) => pct !== null) ? drivingPct : listingIds.map(drivingScore),
       higherIsBetter: true,
       show: (id, index) => topBottomLabel(drivingPct[index]) ?? fallbackText(id, "driving"),
@@ -378,7 +380,7 @@ export function ComparisonView({ data, session, editHref, tripsSessionId }: Prop
                 </button>
               );
             })}
-            {changed && <button type="button" className="text-sm font-semibold text-teal-700 hover:underline" onClick={() => setChosen(priorities)}>Reset</button>}
+            {chosen.join("|") !== priorities.join("|") && <button type="button" className="text-sm font-semibold text-teal-700 hover:underline" onClick={() => setChosen(priorities)}>Reset</button>}
           </div>
         </div>
       ) : priorities.length > 0 && (

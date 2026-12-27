@@ -7,8 +7,8 @@ const examples = [
 ];
 
 const previewRows: Array<{ icon: LucideIcon; label: string; values: string[] }> = [
-  { icon: BusFront, label: "Public transport", values: ["82", "74", "68"] },
-  { icon: Car, label: "Driving", values: ["76", "72", "65"] },
+  { icon: BusFront, label: "Public transport connectivity", values: ["82", "74", "68"] },
+  { icon: Car, label: "Driving connectivity", values: ["76", "72", "65"] },
   { icon: TrendingUp, label: "Value for money", values: ["Range", "Range", "Range"] },
   { icon: GraduationCap, label: "School access", values: ["Available", "Available", "Available"] },
 ];

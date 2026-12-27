@@ -11,11 +11,6 @@ const clamp = (score: number) => Math.max(0, Math.min(100, score));
 export const round1 = (value: number) => Math.round(value * 10) / 10;
 export const round2 = (value: number) => Math.round(value * 100) / 100;
 
-export function affordabilityScore(askingPrice: number, maxBudget: number) {
-  const ratio = maxBudget > 0 ? askingPrice / maxBudget : Number.POSITIVE_INFINITY;
-  return clamp(100 - Math.max(0, ratio - 0.75) * 200);
-}
-
 export function spaceScore(floorAreaSqm: number) {
   return clamp(((floorAreaSqm - 60) / 60) * 100);
 }

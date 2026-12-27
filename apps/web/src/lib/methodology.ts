@@ -14,7 +14,7 @@ export const evaluationGuides: EvaluationGuide[] = [
   {
     id: "transport",
     icon: "◎",
-    label: "Public transport",
+    label: "Public transport connectivity",
     manualChecks: [
       "Find nearby bus stops and stations. Check the walking routes.",
       "Look up the buses at each stop and trace where they go.",
@@ -33,7 +33,7 @@ export const evaluationGuides: EvaluationGuide[] = [
   {
     id: "driving",
     icon: "▱",
-    label: "Driving",
+    label: "Driving connectivity",
     manualChecks: [
       "Locate the roads and expressway entrances near each flat.",
       "Compare likely routes to the places you visit regularly.",
@@ -71,7 +71,7 @@ export const evaluationGuides: EvaluationGuide[] = [
   {
     id: "schools",
     icon: "◇",
-    label: "Schools",
+    label: "School access",
     manualChecks: [
       "Find nearby schools and the routes from each flat.",
       "Check the schools that matter to your household.",
@@ -144,7 +144,7 @@ export type Methodology = {
 export const methodology: Methodology[] = [
   {
     id: "transport",
-    label: "Public transport",
+    label: "Public transport connectivity",
     question: "How practical is it to get around without a car?",
     selectorTitle: "How the score is weighted",
     components: [
@@ -291,7 +291,7 @@ export const methodology: Methodology[] = [
   },
   {
     id: "driving",
-    label: "Driving",
+    label: "Driving connectivity",
     question: "How practical is it to get around by car?",
     selectorTitle: "How the score is weighted",
     components: [
@@ -495,7 +495,7 @@ export const methodology: Methodology[] = [
   },
   {
     id: "schools",
-    label: "Schools",
+    label: "School access",
     question: "How close are the schools that matter to you?",
     selectorTitle: "How the score is built",
     components: [
@@ -574,7 +574,6 @@ export const sampleFlat = {
   estimate: 832600,
   floorAreaSqm: 112,
   remainingLeaseYears: 63,
-  buyerBudget: 900000,
   // Public transport total is computed from the components above (see page.tsx).
 };
 
@@ -590,7 +589,7 @@ export const pipelineSteps: Array<{ title: string; detail: string }> = [
 export type RuleRow = { when: string; score: string; tone: "good" | "bad" | "neutral" };
 
 export type PriorityScoreInfo = {
-  id: "affordability" | "space" | "lease" | "journey" | "fair-price" | "category";
+  id: "space" | "lease" | "journey" | "fair-price" | "category";
   label: string;
   input: string;
   // Column heading for the left side of the rule rows.
@@ -602,14 +601,6 @@ export type PriorityScoreInfo = {
 // Source: `_absolute_score` and `_collect_raw_values` in apps/api/app/engines/preference_scoring.py.
 // Every result is clamped to stay between 0 and 100.
 export const priorityScoreInfo: PriorityScoreInfo[] = [
-  {
-    id: "affordability", label: "Affordability", input: "Asking price against your maximum budget", column: "Asking price",
-    rows: [
-      { when: "75% of your budget or less", score: "100", tone: "good" },
-      { when: "Each extra 1% of your budget above that", score: "−2 points", tone: "bad" },
-      { when: "125% of your budget or more", score: "0", tone: "bad" },
-    ],
-  },
   {
     id: "space", label: "Space", input: "Floor area in square metres", column: "Floor area",
     rows: [
@@ -646,9 +637,9 @@ export const priorityScoreInfo: PriorityScoreInfo[] = [
   {
     id: "category", label: "Public transport, driving, schools", input: "The category score from this page", column: "Priority",
     rows: [
-      { when: "Public transport", score: "Its category score", tone: "neutral" },
-      { when: "Driving", score: "Its category score", tone: "neutral" },
-      { when: "Schools", score: "Its school score", tone: "neutral" },
+      { when: "Public transport connectivity", score: "Its category score", tone: "neutral" },
+      { when: "Driving connectivity", score: "Its category score", tone: "neutral" },
+      { when: "School access", score: "Its school score", tone: "neutral" },
     ],
     detail: "Public transport and driving count only when at least 60% of their weight was assessed.",
   },

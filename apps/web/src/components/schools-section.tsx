@@ -87,7 +87,7 @@ export function SchoolsSection({ flats, assessments, chosen, open, onOpen }: Ope
   const total = counts[open];
   const unmatched = unmatchedSchools(chosen, flats.map((flat) => assessments[flat.id]));
   return (
-    <SectionShell id="sec-schools" demoId="comparison-schools" title="Schools" intro={`Schools within 1 km and 2 km of each flat, in a straight line.${chosen.length ? ` ${chosen.length === 1 ? "The school you chose has a yellow star" : "The schools you chose have yellow stars"}.` : ""} Distance does not guarantee a place at the school.`} sectionRef={section}>
+    <SectionShell id="sec-schools" demoId="comparison-schools" title="School access" intro={`Schools within 1 km and 2 km of each flat, in a straight line.${chosen.length ? ` ${chosen.length === 1 ? "The school you chose has a yellow star" : "The schools you chose have yellow stars"}.` : ""} Distance does not guarantee a place at the school.`} sectionRef={section}>
       <FlatCards flats={flats} open={open} onOpen={onOpen} card={(index) => ({ value: counts[index]?.one ?? "—", tone: tones[index], below: <small>{counts[index] ? `within 1 km. ${counts[index].two} within 2 km` : query.isPending ? "Finding schools…" : "Not assessed"}</small> })} />
       <ListAndMap
         list={{

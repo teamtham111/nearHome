@@ -31,44 +31,42 @@ import { PasteHelpDialog } from "@/components/paste-help-dialog";
 import { PriorityChips } from "@/components/priority-chips";
 import { PRIORITY_WEIGHTS_BY_RANK } from "@/lib/methodology-scoring";
 import { FUTURE_VALUE_NAME } from "@/lib/future-value";
+import { currentPriorities } from "@/lib/priorities";
 import { WorkflowStepper } from "@/components/workflow-stepper";
 
 const PRIORITY_VALUES = [
-  "AFFORDABILITY",
+  "FAIR_PRICE",
   "SPACE",
   "LEASE",
   "PUBLIC_TRANSPORT",
   "DRIVING",
   "SCHOOLS",
-  "FAIR_PRICE",
   "FUTURE_VALUE",
 ] as const;
 
 const PRIORITY_LABELS: Record<(typeof PRIORITY_VALUES)[number], string> = {
-  AFFORDABILITY: "Price vs budget",
-  SPACE: "Space",
-  LEASE: "Lease left",
-  PUBLIC_TRANSPORT: "Public transport",
-  DRIVING: "Driving",
-  SCHOOLS: "Schools",
   FAIR_PRICE: "Value for money",
+  SPACE: "Space",
+  LEASE: "Remaining lease",
+  PUBLIC_TRANSPORT: "Public transport connectivity",
+  DRIVING: "Driving connectivity",
+  SCHOOLS: "School access",
   FUTURE_VALUE: FUTURE_VALUE_NAME,
 };
 
 const PRIORITY_DEMO_IDS: Partial<Record<(typeof PRIORITY_VALUES)[number], string>> = {
-  AFFORDABILITY: "priority-option-affordability",
+  FAIR_PRICE: "priority-option-value",
   SPACE: "priority-option-space",
   PUBLIC_TRANSPORT: "priority-option-transport",
 };
 
 const PRIORITY_DESCRIPTIONS: Record<(typeof PRIORITY_VALUES)[number], string> = {
-  AFFORDABILITY: "How well the asking price fits your budget.",
+  FAIR_PRICE: "How the asking price compares with what similar flats sell for.",
   SPACE: "How big the flat is.",
   LEASE: "How many years are left on the lease.",
   PUBLIC_TRANSPORT: "How easy it is to get around by train and bus.",
   DRIVING: "How quickly you can drive to a major road.",
   SCHOOLS: "How many schools are within 1 km and 2 km.",
-  FAIR_PRICE: "How fair the asking price is, compared with what similar flats sell for.",
   FUTURE_VALUE: "How much the flat is likely to gain on its market estimate over 10 years.",
 };
 
@@ -287,7 +285,7 @@ export default function SessionPage() {
       setDestinationOpen(false);
     }
 
-    const savedPriorities = profile.priorities ?? [];
+    const savedPriorities = currentPriorities(profile.priorities ?? []);
     const validPriorities = savedPriorities.filter(
       (value): value is (typeof PRIORITY_VALUES)[number] =>
         PRIORITY_VALUES.includes(value as (typeof PRIORITY_VALUES)[number]),
@@ -295,7 +293,7 @@ export default function SessionPage() {
     profileForm.reset({
       max_budget: profile.max_budget,
       main_transport_mode: profile.main_transport_mode as ProfileForm["main_transport_mode"],
-      priority_1: validPriorities[0] ?? "AFFORDABILITY",
+      priority_1: validPriorities[0] ?? "FAIR_PRICE",
       priority_2: validPriorities[1] ?? "",
       priority_3: validPriorities[2] ?? "",
     });

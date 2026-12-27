@@ -137,7 +137,7 @@ export function DrivingSection({ flats, benchmarks, rollups, open, onOpen }: Ope
       ? next && gap !== null ? <>If the usual way to {nearest.name} is jammed, {sameRoad ? <>another path joins it</> : <>you can join {next.name}</>} in <b>{exact(next.minutes)}</b> instead of {exact(nearest.minutes)}. Both are at a quiet hour.</> : noBackup && nearest && <>There is no backup to your usual way to {nearest.name}.</>
       : trip ? <>The drive to {trip.name} takes about <b>{extraText(trip.extra ?? 0)} longer</b> at the morning peak.</> : <>The same drives take longer at the morning peak. The figure at the top is the average over these places.</>;
   return (
-    <SectionShell id="sec-driving" demoId="comparison-driving" title="Driving and road access" intro="How quickly you reach a major road, how much longer drives take at peak hour, and how much longer the next nearest major road takes by a different path. Each is compared with every HDB block in Singapore." sectionRef={section}>
+    <SectionShell id="sec-driving" demoId="comparison-driving" title="Driving connectivity" intro="How quickly you reach a major road, how much longer drives take at peak hour, and how much longer the next nearest major road takes by a different path. Each is compared with every HDB block in Singapore." sectionRef={section}>
       <MeasureButtons label="What to compare" options={OPTIONS} value={measure} onChange={setMeasure} />
       <h4 className="nh-mp-heading">{DRIVING_MEASURES.find(({ key }) => key === KEYS[measure])?.label}</h4>
       <FlatCards flats={flats} open={open} onOpen={onOpen} card={(index) => ({ value: measureText(measurements[index]), tone: tones[index], below: <RankBelow pct={pcts[index]} tone={tones[index]} /> })} />

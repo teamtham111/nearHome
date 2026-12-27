@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
   FAIR_PRICE_CONFIDENCE_FACTOR,
-  affordabilityScore,
   fairPriceScore,
   isTie,
   journeyScore,
@@ -14,12 +13,6 @@ import {
 } from "./methodology-scoring";
 
 describe("methodology scoring mirror", () => {
-  it("scores affordability from the share of budget", () => {
-    expect(affordabilityScore(675000, 900000)).toBe(100);
-    expect(round2(affordabilityScore(838000, 900000))).toBe(63.78);
-    expect(affordabilityScore(1125000, 900000)).toBe(0);
-  });
-
   it("maps space, lease and journey time onto 0–100", () => {
     expect(spaceScore(60)).toBe(0);
     expect(spaceScore(120)).toBe(100);
@@ -61,11 +54,11 @@ describe("methodology scoring mirror", () => {
 
   it("computes the sample overall fit and the tie rule", () => {
     const fit = weightedAverage([
-      { score: round2(affordabilityScore(838000, 900000)), weight: 45 },
+      { score: round2(fairPriceScore(838000, 832600, 1)), weight: 45 },
       { score: round2(spaceScore(112)), weight: 35 },
       { score: 79.3, weight: 20 },
     ]);
-    expect(round1(fit ?? 0)).toBe(74.9);
+    expect(round1(fit ?? 0)).toBe(67.2);
     expect(isTie([74.9, 72.4])).toBe(true);
     expect(isTie([74.9, 70.8])).toBe(false);
   });

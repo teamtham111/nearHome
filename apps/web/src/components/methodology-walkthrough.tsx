@@ -10,9 +10,9 @@ export const WALKTHROUGH_SECTIONS = [
   { id: "price-space", label: "Price and space" },
   { id: "fair-price-estimate", label: "Value for money" },
   { id: "investment-potential", label: FUTURE_VALUE_NAME },
-  { id: "bus-train", label: "Public transport" },
-  { id: "driving", label: "Driving" },
-  { id: "schools-rings", label: "Schools" },
+  { id: "bus-train", label: "Public transport connectivity" },
+  { id: "driving", label: "Driving connectivity" },
+  { id: "schools-rings", label: "School access" },
   { id: "your-trips", label: "Your trips" },
   { id: "data-sources", label: "Where the data comes from" },
 ];
@@ -42,14 +42,14 @@ export function MethodologyWalkthrough() {
         <p className="nh-method-question">You pick up to three priorities. Your first counts {pct(PRIORITY_WEIGHTS_BY_RANK[0])}, the second {pct(PRIORITY_WEIGHTS_BY_RANK[1])} and the third {pct(PRIORITY_WEIGHTS_BY_RANK[2])}. Each flat gets a score from 0 to 100 on each priority, and the weighted total picks the best match.</p>
         <p>If two flats are within {TIE_THRESHOLD} points, we say &ldquo;Too close to call&rdquo; instead of naming one. Otherwise the ticks under the best match show which of your priorities it wins outright. On the comparison page you can tap the priority chips to add or remove one, and the best match updates straight away.</p>
         <div className="nh-mw-example" aria-label="Example: three priorities and their weights">
-          {[["Price vs budget", 63, 100], ["Space", 87, 7], ["Public transport", 75, 84]].map(([label, a, b], index) => (
+          {[["Value for money", 46.8, 32], ["Space", 86.7, 7], ["Public transport connectivity", 75, 84]].map(([label, a, b], index) => (
             <div key={String(label)} className="nh-mw-weight">
               <span className="nh-mw-chip"><b>{index + 1}</b>{label}</span>
               <span className="nh-mw-weight-pct">{pct(PRIORITY_WEIGHTS_BY_RANK[index])}</span>
               <span className="nh-mw-weight-scores">Bishan {a} · Serangoon {b}</span>
             </div>
           ))}
-          <p className="nh-mw-total">Weighted total: <b>Bishan 74</b> · Serangoon 64</p>
+          <p className="nh-mw-total">Weighted total: <b>Bishan 66.4</b> · Serangoon 33.7</p>
         </div>
       </section>
 
@@ -100,7 +100,7 @@ export function MethodologyWalkthrough() {
       </section>
 
       <section id="bus-train" className="nh-method-section nh-mw" aria-labelledby="bus-train-heading">
-        <h2 id="bus-train-heading">Public transport</h2>
+        <h2 id="bus-train-heading">Public transport connectivity</h2>
         <p className="nh-method-question">Each line is measured for every HDB block in Singapore and ranked on its own. The headline &ldquo;Top X%&rdquo; for public transport is the average of the five.</p>
         <MeasureTable rows={[
           ["Walking and waiting time to your quickest bus or train", "walk plus typical wait", "min", "Shorter is better"],
@@ -112,7 +112,7 @@ export function MethodologyWalkthrough() {
       </section>
 
       <section id="driving" className="nh-method-section nh-mw" aria-labelledby="driving-heading">
-        <h2 id="driving-heading">Driving and road access</h2>
+        <h2 id="driving-heading">Driving connectivity</h2>
         <p className="nh-method-question">The same Singapore-wide ranking for three driving lines. The green sign shows the expressway you reach first.</p>
         <MeasureTable rows={[
           ["Drive to the nearest major road", "expressway or major road, at a normal hour", "min", "Shorter is better"],

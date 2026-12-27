@@ -133,7 +133,7 @@ export function FeatureCards() {
       </div>
       <div className="nh-features">
         <FeatureCard
-          title="Public transport"
+          title="Public transport connectivity"
           intro="How soon you’re on a train or bus, and how far it takes you. We count the towns you can reach by direct bus, not how many bus numbers stop nearby."
           note="Also ranked: towns reachable with one bus change, and your backup if the usual stop is down."
         >
@@ -145,7 +145,7 @@ export function FeatureCards() {
           )}
         </FeatureCard>
         <FeatureCard
-          title="Driving"
+          title="Driving connectivity"
           intro="How quickly you can get out of the estate and onto a major road, on a normal day, at the morning peak, and to the next nearest major road."
           note="Timed along real routes. Being close to a road doesn’t count if there’s no way on."
         >

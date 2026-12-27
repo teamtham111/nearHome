@@ -5,7 +5,7 @@ import { topBottomLabel } from "@/lib/percentile-labels";
 import {
   PRIORITY_WEIGHTS_BY_RANK,
   TIE_THRESHOLD,
-  affordabilityScore,
+  fairPriceScore,
   futureValueScore,
   leaseScore,
   rescaledWeights,
@@ -26,11 +26,11 @@ const pct = (weight: number) => `${Math.round(weight * 100)}%`;
 const money = (value: number) => `$${value.toLocaleString("en-SG")}`;
 
 // Worked example: the same Bishan and Serangoon flats the walkthrough uses.
-const SAMPLE = { askingPrice: 838_000, budget: 900_000, floorAreaSqm: 112, leaseYears: 63 };
+const SAMPLE = { askingPrice: 838_000, estimate: 832_600, floorAreaSqm: 112, leaseYears: 63 };
 const BISHAN_TRANSPORT_BEATS = [71, 62, 66, 90, 86];
 const BISHAN_TRANSPORT = BISHAN_TRANSPORT_BEATS.reduce((sum, value) => sum + value, 0) / BISHAN_TRANSPORT_BEATS.length;
 const SAMPLE_GAIN = 7.5;
-const SERANGOON_SCORES = [100, 7, 84];
+const SERANGOON_SCORES = [32, 7, 84];
 
 function Curve({ path, ticks }: { path: string; ticks: Array<[number, string]> }) {
   return (
@@ -120,15 +120,14 @@ function DriveNotDistanceDiagram() {
 
 export function HowWeCompareRules() {
   const two = rescaledWeights([true, true, false]);
-  const budgetPct = (SAMPLE.askingPrice / SAMPLE.budget) * 100;
-  const price = round1(affordabilityScore(SAMPLE.askingPrice, SAMPLE.budget));
+  const price = round1(fairPriceScore(SAMPLE.askingPrice, SAMPLE.estimate, 1));
   const space = round1(spaceScore(SAMPLE.floorAreaSqm));
   const lease = round1(leaseScore(SAMPLE.leaseYears));
   const bishanScores = [price, space, BISHAN_TRANSPORT];
   const parts = bishanScores.map((score, index) => round1(score * PRIORITY_WEIGHTS_BY_RANK[index]));
   const bishanTotal = round1(parts.reduce((sum, value) => sum + value, 0));
   const serangoonTotal = round1(SERANGOON_SCORES.reduce((sum, score, index) => sum + score * PRIORITY_WEIGHTS_BY_RANK[index], 0));
-  const labels = ["Price vs budget", "Space", "Public transport"];
+  const labels = ["Value for money", "Space", "Public transport connectivity"];
 
   return (
     <>
@@ -142,9 +141,9 @@ export function HowWeCompareRules() {
             <thead><tr><th scope="col">Priority</th><th scope="col">How the 0 to 100 score is set</th><th scope="col">Shape</th></tr></thead>
             <tbody>
               <tr>
-                <th scope="row">Price vs budget</th>
-                <td>100 if the asking price is 75% of your budget or less. Each 1% above that takes off 2 points, so it reaches 0 at 125% of your budget.<small>{money(SAMPLE.askingPrice)} on a {money(SAMPLE.budget)} budget is {budgetPct.toFixed(1)}%, so 100 − {(budgetPct - 75).toFixed(1)} × 2 = {price.toFixed(1)}</small></td>
-                <td><Curve path="M4 6H48L122 42H156" ticks={[[48, "75%"], [122, "125%"]]} /></td>
+                <th scope="row">Value for money</th>
+                <td>50 when the asking price matches our estimate. Each 1% below the estimate adds 5 points and each 1% above takes 5 off. When we&apos;re less sure of the estimate, the effect is smaller.<small>{money(SAMPLE.askingPrice)} against our estimate of {money(SAMPLE.estimate)} is 0.6% above, so it scores {price.toFixed(1)}</small></td>
+                <td><FairPriceCurve /></td>
               </tr>
               <tr>
                 <th scope="row">Space</th>
@@ -152,29 +151,24 @@ export function HowWeCompareRules() {
                 <td><Curve path="M4 42H34L120 6H156" ticks={[[34, "60"], [120, "120 sqm"]]} /></td>
               </tr>
               <tr>
-                <th scope="row">Lease left</th>
+                <th scope="row">Remaining lease</th>
                 <td>0 at 40 years, rising evenly to 100 at 80 years.<small>{SAMPLE.leaseYears} years scores {lease.toFixed(1)}</small></td>
                 <td><Curve path="M4 42H34L120 6H156" ticks={[[34, "40 yrs"], [120, "80 yrs"]]} /></td>
               </tr>
               <tr>
-                <th scope="row">Public transport</th>
+                <th scope="row">Public transport connectivity</th>
                 <td>The average of the flat&apos;s five Singapore rankings, as a &ldquo;beats&rdquo; figure. &ldquo;{topBottomLabel(BISHAN_TRANSPORT)}&rdquo; means it beats {BISHAN_TRANSPORT}% of HDB blocks, so it scores {BISHAN_TRANSPORT}.<small>Bishan beats {BISHAN_TRANSPORT_BEATS.join(", ")}%: average {BISHAN_TRANSPORT}</small></td>
                 <td><BlockIcons betterThanPct={BISHAN_TRANSPORT} tone="better" /></td>
               </tr>
               <tr>
-                <th scope="row">Driving</th>
+                <th scope="row">Driving connectivity</th>
                 <td>The flat&apos;s Singapore ranking for the drive to the nearest major road, as a &ldquo;beats&rdquo; figure. &ldquo;{topBottomLabel(55)}&rdquo; means it beats 55% of HDB blocks, so it scores 55.<small>Bishan beats 55%: scores 55</small></td>
                 <td className="nh-hw-shape-text">Ranked the same way as public transport, using one line</td>
               </tr>
               <tr>
-                <th scope="row">Schools</th>
+                <th scope="row">School access</th>
                 <td>15 points for each school within 1 km and 5 for each school 1 to 2 km away, up to 100.<small>1 within 1 km and 4 more within 2 km: 15 + 20 = 35</small></td>
                 <td><SchoolRings /></td>
-              </tr>
-              <tr>
-                <th scope="row">Value for money</th>
-                <td>50 when the asking price matches our estimate. Each 1% below the estimate adds 5 points and each 1% above takes 5 off. When we&apos;re less sure of the estimate, the effect is smaller.<small>0.6% above the estimate scores about 47</small></td>
-                <td><FairPriceCurve /></td>
               </tr>
               <tr>
                 <th scope="row">{FUTURE_VALUE_NAME}</th>
@@ -189,7 +183,7 @@ export function HowWeCompareRules() {
 
       <section id="one-flat" className="nh-method-section nh-hw" aria-labelledby="one-flat-heading">
         <h2 id="one-flat-heading">One flat, start to finish</h2>
-        <p className="nh-method-question">Blk 214 Bishan Street 23: {money(SAMPLE.askingPrice)}, {SAMPLE.floorAreaSqm} sqm, {SAMPLE.leaseYears} years of lease. The buyer&apos;s budget is {money(SAMPLE.budget)} and their priorities are price vs budget, space, then public transport.</p>
+        <p className="nh-method-question">Blk 214 Bishan Street 23: {money(SAMPLE.askingPrice)}, {SAMPLE.floorAreaSqm} sqm, {SAMPLE.leaseYears} years of lease. Our estimate is {money(SAMPLE.estimate)}. The buyer&apos;s priorities are value for money, space, then public transport connectivity.</p>
         <div className="nh-hw-calc">
           {labels.map((label, index) => (
             <div key={label}>
@@ -228,7 +222,7 @@ export function HowWeCompareRules() {
         <h2 id="what-each-line-measures-heading">What each line measures</h2>
         <p className="nh-method-question">The definitions behind each row of the public transport and driving cards.</p>
 
-        <h3 className="nh-hw-sub">Public transport</h3>
+        <h3 className="nh-hw-sub">Public transport connectivity</h3>
         <dl className="nh-method-terms nh-hw-terms">
           <dt>Walking and waiting time to your quickest bus or train</dt><dd>The easiest of three ways in: walk to a bus corridor, walk to a station, or take a feeder bus to a station. Typical wait is half the gap between buses at the morning peak.</dd>
           <dt>Towns within 60 min by direct bus</dt><dd>How many of 37 towns (every HDB town, plus busy places such as Orchard and Changi Airport) one bus takes you to, counting the walk and the wait. You start from any stop within a 10 min walk, and each town counts once however many buses go there. Towns within a 15 min walk count too.</dd>
@@ -259,7 +253,7 @@ export function HowWeCompareRules() {
           <DriveNotDistanceDiagram />
         </details>
 
-        <h3 className="nh-hw-sub">Schools</h3>
+        <h3 className="nh-hw-sub">School access</h3>
         <p className="nh-hw-plain">Straight-line distance from the flat to each school on the MOE list. Living within 1 or 2 km doesn&apos;t guarantee a place.</p>
       </section>
 
