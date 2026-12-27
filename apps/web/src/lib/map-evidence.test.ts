@@ -23,6 +23,14 @@ describe("map evidence", () => {
     expect(ways && backupWay(ways)?.id).toBe("54321");
   });
 
+  it("lists only buses that call at the stop, not ones a trip changes to", () => {
+    const usual = { bus_stop_code: "53241", generalised_access_cost: 5, total_expected_minutes: 5, services: [{ service: "156" }] };
+    const toStation = { ...usual, generalised_access_cost: 20, access_mode: "feeder_bus", services: undefined, direct_lines: ["TEL"], feeder_services: [{ service: "156" }, { service: "163" }] };
+    const shown = (evidence: object[]) => measuredWays({ components: [{ name: "access", value: { selected_access_path: usual }, evidence }] } as unknown as ModelRollupData)?.map((way) => way.buses);
+    expect(shown([{ path_type: "walk_to_bus_stop", bus_stop_code: "53241", services: [{ service: "50" }, { service: "156" }] }, usual, toStation])).toEqual([["156"], ["156"]]);
+    expect(shown([usual, toStation])).toEqual([["156"], []]);
+  });
+
   it("reads the major roads and peak times, with the chosen road first", () => {
     const { comparison } = buildResultsPreview("BOTH");
     const rollup = Object.values(comparison.driving_by_listing)[0];
