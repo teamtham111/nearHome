@@ -3,7 +3,7 @@
 Project changes are recorded newest first. Each entry uses the local timestamp
 and briefly describes the files or behavior changed.
 
-## 2026-12-27 15:35:00 +08:00 (Asia/Singapore)
+## 2026-12-27 19:20:00 +08:00 (Asia/Singapore)
 
 - "How we compare flats" is one page again: each rule appears once, with a score graph for the two sample
   flats and map pictures (public/how-we-compare). It covers the current methods: similar sales on a map,
@@ -11,7 +11,20 @@ and briefly describes the files or behavior changed.
   what isn't scored. "Where the data comes from" is gone, with its links on the homepage and Help page.
   Its sample figures must match demo/fixtures.ts; how-we-compare.test.tsx checks them. Web only.
 
-## 2026-12-27 14:40:00 +08:00 (Asia/Singapore)
+## 2026-12-27 15:35:00 +08:00 (Asia/Singapore)
+
+- A comparison is now three steps in a bar under the logo (priorities and trips, flats, comparison), with
+  the loading page before the comparison. Each step can be opened from the others, and "Next" at the
+  bottom of the page is the one way forward. Going back and forward never starts a check: only a flat with
+  no results does, and only that flat is checked. The other flats keep their results.
+- All trips are edited in step 1. A saved trip keeps its times unless its place, day, time or way of
+  travel changes, and `POST /sessions/{id}/trips/time-missing` times only the trips without an answer.
+  Priorities picked on the comparison are saved, so step 1 shows the same ones.
+- `GET /sessions/{id}` returns `check_state` for each flat and the `active_job`, so a running check is
+  picked up again after leaving the page. Deploy the API and the enrichment worker first, then the web.
+  No migration.
+
+## 2026-12-27 14:35:00 +08:00 (Asia/Singapore)
 
 - Every comparison now measures both public transport and driving. "Mostly public transport" had skipped
   driving, so the Driving section said "We haven't measured this drive yet", and "Mostly driving" had

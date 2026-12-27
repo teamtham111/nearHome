@@ -151,3 +151,25 @@ export function deriveEnrichmentProgress(
     stages: ENRICHMENT_STAGES.map((stage) => ({ ...stage, state: states.get(stage.type) ?? "pending" })),
   };
 }
+
+/** A flat's checks as the loading page lists them. */
+const FLAT_STAGES: ReadonlyArray<{ label: string; types: string[] }> = [
+  { label: "Price and lease", types: ["GEOCODING", "PROPERTY_DATA", "TRANSACTION_DATA", "LEASE", "FAIR_PRICE"] },
+  { label: "Public transport", types: ["PUBLIC_TRANSPORT"] },
+  { label: "Driving", types: ["DRIVING_ACCESS"] },
+  { label: "Schools", types: ["SCHOOLS"] },
+];
+
+export type FlatStage = { label: string; state: "done" | "running" | "waiting" };
+
+/** How far one flat has got. A check counts as done once it has an answer, even if there was nothing to find. */
+export function flatStages(listingId: string, runs: EnrichmentRunStatus[], expectedTypes: string[]): FlatStage[] {
+  const statusOf = new Map(runs.filter((run) => run.listing_id === listingId).map((run) => [run.enrichment_type, run.status.toUpperCase()]));
+  return FLAT_STAGES.flatMap(({ label, types }) => {
+    const planned = types.filter((type) => expectedTypes.includes(type));
+    if (!planned.length) return [];
+    const settled = planned.filter((type) => SETTLED_STATUSES.has(statusOf.get(type) ?? "")).length;
+    const running = settled > 0 || planned.some((type) => statusOf.get(type) === "RUNNING");
+    return [{ label, state: settled === planned.length ? "done" : running ? "running" : "waiting" } as const];
+  });
+}

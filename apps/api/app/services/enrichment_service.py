@@ -46,7 +46,7 @@ from app.engines.fair_price_comparables import (
 )
 from app.engines.public_transport.engine import compute_public_transport_model
 from app.engines.schools import SchoolsEngine
-from app.models.orm import ConfirmedListingORM
+from app.models.orm import ConfirmedListingORM, JourneyEstimateORM
 from app.repositories.block_repository import BlockRepository
 from app.repositories.carpark_repository import CarparkRepository
 from app.repositories.enrichment_repository import EnrichmentRepository
@@ -62,6 +62,7 @@ from app.services.block_features import (
     resolve_block,
 )
 from app.services.enrichment_metrics import collect_enrichment_metrics, measure_stage
+from app.services.flat_checks import CheckState, check_states
 from app.services.journey.timestamp_resolver import resolve_departure_timestamp
 from app.services.lease_estimation import LeaseEvidenceCache, estimate_remaining_lease
 from app.services.smart_paste.flat_attributes import normalise_listing_subtype
@@ -139,6 +140,14 @@ def _rollup_provenance(rollup: ModelRollup) -> str:
     if "ROUTED_LIVE" in provenances:
         return "ROUTED_LIVE"
     return sorted(provenances)[0]
+
+
+def _trip_modes(trip: ImportantLocation) -> list[str]:
+    return [
+        mode.value
+        for mode in (JourneyMode.PUBLIC_TRANSPORT, JourneyMode.DRIVING)
+        if trip.transport_mode in (mode, JourneyMode.BOTH)
+    ]
 
 
 class EnrichmentService:
@@ -402,7 +411,9 @@ class EnrichmentService:
         progress_callback: Callable[[str], None] | None = None,
         routing_provider=None,
     ) -> dict:
-        """Run existing enrichment logic with optional durable job-stage updates.
+        """Check the flats that have no results yet, with optional durable job-stage updates.
+
+        Flats that were checked before keep their results, and so do their trips.
 
         The callback deliberately reports only coarse safe stages. It never
         receives raw listing text, provider credentials, or exception details.
@@ -417,12 +428,15 @@ class EnrichmentService:
             raise ValueError("Session not found")
         profile = self.session_repo.get_buyer_profile(session_id)
         listings = session.listings
+        states = self.check_states(listings)
         results = {"listings": [], "errors": []}
         report("preparing_data")
 
         availability_provider = CarparkAvailabilityProvider()
 
         for listing_orm in listings:
+            if states[listing_orm.id] == "checked":
+                continue
             listing = confirmed_listing_from_orm(listing_orm)
             # Status transitions commit before provider calls; subsequent
             # related field writes are coalesced until the next transition.
@@ -802,26 +816,78 @@ class EnrichmentService:
         # Schools
         if profile and profile.schools_matter:
             self.repo.upsert_run(lid, EnrichmentType.SCHOOLS.value, EnrichmentStatus.RUNNING.value)
-            with measure_stage("school_enrichment", listing_id=str(lid)):
-                schools = SchoolsEngine.compute(lid, lat, lng, named_schools=profile.school_names)
-            self.repo.save_enriched_field(
-                lid,
-                "schools",
-                SchoolsEngine.to_dict(schools),
-                schools.status.value,
-                "SCHOOLS_ENGINE",
-                provenance=schools.provenance.value,
-            )
-            self.repo.upsert_run(
-                lid,
-                EnrichmentType.SCHOOLS.value,
-                EnrichmentStatus.SUCCEEDED.value if schools.score is not None else EnrichmentStatus.UNAVAILABLE.value,
-            )
+            self._check_schools(lid, lat, lng, profile)
 
         self.repo.upsert_run(lid, EnrichmentType.TRANSACTION_DATA.value, EnrichmentStatus.SUCCEEDED.value)
         self.repo.upsert_run(lid, EnrichmentType.PROPERTY_DATA.value, EnrichmentStatus.SUCCEEDED.value)
 
         return {"listing_id": str(lid), "town": town, "lat": lat, "lng": lng}
+
+    def check_states(self, listings: list[ConfirmedListingORM]) -> dict[UUID, CheckState]:
+        ids = [listing.id for listing in listings]
+        return check_states(ids, self.repo.get_runs_for_session_listings(ids))
+
+    def compared_listings(self, listings: list[ConfirmedListingORM]) -> list[ConfirmedListingORM]:
+        """The flats to compare: a flat added since the last check waits, once two others have results."""
+        states = self.check_states(listings)
+        ready = [listing for listing in listings if states[listing.id] != "new"]
+        return ready if len(ready) >= 2 else list(listings)
+
+    def trips_to_time(self, session_id: UUID) -> list[ImportantLocation]:
+        """Saved trips that a compared flat has no answer for at the trip's day, time and way of travel."""
+        session = self.session_repo.get_session(session_id)
+        profile = self.session_repo.get_buyer_profile(session_id)
+        if session is None or profile is None:
+            return []
+        states = self.check_states(session.listings)
+        ids = [listing.id for listing in session.listings if states[listing.id] != "new"]
+        answered = {
+            (row.listing_id, row.important_location_id, row.mode, row.requested_day_type, row.requested_time_local)
+            for row in self.repo.get_journey_estimates(ids)
+        }
+        return [
+            trip
+            for trip in profile.important_locations
+            if trip.is_complete
+            and trip.usual_day_type is not None
+            and any(
+                (listing_id, trip.important_location_id, mode, trip.usual_day_type.value, trip.departure_time_local)
+                not in answered
+                for listing_id in ids
+                for mode in _trip_modes(trip)
+            )
+        ]
+
+    def refresh_schools(self, session_id: UUID) -> None:
+        """Measure the chosen schools from every flat with a known place. Needs no provider, so it is instant."""
+        session = self.session_repo.get_session(session_id)
+        profile = self.session_repo.get_buyer_profile(session_id)
+        if session is None or profile is None or not profile.schools_matter:
+            return
+        with self.repo.batch():
+            for listing in session.listings:
+                geocode = self.repo.get_field(listing.id, "geocode")
+                if geocode is not None and geocode.value_json:
+                    self._check_schools(
+                        listing.id, geocode.value_json["latitude"], geocode.value_json["longitude"], profile
+                    )
+
+    def _check_schools(self, lid: UUID, lat: float | None, lng: float | None, profile: BuyerProfile) -> None:
+        with measure_stage("school_enrichment", listing_id=str(lid)):
+            schools = SchoolsEngine.compute(lid, lat, lng, named_schools=profile.school_names)
+        self.repo.save_enriched_field(
+            lid,
+            "schools",
+            SchoolsEngine.to_dict(schools),
+            schools.status.value,
+            "SCHOOLS_ENGINE",
+            provenance=schools.provenance.value,
+        )
+        self.repo.upsert_run(
+            lid,
+            EnrichmentType.SCHOOLS.value,
+            EnrichmentStatus.SUCCEEDED.value if schools.score is not None else EnrichmentStatus.UNAVAILABLE.value,
+        )
 
     def time_trip(self, session_id: UUID, trip: ImportantLocation) -> None:
         """Time one saved place from every flat, leaving everything else about the comparison as it is."""
@@ -829,7 +895,9 @@ class EnrichmentService:
         profile = self.session_repo.get_buyer_profile(session_id)
         if session is None or profile is None:
             return
-        self._enrich_journeys(session.listings, replace(profile, important_locations=[trip]), simulate_delay=False)
+        self._enrich_journeys(
+            self.compared_listings(session.listings), replace(profile, important_locations=[trip]), simulate_delay=False
+        )
         for mode in (JourneyMode.PUBLIC_TRANSPORT, JourneyMode.DRIVING):
             if trip.transport_mode not in (mode, JourneyMode.BOTH):
                 self.repo.delete_journey_estimates(trip.important_location_id, mode.value)
@@ -851,6 +919,7 @@ class EnrichmentService:
         coords: list[tuple[float, float]] = []
         listing_ids: list[UUID] = []
         cacheable: list[bool] = []
+        located_at: dict[UUID, datetime | None] = {}
 
         for listing_orm in listings:
             listing = confirmed_listing_from_orm(listing_orm)
@@ -859,6 +928,7 @@ class EnrichmentService:
                 coords.append((geo_field.value_json["latitude"], geo_field.value_json["longitude"]))
                 listing_ids.append(listing.listing_id)
                 cacheable.append(True)
+                located_at[listing.listing_id] = geo_field.retrieved_at
             else:
                 coords.append((1.3521, 103.8498))
                 listing_ids.append(listing.listing_id)
@@ -873,31 +943,39 @@ class EnrichmentService:
 
             departure = resolve_departure_timestamp(loc.usual_day_type, loc.departure_time_local)
             dest = (loc.latitude, loc.longitude)
-            modes: list[str] = []
-            if loc.transport_mode in (JourneyMode.PUBLIC_TRANSPORT, JourneyMode.BOTH):
-                modes.append("PUBLIC_TRANSPORT")
-            if loc.transport_mode in (JourneyMode.DRIVING, JourneyMode.BOTH):
-                modes.append("DRIVING")
-
-            for mode in modes:
+            for mode in _trip_modes(loc):
                 etype = (
                     EnrichmentType.IMPORTANT_LOCATION_PT.value
                     if mode == "PUBLIC_TRANSPORT"
                     else EnrichmentType.IMPORTANT_LOCATION_DRIVING.value
                 )
-                for lid in listing_ids:
-                    self.repo.upsert_run(lid, etype, EnrichmentStatus.RUNNING.value)
+                saved = self._saved_times(loc, mode, located_at, getattr(routes, "gives_routes", False))
+                asked = [index for index, lid in enumerate(listing_ids) if lid not in saved]
+                for index in asked:
+                    self.repo.upsert_run(listing_ids[index], etype, EnrichmentStatus.RUNNING.value)
 
                 if simulate_delay:
                     time.sleep(0.05)
 
                 outcomes = self._journey_durations(
-                    routes, coords, cacheable, dest, mode, loc.usual_day_type.value, loc.departure_time_local, departure
+                    routes,
+                    [coords[index] for index in asked],
+                    [cacheable[index] for index in asked],
+                    dest,
+                    mode,
+                    loc.usual_day_type.value,
+                    loc.departure_time_local,
+                    departure,
                 )
                 available = [o["duration_seconds"] for o in outcomes if o["duration_seconds"] is not None]
+                available += [row.duration_seconds for row in saved.values() if row.duration_seconds is not None]
                 fastest = min(available) if available else None
+                for row in saved.values():
+                    if row.duration_seconds is not None and fastest is not None:
+                        row.difference_from_fastest_seconds = row.duration_seconds - fastest
+                        row.is_fastest = row.duration_seconds == fastest
 
-                for lid, outcome in zip(listing_ids, outcomes, strict=True):
+                for lid, outcome in zip([listing_ids[index] for index in asked], outcomes, strict=True):
                     if outcome["failed"]:
                         # Keep a local, destination-scoped failure record so
                         # the UI can explain the journey failure without
@@ -946,6 +1024,27 @@ class EnrichmentService:
                         route=outcome["route"],
                     )
                     self.repo.upsert_run(lid, etype, EnrichmentStatus.SUCCEEDED.value)
+
+    def _saved_times(
+        self, loc: ImportantLocation, mode: str, located_at: dict[UUID, datetime | None], gives_routes: bool
+    ) -> dict[UUID, JourneyEstimateORM]:
+        """This trip's times that still stand, by flat: same day and time, from where the flat is now known to be."""
+        saved = {}
+        for row in self.repo.get_journey_estimates(list(located_at)):
+            located = located_at[row.listing_id]
+            if (
+                row.important_location_id == loc.important_location_id
+                and row.mode == mode
+                and loc.usual_day_type is not None
+                and row.requested_day_type == loc.usual_day_type.value
+                and row.requested_time_local == loc.departure_time_local
+                and row.duration_seconds is not None
+                and (row.route_json is not None or not gives_routes)
+                # A time from before the flat was located was measured from a placeholder.
+                and (located is None or (row.retrieved_at is not None and row.retrieved_at >= located))
+            ):
+                saved[row.listing_id] = row
+        return saved
 
     def _journey_durations(
         self,

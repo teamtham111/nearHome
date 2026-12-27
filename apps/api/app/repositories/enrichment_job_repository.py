@@ -59,6 +59,11 @@ class EnrichmentJobRepository:
             .first()
         )
 
+    def running(self, session_id: UUID, stale_before: datetime) -> EnrichmentJobORM | None:
+        """The session's job that is still being worked on, if any."""
+        active = self._active_for_session(session_id)
+        return active if active is not None and active.updated_at >= stale_before else None
+
     def claim(self, job_id: UUID) -> EnrichmentJobORM | None:
         """Atomically transition one queued job to running.
 
