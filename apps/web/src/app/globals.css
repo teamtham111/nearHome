@@ -2453,6 +2453,7 @@ button.nh-mp-item:focus-visible { outline: 3px solid var(--warn-mid); outline-of
 .is-short .nh-vc-flats.is-sums .nh-vc-flat { display: flex; flex-direction: column; }
 @media (min-width: 1001px) { #sec-fair-price.is-short .nh-mp-cards { grid-template-columns: minmax(0, 1fr); } }
 .is-short .nh-vc-controls { grid-template-columns: minmax(0, 1fr); }
+.is-short .nh-vc-controls.is-five > div { grid-column: auto; }
 @media (max-width: 1000px) {
   .nh-rc-card.is-short { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; padding: 20px; }
   .is-short > :is(.nh-mp-split, div:has(> .nh-mp-split), .nh-vc-flats) { grid-column: 1; grid-row: auto; }

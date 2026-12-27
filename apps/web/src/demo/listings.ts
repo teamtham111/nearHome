@@ -1,12 +1,12 @@
 // The two fictional listing pages the walkthrough copies from.
 export const DEMO_LISTING_PAGES = {
   "1": {
-    address: "Blk 214 Bishan Street 23", town: "Bishan", price: "S$838,000", area: "112 sqm · 1,206 sqft", lease: "99-year lease · TOP 1990", flatType: "4A HDB · 3 bedrooms · 2 baths", transit: "Bishan MRT · 1 km / 12 min",
+    address: "Blk 470 Segar Road", town: "Bukit Panjang", price: "S$480,000", area: "90 sqm · 969 sqft", lease: "99-year lease · TOP 2002", flatType: "4A HDB · 3 bedrooms · 2 baths", transit: "Segar LRT · 410 m / 7 min",
     ownerNote: "We’ve called this home for 11 years and have looked after it carefully. We’re moving closer to family, so we’re ready to pass it on. Open to reasonable offers after viewing.",
     photos: [
-      { src: "/demo/listings/bishan-living.jpg", alt: "Bright Bishan flat living room with a broad window and greenery outside" },
-      { src: "/demo/listings/bishan-dining.jpg", alt: "Dining area opening into the Bishan flat living room" },
-      { src: "/demo/listings/bishan-kitchen.jpg", alt: "Clean, functional kitchen in the Bishan flat" },
+      { src: "/demo/listings/segar-living.jpg", alt: "Bright Segar flat living room with a broad window and greenery outside" },
+      { src: "/demo/listings/segar-dining.jpg", alt: "Dining area opening into the Segar flat living room" },
+      { src: "/demo/listings/segar-kitchen.jpg", alt: "Clean, functional kitchen in the Segar flat" },
     ],
   },
   "2": {

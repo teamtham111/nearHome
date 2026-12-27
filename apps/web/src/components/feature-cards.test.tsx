@@ -16,7 +16,7 @@ it("shows the comparison page's sections in its order, without their full lists"
   expect(screen.getAllByRole("heading", { level: 3 }).map((heading) => heading.textContent)).toEqual(["Value for money", "Investment potential", "Public transport connectivity", "Driving connectivity", "Nearby amenities", "School access"]);
   expect(container.querySelector(".nh-mp-list")).toBeNull();
   expect(screen.queryByText("Nearest stop")).toBeNull();
-  expect(screen.getAllByRole("slider")).toHaveLength(2);
+  expect(screen.getAllByRole("slider")).toHaveLength(5);
   expect(screen.queryByText("How we got the sale price")).toBeNull();
 });
 

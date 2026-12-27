@@ -63,23 +63,24 @@ export default function HomePage() {
           {createError && <p className="nh-landing-error" role="alert">{createError}</p>}
         </div>
 
-        <Link className="nh-v2-hero-card nh-prev" href="/sample-comparison" aria-label="See the full comparison of Blk 214 Bishan St 23 and Blk 206 Serangoon Ctrl">
+        <Link className="nh-v2-hero-card nh-prev" href="/sample-comparison" aria-label="See the full comparison of Blk 470 Segar Rd and Blk 206 Serangoon Ctrl">
           <div className="nh-prev-head">
             <b>Two flats, compared</b>
             <span className="nh-prev-corner">See it in full <span aria-hidden="true">→</span></span>
           </div>
           <div className="nh-prev-banner">
             <span>Best match</span>
-            <b>Blk 214 Bishan St 23</b>
+            <b>Blk 470 Segar Rd</b>
             <small>vs Blk 206 Serangoon Ctrl</small>
           </div>
           <table className="nh-prev-table">
-            <thead><tr><th scope="col"><span className="sr-only">Measure</span></th><th scope="col">Bishan</th><th scope="col">Serangoon</th></tr></thead>
+            <thead><tr><th scope="col"><span className="sr-only">Measure</span></th><th scope="col">Segar</th><th scope="col">Serangoon</th></tr></thead>
             <tbody>
-              <tr><th scope="row">Asking price</th><td className="nh-rc-worse">$838,000</td><td className="nh-rc-better">$548,000</td></tr>
-              <tr><th scope="row">Floor area</th><td className="nh-rc-better">112 sqm</td><td className="nh-rc-worse">64 sqm</td></tr>
-              <tr><th scope="row">Public transport connectivity</th><td className="nh-rc-worse">{topBottomLabel(75)}<BlockIcons betterThanPct={75} tone="worse" /></td><td className="nh-rc-better">{topBottomLabel(84)}<BlockIcons betterThanPct={84} tone="better" /></td></tr>
-              <tr><th scope="row">Driving connectivity</th><td className="nh-rc-worse">{topBottomLabel(51.7)}<BlockIcons betterThanPct={51.7} tone="worse" /></td><td className="nh-rc-better">{topBottomLabel(68.3)}<BlockIcons betterThanPct={68.3} tone="better" /></td></tr>
+              <tr><th scope="row">Asking price</th><td className="nh-rc-better">$480,000</td><td className="nh-rc-worse">$548,000</td></tr>
+              <tr><th scope="row">Floor area</th><td className="nh-rc-better">90 sqm</td><td className="nh-rc-worse">64 sqm</td></tr>
+              <tr><th scope="row">Net gain after 10 years</th><td className="nh-rc-better">+$24,800</td><td className="nh-rc-worse">−$121,600</td></tr>
+              <tr><th scope="row">Public transport connectivity</th><td className="nh-rc-worse">{topBottomLabel(14.6)}<BlockIcons betterThanPct={14.6} tone="worse" /></td><td className="nh-rc-better">{topBottomLabel(85.8)}<BlockIcons betterThanPct={85.8} tone="better" /></td></tr>
+              <tr><th scope="row">Driving connectivity</th><td className="nh-rc-worse">{topBottomLabel(14)}<BlockIcons betterThanPct={14} tone="worse" /></td><td className="nh-rc-better">{topBottomLabel(58.3)}<BlockIcons betterThanPct={58.3} tone="better" /></td></tr>
             </tbody>
           </table>
           <p className="nh-prev-more">Plus value for money, investment potential, nearby amenities, schools and your trips.</p>

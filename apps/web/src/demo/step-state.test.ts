@@ -22,14 +22,14 @@ describe("demoStateForStep", () => {
 
   it("has the saved profile and the first copied listing when landing on the paste step", () => {
     const state = demoStateForStep(indexOf("paste-flat-1"));
-    expect(state.clipboard).toContain("Blk 214 Bishan Street 23");
+    expect(state.clipboard).toContain("Blk 470 Segar Road");
     const saved = JSON.parse(state.fixtures ?? "null");
     expect(saved.profile_saved).toBe(true);
     expect(saved.buyer_profile).toMatchObject({
       max_budget: 750000,
       priorities: [{ priority_type: "FAIR_PRICE" }, { priority_type: "SPACE" }, { priority_type: "PUBLIC_TRANSPORT" }],
       schools_matter: true,
-      named_schools: ["Ang Mo Kio Primary School"],
+      named_schools: ["Yangzheng Primary School"],
     });
     expect(saved.listings).toEqual([]);
   });

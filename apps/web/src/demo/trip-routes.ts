@@ -4,11 +4,15 @@ import type { TripRoute } from "@/lib/api";
 export const SAMPLE_ROUTES: TripRoute[] = [
   {
     ways: [{
-      seconds: 1860,
+      seconds: 3240,
       steps: [
-        { kind: "walk", seconds: 660, to: "BISHAN MRT STATION", path: "q`hGixyxRtd@qL" },
+        { kind: "walk", seconds: 420, to: "SEGAR LRT STATION", path: "sdnG{ekxR|BzU" },
         { kind: "wait", seconds: 120 },
-        { kind: "train", seconds: 1080, from: "BISHAN MRT STATION", to: "RAFFLES PLACE MRT STATION", path: "{zfG{ezxRdcArSvm@sCdkA|Udp@fc@tt@bc@hVej@jGqk@~c@af@rw@vE", line: "NS", stops: 9 },
+        { kind: "train", seconds: 270, from: "SEGAR LRT STATION", to: "BUKIT PANJANG LRT STATION", path: "u`nG_ojxRpEt^`XtLxRdF", line: "BP", stops: 3 },
+        { kind: "walk", seconds: 180, to: "BUKIT PANJANG MRT STATION", path: null },
+        { kind: "train", seconds: 1500, from: "BUKIT PANJANG MRT STATION", to: "NEWTON MRT STATION", path: "gmlGmzhxRt{@qRnj@sTxr@kGrtAmh@h^ym@l^mtA|Zg{@~Wgv@nMmaAzm@ajA", line: "DT", stops: 10 },
+        { kind: "walk", seconds: 180, to: "NEWTON MRT STATION", path: null },
+        { kind: "train", seconds: 570, from: "NEWTON MRT STATION", to: "RAFFLES PLACE MRT STATION", path: "qj_GuzwxRtt@bc@hVej@jGqk@~c@af@rw@vE", line: "NS", stops: 5 },
       ],
     }],
   },

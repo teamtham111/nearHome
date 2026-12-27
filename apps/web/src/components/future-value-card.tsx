@@ -97,7 +97,7 @@ function PriceField({ id, listed, value, onChange }: { id: string; listed: numbe
 type Part = { key: string; name: string; note: string; value: number };
 
 /** One side of the sum: its total, a bar made of `bar`, and a line for each part. */
-function Side({ title, total, bar, rest, parts, keyed = false, brief = false }: { title: string; total: number; bar: Array<{ key: string; share: number }>; rest?: { key: string; share: number }; parts: Part[]; keyed?: boolean; brief?: boolean }) {
+function Side({ title, total, bar, rest, parts, keyed = false }: { title: string; total: number; bar: Array<{ key: string; share: number }>; rest?: { key: string; share: number }; parts: Part[]; keyed?: boolean }) {
   return (
     <div className="nh-vc-flow">
       <h4>{title} <b className={tone(total)}>{change(total)}</b></h4>
@@ -106,14 +106,14 @@ function Side({ title, total, bar, rest, parts, keyed = false, brief = false }: 
       </div>
       <ul className={keyed ? "is-keyed" : undefined}>
         {parts.map(({ key, name, note, value }) => (
-          <li key={key}>{keyed && <i className={`is-${key}`} aria-hidden="true" />}<span>{name}{!brief && <small>{note}</small>}</span><b className={tone(value)}>{change(value)}</b></li>
+          <li key={key}>{keyed && <i className={`is-${key}`} aria-hidden="true" />}<span>{name}<small>{note}</small></span><b className={tone(value)}>{change(value)}</b></li>
         ))}
       </ul>
     </div>
   );
 }
 
-/** With `short`, the homepage's version: that intro, two choices, and only the result and the two bars for each flat. */
+/** With `short`, the homepage's version: that intro, and the results without their fold-out workings. */
 export function FutureValueCard({ flats, short }: { flats: ValueFlat[]; short?: string }) {
   const [years, setYears] = useState(STANDARD_YEARS);
   const [growth, setGrowth] = useState<number>(STANDARD_GROWTH);
@@ -143,23 +143,19 @@ export function FutureValueCard({ flats, short }: { flats: ValueFlat[]; short?: 
     <section id="sec-value" data-demo-id="comparison-future-value" className={`nh-card nh-rc-card${short ? " is-short" : ""}`} aria-labelledby="sec-value-heading">
       <h3 id="sec-value-heading" className="nh-rc-title">{FUTURE_VALUE_NAME}</h3>
       <p className="nh-rc-intro">{short ?? "What you might make or lose if you buy the flat, live in it, then sell it. Change the asking price to try an offer. It only changes this section."}</p>
-      <div className={short ? "nh-vc-controls" : "nh-vc-controls is-five"}>
+      <div className="nh-vc-controls is-five">
         <Dial id="vc-years" title="How long will you stay?" info={STAY_INFO} min={MIN_STAY} max={MAX_YEARS} value={years} shown={inYears(years)} onChange={setYears} choices={[["5 years", 5], ["10 years", 10], ["15 years", 15]]} />
         <Dial id="vc-growth" title="Market growth each year" info={SPEED_INFO} min={-3} max={7} step={0.1} value={growth} shown={signed(growth)} onChange={setGrowth} choices={[["Slow 1.0%", 1], ["Middle 2.4%", STANDARD_GROWTH], ["Fast 4.2%", 4.2]]} />
-        {!short && (
-          <>
-            <Dial id="vc-rate" title="Loan interest each year" info={RATE_INFO} min={1} max={5} step={0.1} value={rate} shown={`${rate.toFixed(1)}%`} onChange={changeRate} choices={[["HDB loan 2.6%", HDB_LOAN_RATE], ["Bank loan 2.0%", BANK_LOAN_RATE]]} />
-            <Dial id="vc-length" title="Loan length" info={LENGTH_INFO} min={5} max={MAX_LENGTH} value={length} shown={inYears(length)} onChange={setLength} choices={[["15 years", 15], ["20 years", 20], ["25 years", 25], ["30 years", 30]]} />
-            <Dial id="vc-fee" title="Agent fee when you sell" info={FEE_INFO} min={0} max={3} step={0.5} value={fee} shown={`${fee.toFixed(1)}%`} onChange={setFee} choices={[["No agent 0%", 0], ["Usual 2%", USUAL_AGENT_FEE]]} />
-          </>
-        )}
+        <Dial id="vc-rate" title="Loan interest each year" info={RATE_INFO} min={1} max={5} step={0.1} value={rate} shown={`${rate.toFixed(1)}%`} onChange={changeRate} choices={[["HDB loan 2.6%", HDB_LOAN_RATE], ["Bank loan 2.0%", BANK_LOAN_RATE]]} />
+        <Dial id="vc-length" title="Loan length" info={LENGTH_INFO} min={5} max={MAX_LENGTH} value={length} shown={inYears(length)} onChange={setLength} choices={[["15 years", 15], ["20 years", 20], ["25 years", 25], ["30 years", 30]]} />
+        <Dial id="vc-fee" title="Agent fee when you sell" info={FEE_INFO} min={0} max={3} step={0.5} value={fee} shown={`${fee.toFixed(1)}%`} onChange={setFee} choices={[["No agent 0%", 0], ["Usual 2%", USUAL_AGENT_FEE]]} />
       </div>
       <div className="nh-vc-flats is-sums">
         {rows.map(({ flat, price = null, missing, leaseYears, projected, sale, sum, even }) => {
           const head = (
             <div className="nh-vc-top">
               <span className="nh-rc-flat">{flat.name}</span>
-              {short ? <p className="nh-rc-fp-facts">Asking {price === null ? "price not given" : money(price)}</p> : flat.estimate !== null && flat.leaseYears !== null && <PriceField id={`vc-price-${flat.id}`} listed={flat.asking ?? null} value={price ?? flat.asking ?? null} onChange={(value) => setTyped((now) => ({ ...now, [flat.id]: value }))} />}
+              {flat.estimate !== null && flat.leaseYears !== null && <PriceField id={`vc-price-${flat.id}`} listed={flat.asking ?? null} value={price ?? flat.asking ?? null} onChange={(value) => setTyped((now) => ({ ...now, [flat.id]: value }))} />}
             </div>
           );
           if (!sum || price === null) return <div key={flat.id} className="nh-vc-flat">{head}<p className="nh-rc-fp-facts">{missing}</p></div>;
@@ -176,7 +172,7 @@ export function FutureValueCard({ flats, short }: { flats: ValueFlat[]; short?: 
                 </div>
               </div>
               <Side
-                title="You put in" total={-sum.putIn} keyed brief={Boolean(short)}
+                title="You put in" total={-sum.putIn} keyed
                 bar={[{ key: "down", share: sum.downPayment / most }, { key: "repaid", share: sum.repaid / most }, { key: "interest", share: sum.interest / most }, { key: "duty", share: sum.duty / most }]}
                 rest={sum.result > 0 ? { key: "more", share: gap } : undefined}
                 parts={[
@@ -187,53 +183,49 @@ export function FutureValueCard({ flats, short }: { flats: ValueFlat[]; short?: 
                 ]}
               />
               <Side
-                title="You get back" total={sum.getBack} brief={Boolean(short)}
+                title="You get back" total={sum.getBack}
                 bar={[{ key: "back", share: sum.getBack / most }]}
                 rest={sum.result < 0 ? { key: "gone", share: gap } : undefined}
                 parts={[
-                  { key: "sale", name: "Sale price", note: `Our estimate after ${inYears(years)}, worked out below`, value: sum.sale },
+                  { key: "sale", name: "Sale price", note: `Our estimate after ${inYears(years)}${short ? "" : ", worked out below"}`, value: sum.sale },
                   { key: "fee", name: "Agent fee", note: `${fee.toFixed(1)}% of the sale price`, value: -sum.fee },
                   { key: "owed", name: sum.owed ? `Loan for the remaining ${inYears(length - years)}` : "Loan still owed", note: sum.owed ? "You pay this off when you sell" : "Paid off by then", value: -sum.owed },
                 ]}
               />
-              {!short && (
-                <>
-                  <div className="nh-vc-sum">
-                    <p><b className="nh-rc-worse">{change(-sum.putIn)}</b> {sum.getBack < 0 ? "−" : "+"} <b className={tone(sum.getBack)}>{money(Math.abs(sum.getBack))}</b></p>
-                    <p className="is-total"><span>{sum.result < 0 ? "You lose" : "You make"}</span><b className={tone(sum.result)}>= {change(sum.result)}</b></p>
+              <div className="nh-vc-sum">
+                <p><b className="nh-rc-worse">{change(-sum.putIn)}</b> {sum.getBack < 0 ? "−" : "+"} <b className={tone(sum.getBack)}>{money(Math.abs(sum.getBack))}</b></p>
+                <p className="is-total"><span>{sum.result < 0 ? "You lose" : "You make"}</span><b className={tone(sum.result)}>= {change(sum.result)}</b></p>
+              </div>
+              {!short && <details className="nh-vc-made">
+                <summary>How we got the sale price</summary>
+                <dl className="nh-vc-parts">
+                  <dt>Our estimate today</dt><dd>{money(sale.today)}</dd>
+                  <dt>Market growth</dt><dd className={tone(projected.market)}>{signed(projected.market)}</dd>
+                  <dt><LeaseChange leaseYears={leaseYears} years={years} /></dt><dd className={tone(projected.lease)}>{signed(projected.lease)}</dd>
+                </dl>
+                <p className="nh-rc-fp-facts">Both percentages are of our estimate today.</p>
+                <div className="nh-vc-sums">
+                  <p>100% {projected.market < 0 ? "−" : "+"} {Math.abs(projected.market).toFixed(1)}% {projected.lease < 0 ? "−" : "+"} {Math.abs(projected.lease).toFixed(1)}% = {sale.percent.toFixed(1)}%</p>
+                  <p>{money(sale.today)} × {sale.percent.toFixed(1)}%</p>
+                  <p className="is-total"><span>Estimated sale price</span><b>{money(sale.price)}</b></p>
+                </div>
+              </details>}
+              {!short && even && (
+                <details className="nh-vc-made">
+                  <summary>How we got the break-even price</summary>
+                  <p className="nh-rc-fp-facts">The most you could pay and still get back everything you put in. We start from the sale price and take off what buying and owning the flat costs you.</p>
+                  <dl className="nh-vc-parts">
+                    <dt>Estimated sale price</dt><dd className={tone(sale.price)}>{change(sale.price)}</dd>
+                    <dt>Agent fee</dt><dd className={tone(-even.fee)}>{change(-even.fee)}</dd>
+                    <dt>Loan interest over {inYears(sum.paidYears)}</dt><dd className={tone(-even.interest)}>{change(-even.interest)}</dd>
+                    <dt>Buyer’s stamp duty</dt><dd className={tone(-even.duty)}>{change(-even.duty)}</dd>
+                  </dl>
+                  <div className="nh-vc-sums">
+                    <p className="is-total"><span>Break-even price</span><b>= {money(even.price)}</b></p>
+                    <p>{even.price === price ? "The same as the asking price" : `${money(Math.abs(price - even.price))} ${even.price < price ? "less" : "more"} than the asking price`}</p>
                   </div>
-                  <details className="nh-vc-made">
-                    <summary>How we got the sale price</summary>
-                    <dl className="nh-vc-parts">
-                      <dt>Our estimate today</dt><dd>{money(sale.today)}</dd>
-                      <dt>Market growth</dt><dd className={tone(projected.market)}>{signed(projected.market)}</dd>
-                      <dt><LeaseChange leaseYears={leaseYears} years={years} /></dt><dd className={tone(projected.lease)}>{signed(projected.lease)}</dd>
-                    </dl>
-                    <p className="nh-rc-fp-facts">Both percentages are of our estimate today.</p>
-                    <div className="nh-vc-sums">
-                      <p>100% {projected.market < 0 ? "−" : "+"} {Math.abs(projected.market).toFixed(1)}% {projected.lease < 0 ? "−" : "+"} {Math.abs(projected.lease).toFixed(1)}% = {sale.percent.toFixed(1)}%</p>
-                      <p>{money(sale.today)} × {sale.percent.toFixed(1)}%</p>
-                      <p className="is-total"><span>Estimated sale price</span><b>{money(sale.price)}</b></p>
-                    </div>
-                  </details>
-                  {even && (
-                    <details className="nh-vc-made">
-                      <summary>How we got the break-even price</summary>
-                      <p className="nh-rc-fp-facts">The most you could pay and still get back everything you put in. We start from the sale price and take off what buying and owning the flat costs you.</p>
-                      <dl className="nh-vc-parts">
-                        <dt>Estimated sale price</dt><dd className={tone(sale.price)}>{change(sale.price)}</dd>
-                        <dt>Agent fee</dt><dd className={tone(-even.fee)}>{change(-even.fee)}</dd>
-                        <dt>Loan interest over {inYears(sum.paidYears)}</dt><dd className={tone(-even.interest)}>{change(-even.interest)}</dd>
-                        <dt>Buyer’s stamp duty</dt><dd className={tone(-even.duty)}>{change(-even.duty)}</dd>
-                      </dl>
-                      <div className="nh-vc-sums">
-                        <p className="is-total"><span>Break-even price</span><b>= {money(even.price)}</b></p>
-                        <p>{even.price === price ? "The same as the asking price" : `${money(Math.abs(price - even.price))} ${even.price < price ? "less" : "more"} than the asking price`}</p>
-                      </div>
-                      <p className="nh-rc-fp-facts">The interest and stamp duty are for a flat bought at this price, so they differ from the ones above.</p>
-                    </details>
-                  )}
-                </>
+                  <p className="nh-rc-fp-facts">The interest and stamp duty are for a flat bought at this price, so they differ from the ones above.</p>
+                </details>
               )}
             </div>
           );

@@ -23,7 +23,7 @@ const SHORT: Record<string, ShortSection> = {
   "sec-amenities": { intro: "What’s really close by? See the supermarkets, malls, clinics and parks you can get to, and how long each one takes. Tap a number on the map to see what it is." },
   "sec-schools": { intro: "Which schools are within 1 km and 2 km? Those are the distances that matter for Primary 1 registration. Tap a number to see the school. The star is one the sample buyer chose." },
 };
-const VALUE_INTRO = "What might you make or lose if you buy the flat, live in it, then sell it? Move the sliders to try it. This is a projection, not a promise.";
+const VALUE_INTRO = "What might you make or lose if you buy the flat, live in it, then sell it? Move the sliders, or change the asking price to try an offer. This is a projection, not a promise.";
 
 export function FeatureCards() {
   const { comparison, session } = useMemo(() => buildResultsPreview("BOTH"), []);
@@ -53,7 +53,7 @@ export function FeatureCards() {
           <SchoolsSection {...opened} assessments={comparison.schools_by_listing ?? {}} chosen={[]} />
         </div>
       </ShortSections.Provider>
-      <p className="nh-v2-footnote">Sample flats: Blk 214 Bishan St 23 and Blk 206 Serangoon Ctrl. The maps use real buses, trains, roads, schools and places. Rankings and peak delays are illustrative.</p>
+      <p className="nh-v2-footnote">Sample flats: Blk 470 Segar Rd and Blk 206 Serangoon Ctrl. The blocks, past sales and maps are real. The asking prices are made up and the rankings are approximate.</p>
     </section>
   );
 }
