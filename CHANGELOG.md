@@ -29,6 +29,11 @@ and briefly describes the files or behavior changed.
   hour, next nearest major road), as the comparison table already did. It had counted only the nearest
   major road, so the best match could disagree with the table. API first, then the web. No `publish`.
 
+## 2026-12-27 15:00:00 +08:00 (Asia/Singapore)
+
+- Nearest stop: choosing a stop in the list, or its number on the map, draws the line from the flat
+  to that stop, zooms in on it and gives its walk and wait, as Nearby amenities does.
+
 ## 2026-12-27 14:30:00 +08:00 (Asia/Singapore)
 
 - The pop-up for "Towns reachable with one bus change" is one plain paragraph, without the yellow
