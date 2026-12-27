@@ -195,7 +195,8 @@ def _backup_entry_cost(rollup: dict[str, Any]) -> MeasuredValue:
 
     Independent means a different boarding stop or station AND none of the
     buses or rail lines of the selected one, counting every bus at that stop.
-    It uses only the paths Access already found. Access failed -> unavailable; Access succeeded but nothing independent -> worst.
+    It uses only the paths Access already found. Access
+    failed -> unavailable; Access succeeded but nothing independent -> worst.
     """
     component = _component(rollup, "access")
     value, reason = _assessed_value(rollup, "access")
