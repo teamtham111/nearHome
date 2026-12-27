@@ -716,9 +716,9 @@ class TestDimensionScores:
         assert raw[listings[2].listing_id] is None
         assert scores[0].coverage == pytest.approx(1.0)
 
-    def test_future_value_priority_scores_the_gain_on_the_fair_price_estimate(self):
-        # The same sample figures are pinned in apps/web/src/lib/future-value.test.ts.
-        listings = [_listing(960_000), _listing(680_000), _listing(500_000), _listing(500_000), _listing(1_200_000)]
+    def test_future_value_priority_scores_the_net_gain(self):
+        # The same sample figures are pinned in apps/web/src/lib/purchase.test.ts.
+        listings = [_listing(838_000), _listing(600_000), _listing(500_000), _listing(500_000), _listing(1_200_000)]
         profile = _profile(priorities=build_priorities([(PriorityType.FUTURE_VALUE, None)]))
 
         def fair_price(estimate, lease_years):
@@ -731,28 +731,28 @@ class TestDimensionScores:
             }
 
         fields = {
-            listings[0].listing_id: fair_price(924_505, 81),
-            listings[1].listing_id: fair_price(691_794, 58),
+            listings[0].listing_id: fair_price(832_600, 63),
+            # The same flat at a lower and a much higher asking price.
+            listings[1].listing_id: fair_price(832_600, 63),
+            listings[4].listing_id: fair_price(832_600, 63),
             # Under 50 years left: the lease would fall below 40, so it scores 0 instead of being skipped.
             listings[2].listing_id: fair_price(600_000, 49),
             listings[3].listing_id: {"fair_price": {"status": "INSUFFICIENT_EVIDENCE", "final_estimate": None}},
-            # The first flat again at a much higher asking price, which must not change the result.
-            listings[4].listing_id: fair_price(924_505, 81),
         }
         scores = PreferenceScoringEngine.score(
             listings, [listing.listing_id for listing in listings], profile, [], enriched_fields_by_listing=fields
         )
         by_listing = {score.listing_id: score for score in scores}
-        assert by_listing[listings[0].listing_id].raw_values["FUTURE_VALUE"] == pytest.approx(0.206, abs=0.0005)
-        assert by_listing[listings[1].listing_id].raw_values["FUTURE_VALUE"] == pytest.approx(0.019, abs=0.0005)
-        assert by_listing[listings[0].listing_id].sub_scores["FUTURE_VALUE"] == pytest.approx(100)
-        assert by_listing[listings[1].listing_id].sub_scores["FUTURE_VALUE"] == pytest.approx(9.6, abs=0.3)
-        assert by_listing[listings[2].listing_id].sub_scores["FUTURE_VALUE"] == 0
-        assert by_listing[listings[3].listing_id].raw_values["FUTURE_VALUE"] is None
-        assert (
-            by_listing[listings[4].listing_id].raw_values["FUTURE_VALUE"]
-            == by_listing[listings[0].listing_id].raw_values["FUTURE_VALUE"]
-        )
+        raw = [by_listing[listing.listing_id].raw_values["FUTURE_VALUE"] for listing in listings]
+        sub = [by_listing[listing.listing_id].sub_scores.get("FUTURE_VALUE") for listing in listings]
+        assert raw[0] == -118_900
+        assert sub[0] == pytest.approx(20.3, abs=0.1)
+        assert raw[1] == 165_500
+        assert sub[1] > 50
+        assert sub[2] == 0
+        assert raw[3] is None
+        assert raw[4] < -200_000
+        assert sub[4] == 0
 
     def test_future_value_is_scored_for_reranking_when_not_chosen(self):
         listing = _listing(700_000)

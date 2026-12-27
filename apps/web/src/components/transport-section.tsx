@@ -41,7 +41,7 @@ export function areasWithin(flat: TransportFlat, limit: number) {
 export const busesWithin = (trip: BusTrip, limit: number) => trip.buses.filter((bus) => bus.minutes <= limit);
 
 const NEAREST_INFO = (
-  <p>We look at bus stops within a 10-minute walk and MRT or LRT stations within 20 minutes, along real walking paths. We then add the walk to the usual wait for the bus at the morning peak.</p>
+  <p>We look at the 8 closest bus stops within a 10-minute walk and MRT or LRT stations within 20 minutes, along real walking paths. We then add the walk to the usual wait for the bus at the morning peak.</p>
 );
 const DIRECT_INFO = (
   <p>We only consider bus stops within a 10-minute walk. We then map where every bus from those stops goes, and count the towns you can reach in the time you choose.</p>
@@ -136,10 +136,13 @@ function transportPicture(measure: Measure, flat: TransportFlat, rollup: ModelRo
   if (!usual || !from || measure === "train") return { home, room: "tags", fit: [] };
   const tag = (way: EntryWay, colour: string, order: number) => ({ at: spot(way).at, text: `${withCode(way, spot(way).name)}\n${minutes(way).total} min`, colour, order });
   if (measure === "first") {
-    const next = others.find((way) => spot(way) && metresBetween(spot(way).at, from.at) > 90);
-    const train = usual.kind === "station" ? undefined : others.find((way) => way.kind === "station" && spot(way));
-    const also = [...new Set([next, train])].filter((way): way is EntryWay => Boolean(way));
-    return { home, room: "tags", fit: [from.at, ...also.map((way) => spot(way).at)], walks: [{ line: [home, from.at], colour: PINE }], tags: [tag(usual, PINE, 0), ...also.map((way) => tag(way, OTHER_STOP, 1))] };
+    // Every stop in the list, with its number there. Names show where they fit; the list has the codes and times.
+    const near = oncePerStop([usual, ...others]).map((way, index) => ({ way, index, colour: index ? OTHER_STOP : PINE })).filter(({ way }) => spot(way));
+    return {
+      home, room: "tags", fit: near.map(({ way }) => spot(way).at), walks: [{ line: [home, from.at], colour: PINE }],
+      tags: near.map(({ way, index, colour }) => ({ at: spot(way).at, text: spot(way).name, colour, order: index })),
+      pins: near.map(({ way, index, colour }) => ({ at: spot(way).at, text: String(index + 1), colour })),
+    };
   }
   const to = backup && spot(backup);
   return {
@@ -149,9 +152,9 @@ function transportPicture(measure: Measure, flat: TransportFlat, rollup: ModelRo
   };
 }
 
-function WayItem({ way, name }: { way: EntryWay; name: string }) {
+function WayItem({ way, name, number }: { way: EntryWay; name: string; number?: number }) {
   const { total, walk, wait } = minutes(way);
-  return <Item title={way.kind === "station" ? `${name} station` : `Bus stop ${name}`} value={`${total} min`} note={way.kind === "station" ? "Train" : undefined} below={way.buses.length > 0 && <BusNumbers buses={[...way.buses].sort(byNumber)} />} valueNote={`${walk} min walk, ${wait} min ${way.kind === "station" ? "to enter" : "wait"}`} />;
+  return <Item mark={number} colour={number && number > 1 ? OTHER_STOP : undefined} title={way.kind === "station" ? `${name} station` : `Bus stop ${name}`} value={`${total} min`} note={way.kind === "station" ? "Train" : undefined} below={way.buses.length > 0 && <BusNumbers buses={[...way.buses].sort(byNumber)} />} valueNote={`${walk} min walk, ${wait} min ${way.kind === "station" ? "to enter" : "wait"}`} />;
 }
 
 /** An area and the buses to take. Once picked, it says where each bus goes. */
@@ -235,11 +238,11 @@ function details(measure: Measure, flat: TransportFlat, rollup: ModelRollupData 
   const name = (way: EntryWay) => withCode(way, spot(way)?.name);
   const place = (way: EntryWay) => (way.kind === "station" ? `${name(way)} station` : `bus stop ${name(way)}`);
   if (!usual) return { list: { title: "Stops and stations", body: <p className="nh-mp-hint">No bus stop or station within a short walk.</p> }, caption: "No bus stop or station within a short walk." };
-  const items = (ways: EntryWay[]) => <ul className="nh-mp-items">{ways.map((way) => <WayItem key={way.id} way={way} name={name(way)} />)}</ul>;
+  const items = (ways: EntryWay[], numbered = false) => <ul className="nh-mp-items">{ways.map((way, index) => <WayItem key={way.id} way={way} name={name(way)} number={numbered ? index + 1 : undefined} />)}</ul>;
   const { total, walk, wait } = minutes(usual);
   if (measure === "first") {
     return {
-      list: { title: "The quickest stops, with walking and waiting", body: items(oncePerStop([usual, ...others]).slice(0, 5)) },
+      list: { title: "The quickest stops, with walking and waiting", body: items(oncePerStop([usual, ...others]), true) },
       caption: <><b>{total} min</b> to {place(usual)}: {walk} min walk plus about {wait} min {usual.kind === "station" ? "to enter the station" : usual.buses.length > 1 ? `wait for the next of ${usual.buses.length} buses` : `wait for bus ${usual.buses[0] ?? ""}`}.</>,
     };
   }

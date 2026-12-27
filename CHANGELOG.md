@@ -3,6 +3,17 @@
 Project changes are recorded newest first. Each entry uses the local timestamp
 and briefly describes the files or behavior changed.
 
+## 2026-12-27 09:15:00 +08:00 (Asia/Singapore)
+
+- The Investment potential priority now ranks by net gain in dollars, the same figure as the table,
+  instead of the flat's change in value. Losing $200,000 scores 0, breaking even 50 and making
+  $200,000 100. It always uses the listed price and the card's starting choices. The API works it
+  out in `apps/api/app/engines/future_value.py`; deploy the API before the web.
+- The break-even price moved into its own dropdown, "How we got the break-even price", with the sum.
+- "Nearest stop" shows every stop the ranking looks at on the map and in the list, numbered the same
+  way: the 8 closest bus stops within a 10-minute walk, and stations within 20 minutes.
+- Pop-ups with a single paragraph have their white background back.
+
 ## 2026-12-27 08:55:00 +08:00 (Asia/Singapore)
 
 - "Market estimate" is now called "Value for money", as a section and as a priority. The estimate
@@ -11,7 +22,7 @@ and briefly describes the files or behavior changed.
   get back, and the sum. How long you stay, market growth, loan interest, loan length and the agent
   fee can be changed, and so can each flat's asking price, for this section only. The break-even
   price is the most a buyer can pay and still get back what they put in. "How we got the sale price" opens and closes. The sums are in
-  `apps/web/src/lib/purchase.ts`. The ranking still uses only the flat's change in value.
+  `apps/web/src/lib/purchase.ts`.
 - New names, for the priorities, sections and guides: "Public transport connectivity", "Driving connectivity", "School access" and
   "Remaining lease" (was "Lease left").
 - "Value for money" replaces "Price vs budget" as a priority. Comparisons saved with the old one

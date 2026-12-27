@@ -61,9 +61,3 @@ export function projectValue(estimate: number, leaseYears: number, years: number
     lease: Math.round((total - market) * 10) / 10,
   };
 }
-
-/** Projected gain on the market estimate after 10 years in an average market, in percent. */
-export function standardGain({ estimate, leaseYears }: Pick<ValueFlat, "estimate" | "leaseYears">) {
-  if (estimate === null || leaseYears === null || leaseTooShort(leaseYears)) return null;
-  return projectValue(estimate, leaseYears, STANDARD_YEARS, STANDARD_GROWTH).total;
-}

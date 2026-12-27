@@ -63,7 +63,10 @@ it("tries another price, and goes back to the listed one", () => {
 
 it("makes about nothing at the break-even price", () => {
   const { container } = render(<FutureValueCard flats={[BISHAN]} />);
-  const price = container.querySelector(".nh-vc-even > b")!.textContent!;
+  const working = container.querySelectorAll("details")[1];
+  expect(working.open).toBe(false);
+  expect([...working.querySelectorAll("dd")].reduce((sum, line) => sum + (line.textContent!.startsWith("−") ? -1 : 1) * Number(line.textContent!.replace(/[^\d]/g, "")), 0)).toBe(738_500);
+  const price = within(working).getByText("= $738,500").textContent!.slice(2);
   fireEvent.change(screen.getByRole("textbox", { name: "Asking price" }), { target: { value: price } });
   expect(screen.getByText("The same as the asking price")).toBeTruthy();
   const result = Number(container.querySelector(".nh-vc-gain")!.textContent!.replace(/[^\d]/g, ""));

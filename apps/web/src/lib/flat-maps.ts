@@ -12,6 +12,9 @@ export const WALK_SPEED = 80;
 export const walkMinutes = (a: LonLat, b: LonLat) => (metresBetween(a, b) * WALK_DETOUR) / WALK_SPEED;
 
 const MAX_STOP_WALK = 10;
+/** The ranking looks at the 8 closest stops within 800 metres. Matches transport_config.py. */
+const MAX_STOPS = 8;
+const STOP_SEARCH_METRES = 800;
 const MAX_STATION_WALK = 20;
 const STATION_ENTRY = 2;
 const MAX_WAIT = 10;
@@ -49,7 +52,8 @@ function busEnd(home: LonLat, codes: string[]): string {
 /** Ways into the network, costed the way the ranking does it: walking counts 1.25 times and waiting 1.5 times. */
 function estimatedWays(home: LonLat): EntryWay[] {
   const ways: EntryWay[] = [];
-  for (const stop of stops().values()) {
+  const closest = stopsNear(home, STOP_SEARCH_METRES).sort((a, b) => metresBetween(a.at, home) - metresBetween(b.at, home)).slice(0, MAX_STOPS);
+  for (const stop of closest) {
     const walk = walkMinutes(home, stop.at);
     if (walk > MAX_STOP_WALK) continue;
     for (const group of directCorridors([stop.code])) {

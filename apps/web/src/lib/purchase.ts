@@ -1,5 +1,6 @@
-// What buying a flat, living in it and selling it does to the buyer's own money. This is only
-// shown on the "Investment potential" card. The ranking uses `standardGain` in future-value.ts.
+// What buying a flat, living in it and selling it does to the buyer's own money. The
+// "Investment potential" card shows it, and `standardNetGain` is what the ranking and the table use.
+// apps/api/app/engines/future_value.py works out the same figure: keep the two in step.
 import { STANDARD_GROWTH, STANDARD_YEARS, leaseTooShort, projectValue, type ValueFlat } from "./future-value";
 
 /** HDB owners must live in a resale flat for 5 years before selling it. */
@@ -76,7 +77,7 @@ export const MAX_PRICE = 3_000_000;
  * Paying more always means a worse result, so halving the range finds it. Null when even the
  * lowest or highest price the card accepts doesn't break even.
  */
-export function breakEvenPrice(sale: number, terms: PurchaseTerms) {
+function breakEvenPrice(sale: number, terms: PurchaseTerms) {
   const gains = (price: number) => purchaseResult(price, sale, terms).result >= 0;
   if (!gains(MIN_PRICE) || gains(MAX_PRICE)) return null;
   let low = MIN_PRICE / 100;
@@ -89,11 +90,23 @@ export function breakEvenPrice(sale: number, terms: PurchaseTerms) {
   return low * 100;
 }
 
+/**
+ * The break-even price as a sum: the sale price less what buying and owning the flat costs at
+ * that price. The down payment and the loan are the price itself, so they aren't costs.
+ * Interest takes up the rounding, a few hundred dollars at most, so the lines always add up.
+ */
+export function breakEven(sale: number, terms: PurchaseTerms) {
+  const price = breakEvenPrice(sale, terms);
+  if (price === null) return null;
+  const { fee, duty } = purchaseResult(price, sale, terms);
+  return { price, fee, duty, interest: sale - fee - duty - price };
+}
+
 /** What the card starts from: 10 years, an HDB loan over 25 years and a 2% agent fee. */
 export const STANDARD_TERMS: PurchaseTerms = { years: STANDARD_YEARS, ratePercent: HDB_LOAN_RATE, lengthYears: HDB_MAX_LENGTH, feePercent: USUAL_AGENT_FEE };
 
 /** What the buyer makes or loses at the asking price, with the choices the card starts from. */
-export function standardNetGain({ estimate, leaseYears, asking }: ValueFlat) {
+export function standardNetGain({ estimate, leaseYears, asking }: Omit<ValueFlat, "id" | "name">) {
   if (estimate === null || leaseYears === null || !asking || leaseTooShort(leaseYears)) return null;
   return purchaseResult(asking, salePrice(estimate, projectValue(estimate, leaseYears, STANDARD_YEARS, STANDARD_GROWTH)).price, STANDARD_TERMS).result;
 }

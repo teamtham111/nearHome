@@ -163,12 +163,13 @@ function addStar(map: MapLibreMap, fill: string) {
   }
 }
 
-function padding({ room, routes, icons }: Picture, small: boolean) {
+function padding({ room, routes, icons, pins }: Picture, small: boolean) {
   if (icons && small) return { top: 62, bottom: 34, left: 76, right: 96 };
   if (room === "areas") return { top: 44, bottom: 44, left: small ? 76 : 110, right: small ? 76 : 130 };
   if (room === "rings") return { top: 14, bottom: 26, left: small ? 26 : 60, right: small ? 26 : 60 };
   if (room === "pins") return { top: 40, bottom: 40, left: small ? 26 : 60, right: small ? 26 : 60 };
   if (room === "lines") return { top: 44, bottom: 48, left: small ? 64 : 150, right: small ? 64 : 160 };
+  if (pins?.length) return { top: 64, bottom: 64, left: small ? 104 : 190, right: small ? 104 : 190 };
   return { top: 64, bottom: 64, left: small ? (routes?.length ? 104 : 96) : 150, right: small ? 116 : 235 };
 }
 

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { projectValue } from "./future-value";
-import { breakEvenPrice, loanShare, purchaseResult, salePrice, stampDuty, standardNetGain } from "./purchase";
+import { futureValueScore } from "./methodology-scoring";
+import { breakEven, loanShare, purchaseResult, salePrice, stampDuty, standardNetGain } from "./purchase";
 
 const TERMS = { years: 10, ratePercent: 2.6, lengthYears: 25, feePercent: 2 };
 
@@ -16,7 +17,10 @@ describe("the purchase", () => {
   it("gives the comparison table the result the card starts from", () => {
     const flat = { id: "a", name: "A", estimate: 832_600, leaseYears: 63, asking: 838_000 };
     expect(standardNetGain(flat)).toBe(-118_900);
-    expect(standardNetGain({ ...flat, asking: 600_000 })).toBeGreaterThan(0);
+    // The API ranks by the same figures, pinned in apps/api/app/tests/test_engines.py.
+    expect(standardNetGain({ ...flat, asking: 600_000 })).toBe(165_500);
+    expect(futureValueScore(-118_900)).toBeCloseTo(20.3, 1);
+    expect(futureValueScore(0)).toBe(50);
     expect(standardNetGain({ ...flat, asking: null })).toBeNull();
     expect(standardNetGain({ ...flat, leaseYears: 49 })).toBeNull();
   });
@@ -48,12 +52,14 @@ describe("the purchase", () => {
 
   it("finds the price that breaks even", () => {
     for (const terms of [TERMS, { ...TERMS, years: 5, lengthYears: 30 }, { ...TERMS, years: 15, feePercent: 0 }]) {
-      const price = breakEvenPrice(895_000, terms)!;
+      const { price, fee, interest, duty } = breakEven(895_000, terms)!;
+      expect(895_000 - fee - interest - duty).toBe(price);
+      expect(Math.abs(purchaseResult(price, 895_000, terms).interest - interest)).toBeLessThanOrEqual(300);
       expect(price).toBeLessThan(895_000);
       expect(Math.abs(purchaseResult(price, 895_000, terms).result)).toBeLessThanOrEqual(300);
       expect(purchaseResult(price + 2_000, 895_000, terms).result).toBeLessThan(0);
     }
-    expect(breakEvenPrice(50_000, TERMS)).toBeNull();
+    expect(breakEven(50_000, TERMS)).toBeNull();
   });
 
   it("charges no interest at 0%", () => {

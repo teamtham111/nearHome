@@ -1,22 +1,18 @@
 import { describe, expect, it } from "vitest";
 import { buildResultsPreview } from "@/demo/fixtures";
 import type { FairPriceData } from "./api";
-import { leaseTooShort, projectValue, standardGain, valueInputs } from "./future-value";
-import { futureValueScore } from "./methodology-scoring";
+import { leaseTooShort, projectValue, valueInputs } from "./future-value";
+import { standardNetGain } from "./purchase";
 
 describe("future value projection", () => {
-  it("matches the sample figures pinned in the API tests", () => {
-    const longLease = standardGain({ estimate: 924_505, leaseYears: 81 });
-    const shortLease = standardGain({ estimate: 691_794, leaseYears: 58 });
-    expect(longLease).toBe(20.6);
-    expect(shortLease).toBe(1.9);
-    expect(futureValueScore(longLease as number)).toBe(100);
-    expect(futureValueScore(shortLease as number)).toBeCloseTo(9.5, 0);
+  it("grows a long lease more than a short one", () => {
+    expect(projectValue(924_505, 81, 10, 2.4).total).toBe(20.6);
+    expect(projectValue(691_794, 58, 10, 2.4).total).toBe(1.9);
   });
 
-  it("gives no gain when the lease would fall below 40 years", () => {
-    expect(standardGain({ estimate: 600_000, leaseYears: 49.9 })).toBeNull();
-    expect(standardGain({ estimate: 600_000, leaseYears: 50 })).not.toBeNull();
+  it("can't project a lease that would fall below 40 years", () => {
+    expect(leaseTooShort(49.9)).toBe(true);
+    expect(leaseTooShort(50)).toBe(false);
     expect(leaseTooShort(47, 7)).toBe(false);
     expect(leaseTooShort(47, 8)).toBe(true);
   });
@@ -27,12 +23,6 @@ describe("future value projection", () => {
     expect(lease).toBeLessThan(0);
   });
 
-  it("ignores the asking price", () => {
-    const listing = { listing_id: "a", display_name: "A", address: "A", asking_price: 500_000, floor_area_sqm: 90, flat_type: "4 ROOM" };
-    const fairPrice = { central_estimate: 510_000, remaining_lease_months_used: 840 };
-    expect(standardGain(valueInputs({ ...listing, asking_price: 900_000 }, fairPrice))).toBe(standardGain(valueInputs(listing, fairPrice)));
-  });
-
   it("uses the lease behind the estimate when the listing has none", () => {
     const listing = { listing_id: "a", display_name: "A", address: "A", asking_price: 500_000, floor_area_sqm: 90, flat_type: "4 ROOM" };
     expect(valueInputs(listing, { central_estimate: 510_000, remaining_lease_months_used: 1140 })).toEqual({ estimate: 510_000, leaseYears: 95 });
@@ -41,10 +31,10 @@ describe("future value projection", () => {
 });
 
 describe("the sample flats", () => {
-  it("both show a gain after the standard 10 years", () => {
+  it("both have a net gain or loss to rank", () => {
     const { comparison, session } = buildResultsPreview();
     for (const listing of session.listings) {
-      expect(standardGain(valueInputs(listing, comparison.fair_price_by_listing[listing.listing_id] as FairPriceData))).not.toBeNull();
+      expect(standardNetGain({ ...valueInputs(listing, comparison.fair_price_by_listing[listing.listing_id] as FairPriceData), asking: listing.asking_price })).not.toBeNull();
     }
   });
 });

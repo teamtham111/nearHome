@@ -1,14 +1,14 @@
-"""Projected gain on the fair price estimate, used by the FUTURE_VALUE priority.
+"""Net gain from buying a flat and selling it after ten years, used by the FUTURE_VALUE priority.
 
-future value = fair price estimate x market growth x change in lease value
-gain = future value / fair price estimate - 1
+sale price = fair price estimate x market growth x change in lease value
+net gain = (sale price - agent fee - loan still owed)
+           - (down payment + stamp duty + loan payments)
 
-The estimate cancels out, so the gain depends only on the market and the lease.
-The asking price is left out on purpose: the FAIR_PRICE priority covers it.
+The asking price is what the buyer pays, so an overpriced flat starts behind.
 
-The web app shows the same projection (apps/web/src/lib/future-value.ts). Keep
-the lease table and the assumptions below in step with it; both test suites pin
-the same sample figures.
+The web app shows the same figure (apps/web/src/lib/future-value.ts and
+purchase.ts). Keep the lease table and the assumptions below in step with them;
+both test suites pin the same sample figures.
 """
 
 from __future__ import annotations
@@ -21,10 +21,9 @@ MARKET_GROWTH = 0.024
 # Too few flats below this many years have sold to say what they are worth.
 MIN_LEASE_YEARS = 40
 MAX_LEASE_YEARS = 98
-# Priority scale: no gain scores 0 and a 20% gain scores 100. With the assumptions
-# above, every lease gives a gain between about 0.6% and 21%.
-LOWEST_GAIN = 0.0
-HIGHEST_GAIN = 0.20
+# Priority scale in dollars: breaking even scores 50.
+LOWEST_GAIN = -200_000.0
+HIGHEST_GAIN = 200_000.0
 
 # Relative value by years of lease left (98 years = 100), one entry per year from
 # 40 to 98. Fitted on HDB resale transactions, Jan 2017 to Jul 2026.
@@ -38,14 +37,45 @@ LEASE_VALUE = (
 )  # fmt: skip
 
 
+# The purchase behind the net gain: an HDB loan of 75% of the price over 25 years.
+LOAN_SHARE = 0.75
+LOAN_YEARS = 25
+LOAN_RATE = 0.026
+AGENT_FEE = 0.02
+# Buyer's stamp duty for homes, from IRAS: each band of the price and its rate.
+DUTY_BANDS = (
+    (180_000, 0.01),
+    (180_000, 0.02),
+    (640_000, 0.03),
+    (500_000, 0.04),
+    (1_500_000, 0.05),
+    (math.inf, 0.06),
+)
+
+
+def _round(value: float) -> int:
+    """Rounds halves up, as the web app does; Python's round() goes to even."""
+    return math.floor(value + 0.5)
+
+
+def _hundreds(value: float) -> int:
+    return _round(value / 100) * 100
+
+
 def lease_value(years: float) -> float:
-    # Rounds halves up, as the web app does; Python's round() goes to even.
-    whole_years = min(MAX_LEASE_YEARS, math.floor(years + 0.5))
-    return LEASE_VALUE[whole_years - MIN_LEASE_YEARS]
+    return LEASE_VALUE[min(MAX_LEASE_YEARS, _round(years)) - MIN_LEASE_YEARS]
 
 
-def projected_gain(lease_years: float) -> float:
-    """Gain on the fair price estimate after ten years in an average market, as a fraction.
+def stamp_duty(price: float) -> float:
+    left, duty = price, 0.0
+    for band, rate in DUTY_BANDS:
+        duty += min(left, band) * rate
+        left = max(0.0, left - band)
+    return duty
+
+
+def net_gain(asking_price: float, estimate: float, lease_years: float) -> float:
+    """What the buyer makes or loses, in dollars, by selling after ten years in an average market.
 
     A flat whose lease would fall under 40 years has no projection. It gets the
     lowest gain on the scale rather than no result, because a missing result is
@@ -54,7 +84,18 @@ def projected_gain(lease_years: float) -> float:
     if lease_years - PROJECTION_YEARS < MIN_LEASE_YEARS:
         return LOWEST_GAIN
     lease_change = lease_value(lease_years - PROJECTION_YEARS) / lease_value(lease_years)
-    return (1 + MARKET_GROWTH) ** PROJECTION_YEARS * lease_change - 1
+    # Rounded step by step as the web app shows them, so both give the same dollars.
+    percent = _round(((1 + MARKET_GROWTH) ** PROJECTION_YEARS * lease_change - 1) * 1000) / 10
+    sale = _hundreds(_hundreds(estimate) * (100 + percent) / 100)
+
+    loan = asking_price * LOAN_SHARE
+    rate = LOAN_RATE / 12
+    monthly = loan * rate / (1 - (1 + rate) ** -(LOAN_YEARS * 12))
+    months = PROJECTION_YEARS * 12
+    grown = (1 + rate) ** months
+    owed = _hundreds(loan * grown - monthly * (grown - 1) / rate)
+    put_in = _hundreds(asking_price - loan) + _hundreds(stamp_duty(asking_price)) + _hundreds(monthly * months)
+    return sale - _hundreds(sale * AGENT_FEE) - owed - put_in
 
 
 def gain_score(gain: float) -> float:

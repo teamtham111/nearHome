@@ -4,7 +4,7 @@ import { useState, type ReactNode } from "react";
 import { InfoTitle } from "@/components/info-title";
 import { LeaseChange } from "@/components/lease-change";
 import { FUTURE_VALUE_NAME, MAX_YEARS, MIN_LEASE, STANDARD_GROWTH, STANDARD_YEARS, leaseTooShort, projectValue, type ValueFlat } from "@/lib/future-value";
-import { BANK_LOAN_RATE, HDB_LOAN_RATE, HDB_MAX_LENGTH, MAX_LENGTH, MAX_PRICE, MIN_PRICE, MIN_STAY, USUAL_AGENT_FEE, breakEvenPrice, purchaseResult, salePrice } from "@/lib/purchase";
+import { BANK_LOAN_RATE, HDB_LOAN_RATE, HDB_MAX_LENGTH, MAX_LENGTH, MAX_PRICE, MIN_PRICE, MIN_STAY, USUAL_AGENT_FEE, breakEven, purchaseResult, salePrice } from "@/lib/purchase";
 
 const RESULT_INFO = (
   <div>
@@ -13,8 +13,6 @@ const RESULT_INFO = (
     <p>Permanent residents, and anyone who already owns a home, may pay extra stamp duty that isn&apos;t counted here. It also leaves out renovation, legal fees, an agent when you buy, town council fees, property tax, repairs and the rent you save by living there.</p>
   </div>
 );
-
-const BREAK_EVEN_INFO = <p>The most you could pay for the flat and still get back everything you put in, with the choices above. Pay less and you make money. Pay more and you lose money.</p>;
 
 const STAY_INFO = <p>HDB owners must live in a resale flat for at least 5 years before selling it, so this starts at 5. A few flats need 10 years.</p>;
 
@@ -135,7 +133,7 @@ export function FutureValueCard({ flats }: { flats: ValueFlat[] }) {
     if (!price) return { flat, price, missing: "This needs the asking price." };
     const projected = projectValue(flat.estimate, flat.leaseYears, years, growth);
     const sale = salePrice(flat.estimate, projected);
-    return { flat, price, leaseYears: flat.leaseYears, projected, sale, sum: purchaseResult(price, sale.price, terms), breakEven: breakEvenPrice(sale.price, terms) };
+    return { flat, price, leaseYears: flat.leaseYears, projected, sale, sum: purchaseResult(price, sale.price, terms), even: breakEven(sale.price, terms) };
   });
   const [first, second] = rows.flatMap((row) => (row.sum ? [row.sum.result] : [])).sort((a, b) => b - a);
   // No winner when the flats are too close to call.
@@ -152,17 +150,11 @@ export function FutureValueCard({ flats }: { flats: ValueFlat[] }) {
         <Dial id="vc-fee" title="Agent fee when you sell" info={FEE_INFO} min={0} max={3} step={0.5} value={fee} shown={`${fee.toFixed(1)}%`} onChange={setFee} choices={[["No agent 0%", 0], ["Usual 2%", USUAL_AGENT_FEE]]} />
       </div>
       <div className="nh-vc-flats is-sums">
-        {rows.map(({ flat, price = null, missing, leaseYears, projected, sale, sum, breakEven }) => {
+        {rows.map(({ flat, price = null, missing, leaseYears, projected, sale, sum, even }) => {
           const head = (
             <div className="nh-vc-top">
               <span className="nh-rc-flat">{flat.name}</span>
               {flat.estimate !== null && flat.leaseYears !== null && <PriceField id={`vc-price-${flat.id}`} listed={flat.asking ?? null} value={price ?? flat.asking ?? null} onChange={(value) => setTyped((now) => ({ ...now, [flat.id]: value }))} />}
-              {breakEven && price !== null && (
-                <div className="nh-vc-even">
-                  <InfoTitle title="Break-even price" info={BREAK_EVEN_INFO} /><b>{money(breakEven)}</b>
-                  <small>{breakEven === price ? "The same as the asking price" : `${money(Math.abs(price - breakEven))} ${breakEven < price ? "less" : "more"} than the asking price`}</small>
-                </div>
-              )}
             </div>
           );
           if (!sum || price === null) return <div key={flat.id} className="nh-vc-flat">{head}<p className="nh-rc-fp-facts">{missing}</p></div>;
@@ -217,6 +209,23 @@ export function FutureValueCard({ flats }: { flats: ValueFlat[] }) {
                   <p className="is-total"><span>Estimated sale price</span><b>{money(sale.price)}</b></p>
                 </div>
               </details>
+              {even && (
+                <details className="nh-vc-made">
+                  <summary>How we got the break-even price</summary>
+                  <p className="nh-rc-fp-facts">The most you could pay and still get back everything you put in. We start from the sale price and take off what buying and owning the flat costs you.</p>
+                  <dl className="nh-vc-parts">
+                    <dt>Estimated sale price</dt><dd className={tone(sale.price)}>{change(sale.price)}</dd>
+                    <dt>Agent fee</dt><dd className={tone(-even.fee)}>{change(-even.fee)}</dd>
+                    <dt>Loan interest over {inYears(sum.paidYears)}</dt><dd className={tone(-even.interest)}>{change(-even.interest)}</dd>
+                    <dt>Buyer’s stamp duty</dt><dd className={tone(-even.duty)}>{change(-even.duty)}</dd>
+                  </dl>
+                  <div className="nh-vc-sums">
+                    <p className="is-total"><span>Break-even price</span><b>= {money(even.price)}</b></p>
+                    <p>{even.price === price ? "The same as the asking price" : `${money(Math.abs(price - even.price))} ${even.price < price ? "less" : "more"} than the asking price`}</p>
+                  </div>
+                  <p className="nh-rc-fp-facts">The interest and stamp duty are for a flat bought at this price, so they differ from the ones above.</p>
+                </details>
+              )}
             </div>
           );
         })}

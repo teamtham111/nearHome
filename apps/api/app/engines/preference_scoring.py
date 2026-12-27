@@ -16,7 +16,7 @@ from app.domain.models import (
     PreferenceScore,
     Priority,
 )
-from app.engines.future_value import gain_score, projected_gain
+from app.engines.future_value import gain_score, net_gain
 
 _BENCHMARK_FEATURE_SET = {
     PriorityType.PUBLIC_TRANSPORT: "public_transport",
@@ -278,8 +278,8 @@ class PreferenceScoringEngine:
                 used = field.get("remaining_lease_months_used")
                 months = used if isinstance(used, (int, float)) else cls._lease_months(listing, metrics)
                 result[lid] = (
-                    projected_gain(months / 12)
-                    if estimate is not None and months is not None
+                    net_gain(listing.asking_price, estimate, months / 12)
+                    if estimate is not None and months is not None and listing.asking_price
                     else None
                 )
             elif priority_type == PriorityType.SCHOOLS:

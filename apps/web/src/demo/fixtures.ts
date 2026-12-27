@@ -1,6 +1,7 @@
 import { SAMPLE_ROUTES } from "@/demo/trip-routes";
 import { fairPriceScore, futureValueScore } from "@/lib/methodology-scoring";
-import { standardGain, valueInputs } from "@/lib/future-value";
+import { valueInputs } from "@/lib/future-value";
+import { standardNetGain } from "@/lib/purchase";
 
 type DemoListing = {
   listing_id: string;
@@ -235,7 +236,7 @@ const mockComparison = (state: DemoState) => {
   });
   const allPriorityScores = state.listings.map((listing, index) => {
     const factor = illustrativeFactors[index];
-    const gain = standardGain(valueInputs(listing, demoFairPrice(listing, index)));
+    const gain = standardNetGain({ ...valueInputs(listing, demoFairPrice(listing, index)), asking: listing.asking_price });
     return {
       FAIR_PRICE: valueScore(listing, index),
       SPACE: Math.max(20, Math.min(100, Math.round((listing.floor_area_sqm / Math.max(...state.listings.map((item) => item.floor_area_sqm))) * 100))),

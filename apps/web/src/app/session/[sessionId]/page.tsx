@@ -67,7 +67,7 @@ const PRIORITY_DESCRIPTIONS: Record<(typeof PRIORITY_VALUES)[number], string> = 
   PUBLIC_TRANSPORT: "How easy it is to get around by train and bus.",
   DRIVING: "How quickly you can drive to a major road.",
   SCHOOLS: "How many schools are within 1 km and 2 km.",
-  FUTURE_VALUE: "How much the flat is likely to gain on its market estimate over 10 years.",
+  FUTURE_VALUE: "How much money you might make or lose if you buy the flat and sell it after 10 years.",
 };
 
 type PriorityValue = (typeof PRIORITY_VALUES)[number];
