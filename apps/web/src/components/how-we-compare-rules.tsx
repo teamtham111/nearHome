@@ -172,7 +172,7 @@ export function HowWeCompareRules() {
                 <td><SchoolRings /></td>
               </tr>
               <tr>
-                <th scope="row">Market estimate</th>
+                <th scope="row">Value for money</th>
                 <td>50 when the asking price matches our estimate. Each 1% below the estimate adds 5 points and each 1% above takes 5 off. When we&apos;re less sure of the estimate, the effect is smaller.<small>0.6% above the estimate scores about 47</small></td>
                 <td><FairPriceCurve /></td>
               </tr>

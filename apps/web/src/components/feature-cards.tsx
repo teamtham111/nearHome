@@ -157,8 +157,8 @@ export function FeatureCards() {
           )}
         </FeatureCard>
         <FeatureCard
-          title="Market estimate"
-          intro="What the flat would likely sell for today, from our own model trained on HDB resale records. The bar is the likely range, the line is our estimate and the dot is the asking price."
+          title="Value for money"
+          intro="How the asking price compares with what the flat would likely sell for today, from our own model trained on HDB resale records. The bar is the likely range, the line is our estimate and the dot is the asking price."
         >
           {() => (
             <>

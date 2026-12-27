@@ -52,7 +52,7 @@ export const evaluationGuides: EvaluationGuide[] = [
   {
     id: "fair-price",
     icon: "⌁",
-    label: "Market estimate",
+    label: "Value for money",
     manualChecks: [
       "Search recent resale transactions in the same town.",
       "Compare flat type, floor area, lease and transaction timing.",
@@ -413,7 +413,7 @@ export const methodology: Methodology[] = [
   },
   {
     id: "fair-price",
-    label: "Market estimate",
+    label: "Value for money",
     question: "Is the asking price in line with recent sales?",
     selectorTitle: "How the price check works",
     components: [
@@ -635,7 +635,7 @@ export const priorityScoreInfo: PriorityScoreInfo[] = [
     ],
   },
   {
-    id: "fair-price", label: "Market estimate", input: "How far the asking price is from the estimate", column: "Asking price vs estimate",
+    id: "fair-price", label: "Value for money", input: "How far the asking price is from the estimate", column: "Asking price vs estimate",
     rows: [
       { when: "Equal to the estimate", score: "50", tone: "neutral" },
       { when: "Each 1% below the estimate", score: "+5 points", tone: "good" },

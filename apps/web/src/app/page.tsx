@@ -82,7 +82,7 @@ export default function HomePage() {
               <tr><th scope="row">Driving</th><td className="nh-rc-worse">{topBottomLabel(51.7)}<BlockIcons betterThanPct={51.7} tone="worse" /></td><td className="nh-rc-better">{topBottomLabel(68.3)}<BlockIcons betterThanPct={68.3} tone="better" /></td></tr>
             </tbody>
           </table>
-          <p className="nh-prev-more">Plus a market estimate, investment potential, schools and your trips.</p>
+          <p className="nh-prev-more">Plus value for money, investment potential, schools and your trips.</p>
         </Link>
       </section>
 

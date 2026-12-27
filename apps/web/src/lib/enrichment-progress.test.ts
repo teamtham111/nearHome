@@ -56,7 +56,7 @@ describe("deriveEnrichmentProgress", () => {
     expect(progress.percent).toBe(32);
     expect(progress.completedCount).toBe(2);
     expect(progress.unavailableCount).toBe(1);
-    expect(progress.errorMessage).toBe("Market estimate information is unavailable.");
+    expect(progress.errorMessage).toBe("Value for money information is unavailable.");
   });
 
   it("never moves backwards as listings are enriched one after another", () => {

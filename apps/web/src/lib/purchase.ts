@@ -1,0 +1,90 @@
+// What buying a flat, living in it and selling it does to the buyer's own money. This is only
+// shown on the "Investment potential" card. The ranking uses `standardGain` in future-value.ts.
+import type { projectValue } from "./future-value";
+
+/** HDB owners must live in a resale flat for 5 years before selling it. */
+export const MIN_STAY = 5;
+export const HDB_LOAN_RATE = 2.6;
+export const BANK_LOAN_RATE = 2;
+/** HDB lends for 25 years at most, banks for 30 on an HDB flat. */
+export const HDB_MAX_LENGTH = 25;
+export const MAX_LENGTH = 30;
+export const USUAL_AGENT_FEE = 2;
+
+const hundreds = (value: number) => Math.round(value / 100) * 100;
+
+/** Past 25 years only banks lend on an HDB flat, and at most 55% of the price (MAS). */
+export const loanShare = (lengthYears: number) => (lengthYears > HDB_MAX_LENGTH ? 0.55 : 0.75);
+
+/** Buyer's stamp duty for homes, from IRAS: each band of the price and its rate. */
+const DUTY_BANDS = [[180_000, 0.01], [180_000, 0.02], [640_000, 0.03], [500_000, 0.04], [1_500_000, 0.05], [Infinity, 0.06]] as const;
+
+export function stampDuty(price: number) {
+  let left = price;
+  let duty = 0;
+  for (const [band, rate] of DUTY_BANDS) {
+    duty += Math.min(left, band) * rate;
+    left = Math.max(0, left - band);
+  }
+  return duty;
+}
+
+/**
+ * The sale price from the figures as shown: today's estimate to the nearest $100, times the
+ * total percentage. Anyone can check it with a calculator.
+ */
+export function salePrice(estimate: number, { total }: Pick<ReturnType<typeof projectValue>, "total">) {
+  const today = hundreds(estimate);
+  return { today, percent: 100 + total, price: hundreds((today * (100 + total)) / 100) };
+}
+
+export type PurchaseTerms = { years: number; ratePercent: number; lengthYears: number; feePercent: number };
+
+/** Every line of the sum, to the nearest $100. Totals add the rounded lines, so they always match. */
+export function purchaseResult(asking: number, sale: number, { years, ratePercent, lengthYears, feePercent }: PurchaseTerms) {
+  const share = loanShare(lengthYears);
+  const loan = asking * share;
+  const rate = ratePercent / 1200;
+  const payments = lengthYears * 12;
+  const paidMonths = Math.min(years * 12, payments);
+  const monthly = rate ? (loan * rate) / (1 - (1 + rate) ** -payments) : loan / payments;
+  const grown = (1 + rate) ** paidMonths;
+  const balance = rate ? loan * grown - (monthly * (grown - 1)) / rate : loan - monthly * paidMonths;
+
+  const downPayment = hundreds(asking - loan);
+  const duty = hundreds(stampDuty(asking));
+  const loanPayments = hundreds(monthly * paidMonths);
+  const owed = paidMonths === payments ? 0 : hundreds(balance);
+  const repaid = hundreds(loan) - owed;
+  const fee = hundreds((sale * feePercent) / 100);
+  const putIn = downPayment + duty + loanPayments;
+  const getBack = sale - fee - owed;
+  return {
+    downPercent: Math.round((1 - share) * 100), monthly: Math.round(monthly), paidYears: paidMonths / 12,
+    downPayment, repaid, interest: loanPayments - repaid, duty, putIn,
+    sale, fee, owed, getBack,
+    result: getBack - putIn,
+  };
+}
+
+/** The prices the card accepts, which cover every HDB resale flat. */
+export const MIN_PRICE = 100_000;
+export const MAX_PRICE = 3_000_000;
+
+/**
+ * The most a buyer can pay and still get back what they put in, to the nearest $100 below.
+ * Paying more always means a worse result, so halving the range finds it. Null when even the
+ * lowest or highest price the card accepts doesn't break even.
+ */
+export function breakEvenPrice(sale: number, terms: PurchaseTerms) {
+  const gains = (price: number) => purchaseResult(price, sale, terms).result >= 0;
+  if (!gains(MIN_PRICE) || gains(MAX_PRICE)) return null;
+  let low = MIN_PRICE / 100;
+  let high = MAX_PRICE / 100;
+  while (high - low > 1) {
+    const middle = Math.floor((low + high) / 2);
+    if (gains(middle * 100)) low = middle;
+    else high = middle;
+  }
+  return low * 100;
+}

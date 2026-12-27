@@ -85,7 +85,7 @@ export function FairPriceSection({ flats, listings, fairPrice, status, open, onO
   if (own) items.splice(order === "recent" ? 0 : place < 0 ? items.length : place, 0, own);
   const blockSales = row.found?.block_recent_sales ?? [];
   return (
-    <SectionShell id="sec-fair-price" demoId="comparison-fair-price" title="Market estimate" intro="Our estimate of what each flat would sell for, from a model trained on HDB resale records. It is not an official HDB valuation. The percentage is how far the asking price is above or below it. Then similar flats that sold, on the blocks and floors where they sold." sectionRef={section}>
+    <SectionShell id="sec-fair-price" demoId="comparison-fair-price" title="Value for money" intro="The asking price against our estimate of what each flat would sell for, from a model trained on HDB resale records. It is not an official HDB valuation. The percentage is how far the asking price is above or below our estimate. Then similar flats that sold, on the blocks and floors where they sold." sectionRef={section}>
       {pending ? (
         <p className="text-sm text-slate-600">The estimate appears once each flat&apos;s sales records have been checked.</p>
       ) : (

@@ -45,8 +45,8 @@ export const leaseTooShort = (leaseYears: number | null, years = STANDARD_YEARS)
 
 /**
  * Projects the market estimate forward and splits the gain into the market and the shorter lease.
- * The asking price is left out on purpose: the Market estimate card and priority cover it, and
- * `purchaseGain` shows what it does to the buyer's own result.
+ * The asking price is left out on purpose: the Value for money card and priority cover it, and
+ * purchase.ts shows what it does to the buyer's own result.
  */
 export function projectValue(estimate: number, leaseYears: number, years: number, growthPercent: number) {
   const leaseChange = leaseValue(leaseYears - years) / leaseValue(leaseYears);
@@ -59,41 +59,7 @@ export function projectValue(estimate: number, leaseYears: number, years: number
     market,
     // The remainder, so the parts always add up to the total shown.
     lease: Math.round((total - market) * 10) / 10,
-    yearly: toPercent((grown * leaseChange) ** (1 / years) - 1),
-    /** The yearly market growth that makes up for the shorter lease. */
-    breakEven: toPercent((1 / leaseChange) ** (1 / years) - 1),
   };
-}
-
-export type ValuePoint = { year: number; value: number; market: number };
-
-/**
- * The flat's value at the end of each year, and what it would be with market growth alone. The
- * gap between the two is what the shorter lease costs. Stops when the lease gets too short.
- */
-export function valuePath(estimate: number, leaseYears: number, growthPercent: number): ValuePoint[] {
-  const points: ValuePoint[] = [];
-  for (let year = 0; year <= MAX_YEARS && !leaseTooShort(leaseYears, year); year += 1) {
-    const market = estimate * (1 + growthPercent / 100) ** year;
-    points.push({ year, market, value: (market * leaseValue(leaseYears - year)) / leaseValue(leaseYears) });
-  }
-  return points;
-}
-
-/** Says in words why the value rises or falls: market growth against the shorter lease. */
-export function growthAgainstLease({ market, lease, total }: { market: number; lease: number; total: number }) {
-  if (lease >= 0) return "Lease decay makes no real difference yet, so the value follows the market.";
-  if (market < 0) return "The market is falling and the lease is getting shorter, so both pull the value down.";
-  if (market === 0) return "The market isn’t growing, so nothing makes up for the lease decay.";
-  if (total === 0) return "Market growth and lease decay cancel out, so the value stays the same.";
-  return total > 0
-    ? "Market growth adds more than lease decay takes away, so the value rises."
-    : "Lease decay takes away more than market growth adds, so the value falls.";
-}
-
-/** What the buyer gains on the price paid if the flat later sells for `value`, in percent. */
-export function purchaseGain(paid: number, value: number, years: number) {
-  return { total: toPercent(value / paid - 1), yearly: toPercent((value / paid) ** (1 / years) - 1) };
 }
 
 /** Projected gain on the market estimate after 10 years in an average market, in percent. */

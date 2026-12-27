@@ -3,6 +3,16 @@
 Project changes are recorded newest first. Each entry uses the local timestamp
 and briefly describes the files or behavior changed.
 
+## 2026-12-27 08:55:00 +08:00 (Asia/Singapore)
+
+- "Market estimate" is now called "Value for money", as a section and as a priority. The estimate
+  itself is still called our market estimate. Code names (`FAIR_PRICE`, `fair_price`) stay.
+- Investment potential shows the buyer's own money instead of the graph: what you put in, what you
+  get back, and the sum. How long you stay, market growth, loan interest, loan length and the agent
+  fee can be changed, and so can each flat's asking price, for this section only. The break-even
+  price is the most a buyer can pay and still get back what they put in. "How we got the sale price" opens and closes. The sums are in
+  `apps/web/src/lib/purchase.ts`. The ranking still uses only the flat's change in value.
+
 ## 2026-12-27 08:40:00 +08:00 (Asia/Singapore)
 
 - "Your trips" shows the route as well as the time: every way to get there with its steps, and the

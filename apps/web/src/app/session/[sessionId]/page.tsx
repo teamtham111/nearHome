@@ -51,7 +51,7 @@ const PRIORITY_LABELS: Record<(typeof PRIORITY_VALUES)[number], string> = {
   PUBLIC_TRANSPORT: "Public transport",
   DRIVING: "Driving",
   SCHOOLS: "Schools",
-  FAIR_PRICE: "Market estimate",
+  FAIR_PRICE: "Value for money",
   FUTURE_VALUE: FUTURE_VALUE_NAME,
 };
 

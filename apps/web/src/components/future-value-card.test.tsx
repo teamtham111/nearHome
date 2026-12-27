@@ -1,28 +1,78 @@
 // @vitest-environment jsdom
-import { fireEvent, render, screen, within } from "@testing-library/react";
-import { expect, it } from "vitest";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { afterEach, expect, it } from "vitest";
 
 import { FutureValueCard } from "@/components/future-value-card";
 
-it("explains each question when its i is tapped", () => {
-  render(<FutureValueCard flats={[{ id: "a", name: "Flat A", estimate: 529_000, leaseYears: 58, asking: 548_000 }]} />);
-  const purchase = screen.getByRole("button", { name: /How would my purchase do/ });
-  fireEvent.click(purchase);
-  expect(within(screen.getByRole("tooltip")).getByText(/compares the asking price/)).toBeTruthy();
-  fireEvent.click(purchase);
+const BISHAN = { id: "a", name: "Flat A", estimate: 832_600, leaseYears: 63, asking: 838_000 };
+const slide = (name: RegExp, value: string) => fireEvent.change(screen.getByRole("slider", { name }), { target: { value } });
+
+afterEach(cleanup);
+
+it("shows what goes in, what comes back and the sum of the two", () => {
+  render(<FutureValueCard flats={[BISHAN]} />);
+  expect(screen.getByText("You could lose about")).toBeTruthy();
+  expect(screen.getAllByText("−$571,400")).toHaveLength(2);
+  expect(screen.getByText("+$452,500")).toBeTruthy();
+  expect(screen.getByText("= −$118,900")).toBeTruthy();
+});
+
+it("keeps the sale price working closed until it is opened, and open while a slider moves", () => {
+  const { container } = render(<FutureValueCard flats={[BISHAN]} />);
+  const made = container.querySelector("details")!;
+  expect(made.open).toBe(false);
+  expect(within(made).getByText("100% + 26.8% − 19.3% = 107.5%")).toBeTruthy();
+  expect(within(made).getByText("$895,000")).toBeTruthy();
+  made.open = true;
+  slide(/How long/, "5");
+  expect(container.querySelector("details")!.open).toBe(true);
+  expect(within(made).getAllByRole("term").map((term) => term.textContent)).toContain("Lease decay:63to58 years");
+});
+
+it("shortens the loan to 25 years when the HDB loan is chosen", () => {
+  render(<FutureValueCard flats={[BISHAN]} />);
+  fireEvent.click(screen.getByRole("button", { name: "30 years" }));
+  expect(screen.getByText("45% of the price, in cash or CPF")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "HDB loan 2.6%" }));
+  expect(screen.getByText("25% of the price, in cash or CPF")).toBeTruthy();
+});
+
+it("marks the better flat, and says what is missing for the others", () => {
+  render(<FutureValueCard flats={[BISHAN, { ...BISHAN, id: "b", asking: 900_000 }, { ...BISHAN, id: "c", asking: null }, { ...BISHAN, id: "d", leaseYears: 48 }]} />);
+  expect(screen.getAllByText("Smallest loss")).toHaveLength(1);
+  expect(screen.getByText("This needs the asking price.")).toBeTruthy();
+  expect(screen.getByText(/would drop below 40 years/)).toBeTruthy();
+});
+
+it("tries another price, and goes back to the listed one", () => {
+  render(<FutureValueCard flats={[BISHAN]} />);
+  const field = screen.getByRole("textbox", { name: "Asking price" }) as HTMLInputElement;
+  expect(field.value).toBe("838,000");
+  fireEvent.change(field, { target: { value: "7" } });
+  expect(screen.getByText("= −$118,900")).toBeTruthy();
+  fireEvent.change(field, { target: { value: "$600,000" } });
+  fireEvent.blur(field);
+  expect(field.value).toBe("600,000");
+  expect(screen.getByText("You could make about")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Undo" }));
+  expect(field.value).toBe("838,000");
+  expect(screen.getByText("= −$118,900")).toBeTruthy();
+});
+
+it("makes about nothing at the break-even price", () => {
+  const { container } = render(<FutureValueCard flats={[BISHAN]} />);
+  const price = container.querySelector(".nh-vc-even > b")!.textContent!;
+  fireEvent.change(screen.getByRole("textbox", { name: "Asking price" }), { target: { value: price } });
+  expect(screen.getByText("The same as the price above")).toBeTruthy();
+  const result = Number(container.querySelector(".nh-vc-gain")!.textContent!.replace(/[^\d]/g, ""));
+  expect(result).toBeLessThanOrEqual(300);
+});
+
+it("explains the result when its i is tapped", () => {
+  render(<FutureValueCard flats={[BISHAN]} />);
+  const info = screen.getByRole("button", { name: /You could lose about/ });
+  fireEvent.click(info);
+  expect(within(screen.getByRole("tooltip")).getByText(/starts from our own market estimate/)).toBeTruthy();
+  fireEvent.click(info);
   expect(screen.queryByRole("tooltip")).toBeNull();
-  expect(screen.getByText("The asking price is $19,000 above our estimate, so you start behind.")).toBeTruthy();
-});
-
-it("names the years until you sell beside the lease they use up", () => {
-  render(<FutureValueCard flats={[{ id: "a", name: "Flat A", estimate: 529_000, leaseYears: 58, asking: null }]} />);
-  fireEvent.change(screen.getAllByLabelText(/Years until you sell/).at(-1)!, { target: { value: "1" } });
-  expect(screen.getAllByRole("term").map((term) => term.textContent)).toContain("Lease decay:58to57 years");
-});
-
-it("says why the value falls when the market is slow", () => {
-  render(<FutureValueCard flats={[{ id: "a", name: "Flat A", estimate: 529_000, leaseYears: 58, asking: 548_000 }]} />);
-  fireEvent.click(screen.getAllByRole("button", { name: "Slow 1.0%" }).at(-1)!);
-  expect(screen.getByText("Lease decay takes away more than market growth adds, so the value falls.")).toBeTruthy();
-  expect(screen.getAllByRole("img", { name: /\$529k today to about .* in 10 years/ }).length).toBeGreaterThan(0);
 });

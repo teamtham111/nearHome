@@ -17,9 +17,9 @@ describe("missing results", () => {
   });
 
   it("names the flat and what is missing", () => {
-    expect(missingResultSentence("420D Northshore Drive", ["Market estimate"], false))
-      .toBe("420D Northshore Drive has no result for market estimate, so it is ranked on your other priorities only.");
-    expect(missingResultSentence("Flat C", ["Space", "Market estimate"], true))
-      .toBe("Flat C has no result for space or market estimate, so it isn't ranked.");
+    expect(missingResultSentence("420D Northshore Drive", ["Value for money"], false))
+      .toBe("420D Northshore Drive has no result for value for money, so it is ranked on your other priorities only.");
+    expect(missingResultSentence("Flat C", ["Space", "Value for money"], true))
+      .toBe("Flat C has no result for space or value for money, so it isn't ranked.");
   });
 });

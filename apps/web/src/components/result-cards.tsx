@@ -159,7 +159,7 @@ export function sideForDriving(driving: ComparisonResponse["driving_by_listing"]
   };
 }
 
-/* ---------------------------------------------------------------- Market estimate */
+/* ---------------------------------------------------------------- Value for money */
 
 export function money(value: number | null | undefined) {
   return typeof value === "number" && Number.isFinite(value) ? `$${Math.round(value).toLocaleString("en-SG")}` : "—";
