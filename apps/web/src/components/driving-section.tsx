@@ -20,27 +20,9 @@ const KEYS: Record<Measure, string> = { road: "drive_major_road_baseline_minutes
 /** Far from the usual way's dark green, so the two drives are easy to tell apart. */
 const BACKUP = "#1f5fbf";
 const PEAK = "#b04a12";
-const ROAD_INFO = (
-  <div>
-    <p>A major road is an expressway or another road on the Singapore Land Authority&apos;s list of major roads.</p>
-    <p>We time a real drive from the block to the nearest place where a car can join one, such as a slip road or junction. A road that looks close but has no way on doesn&apos;t count.</p>
-    <p>The time is for a quiet hour, without traffic. If several roads are close, we use the quickest to reach.</p>
-  </div>
-);
-const PEAK_INFO = (
-  <div>
-    <p>This is how much longer the same drives take in the morning rush. We compare 8 am with 11 am on a typical Tuesday.</p>
-    <p>There are two drives: to the nearest major road, and to the city centre (Raffles Place). The figure is the average extra time of the two, so your own trip may differ.</p>
-    <p>Lower is better. Actual traffic changes from day to day.</p>
-  </div>
-);
-const NEXT_INFO = (
-  <div>
-    <p>This is your backup when the usual way to a major road is jammed.</p>
-    <p>It&apos;s the next quickest drive that avoids at least a third of your usual one, as the first streets out of the estate are often shared. It can join a different major road, or the same road by another path.</p>
-    <p>If every other drive we measured uses most of your usual way, we say no backup is available and rank the block lowest.</p>
-  </div>
-);
+const ROAD_INFO = <p>We time a real drive from the block to the nearest place where a car can join a major road, such as a slip road or junction. A road that looks close but has no way on doesn&apos;t count.</p>;
+const PEAK_INFO = <p>This is how much longer two drives take at 8 am than at 11 am on a typical Tuesday: one to the nearest major road, and one to the city centre (Raffles Place). We show the average of the two.</p>;
+const NEXT_INFO = <p>This is your backup when the usual way to a major road is jammed. It&apos;s the next quickest drive that avoids at least a third of your usual one, to the same road or a different one. If there isn&apos;t one, the flat ranks lowest.</p>;
 const OPTIONS: Array<{ key: Measure; text: string; info?: ReactNode }> = [{ key: "road", text: "Nearest major road", info: ROAD_INFO }, { key: "peak", text: "Peak hour", info: PEAK_INFO }, { key: "next", text: "Next nearest major road", info: NEXT_INFO }];
 
 /** The set destinations are far apart on purpose, so each says which way it lies. */

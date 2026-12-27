@@ -16,7 +16,7 @@ and briefly describes the files or behavior changed.
   so the places they count are towns instead of areas, everywhere on the site.
 - In the Investment potential graph, "Market value with lease decay" sits next to its
   line and above the asking price (`lib/graph-labels.ts`).
-- The "i" on each stop and bus measure is one short paragraph. List titles no longer
+- The "i" on each stop, bus and driving measure is one short paragraph. List titles no longer
   repeat the flat's address.
 - "How the estimate was made" is gone from Market estimate, with the code only it used.
 - "Feedback" beside "Save this comparison" opens the rating pop-up.
