@@ -3,6 +3,14 @@
 Project changes are recorded newest first. Each entry uses the local timestamp
 and briefly describes the files or behavior changed.
 
+## 2026-12-27 19:20:00 +08:00 (Asia/Singapore)
+
+- "How we compare flats" is one page again: each rule appears once, with a score graph for the two sample
+  flats and map pictures (public/how-we-compare). It covers the current methods: similar sales on a map,
+  the net gain, towns by bus, the backup stop, all three driving rankings, five schools per ring, and
+  what isn't scored. "Where the data comes from" is gone, with its links on the homepage and Help page.
+  Its sample figures must match demo/fixtures.ts; how-we-compare.test.tsx checks them. Web only.
+
 ## 2026-12-27 15:35:00 +08:00 (Asia/Singapore)
 
 - A comparison is now three steps in a bar under the logo (priorities and trips, flats, comparison), with
