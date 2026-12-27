@@ -10,7 +10,6 @@ const VALUE_INFO = (
   <div>
     <p>This is about the flat itself, whatever anyone asks for it. It starts from our market estimate, adds market growth, and takes away what the shorter lease costs.</p>
     <p>The asking price isn&apos;t used here, so an overpriced flat can still show a gain.</p>
-    <p>Only this question counts in your ranking, always over 10 years in the middle market. Moving the sliders doesn&apos;t change it.</p>
   </div>
 );
 const PURCHASE_INFO = (

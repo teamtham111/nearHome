@@ -64,6 +64,21 @@ class MapboxTrafficClient:
         self, origin: tuple[float, float], destination: tuple[float, float], depart_at: datetime
     ) -> float:
         """Typical driving minutes (traffic-aware) for a future departure; coordinates are (lat, lng)."""
+        return parse_driving_minutes(self._directions(origin, destination, depart_at, {"overview": "false"}))
+
+    def driving_way(
+        self, origin: tuple[float, float], destination: tuple[float, float], depart_at: datetime
+    ) -> dict[str, Any]:
+        """The same drive as ``driving_minutes``, with its length and its line for a map."""
+        payload = self._directions(origin, destination, depart_at, {"overview": "simplified", "geometries": "polyline"})
+        seconds = round(parse_driving_minutes(payload) * 60)
+        route = payload["routes"][0]
+        step = {"kind": "drive", "seconds": seconds, "metres": route.get("distance"), "path": route.get("geometry")}
+        return {"seconds": seconds, "steps": [step]}
+
+    def _directions(
+        self, origin: tuple[float, float], destination: tuple[float, float], depart_at: datetime, extra: dict[str, str]
+    ) -> dict[str, Any]:
         if self._run_cap and self.request_count >= self._run_cap:
             from app.adapters.routing.request_counter import RequestCapExceeded
 
@@ -79,8 +94,8 @@ class MapboxTrafficClient:
         params = {
             "access_token": self._token,
             "depart_at": depart_at.astimezone(SINGAPORE_TZ).strftime("%Y-%m-%dT%H:%M"),
-            "overview": "false",
             "alternatives": "false",
+            **extra,
         }
         try:
             response = self._client.get(f"{BASE_URL}/{coords}", params=params)
@@ -94,7 +109,7 @@ class MapboxTrafficClient:
                 retryable=response.status_code in (429, 500, 502, 503, 504),
                 http_status=response.status_code,
             )
-        return parse_driving_minutes(response.json())
+        return response.json()
 
 
 def parse_driving_minutes(payload: dict[str, Any]) -> float:

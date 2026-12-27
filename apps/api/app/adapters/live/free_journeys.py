@@ -38,6 +38,7 @@ class FreeJourneyRoutesAdapter:
 
     provider = "FREE_JOURNEY_ROUTING"
     provider_name = provider
+    gives_routes = True
 
     def __init__(self, *, transit=None, driving=None) -> None:
         self._transit = transit
@@ -75,26 +76,26 @@ class FreeJourneyRoutesAdapter:
             provider_label = ONEMAP_PROVIDER
             client = self._transit_provider()
 
-            def seconds(origin: tuple[float, float]) -> int:
-                return round(client.get_transit_route(origin, destination, departure).duration_minutes * 60)
+            def ways(origin: tuple[float, float]) -> list[dict]:
+                return client.get_transit_ways(origin, destination, departure)
         else:
             provider_label = MAPBOX_PROVIDER
             client = self._driving_client()
 
-            def seconds(origin: tuple[float, float]) -> int:
-                return round(client.driving_minutes(origin, destination, departure) * 60)
+            def ways(origin: tuple[float, float]) -> list[dict]:
+                return [client.driving_way(origin, destination, departure)]
 
         elements: list[RouteMatrixElement] = []
         for idx, origin in enumerate(origins):
             try:
-                duration = seconds(origin)
+                found = ways(origin)
             except RoutingUnavailableError:
                 elements.append(RouteMatrixElement(idx, None, "UNAVAILABLE", "NO_ROUTE"))
                 continue
             except (RoutingProviderError, RequestCapExceeded) as exc:
                 elements.append(RouteMatrixElement(idx, None, "UNAVAILABLE", str(exc)[:100]))
                 continue
-            elements.append(RouteMatrixElement(idx, duration, "AVAILABLE", None))
+            elements.append(RouteMatrixElement(idx, found[0]["seconds"], "AVAILABLE", None, {"ways": found}))
         return RouteMatrixResult(
             elements=elements,
             provider=provider_label,

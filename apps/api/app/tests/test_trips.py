@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import random
 from datetime import UTC, datetime
 from uuid import UUID, uuid4
 
@@ -21,7 +22,9 @@ GYM = {
     "longitude": 103.9021,
     "usual_day_type": "WEEKEND",
     "departure_time_local": "09:30",
+    "transport_mode": "PUBLIC_TRANSPORT",
 }
+EVENING = {"usual_day_type": "WEEKDAY", "departure_time_local": "18:15", "transport_mode": "PUBLIC_TRANSPORT"}
 WORK = GYM | {
     "label": "Work",
     "place_id": "onemap-work",
@@ -37,10 +40,12 @@ class Routes:
     """Answers every home, and remembers what was asked."""
 
     provider = provider_name = "FAKE"
+    gives_routes = True
 
     def __init__(self) -> None:
         self.asked: list[tuple[str, int, datetime]] = []
         self.fails = False
+        self.route = {"ways": [{"seconds": 60, "steps": [{"kind": "walk", "seconds": 60}]}]}
 
     def route_matrix(self, origins, destination, mode, departure_at):
         if self.fails:
@@ -48,7 +53,9 @@ class Routes:
         self.asked.append((mode, len(origins), departure_at))
         minutes = departure_at.hour + departure_at.minute + (30 if mode == "PUBLIC_TRANSPORT" else 10)
         return RouteMatrixResult(
-            elements=[RouteMatrixElement(i, (minutes + i) * 60, "AVAILABLE", None) for i in range(len(origins))],
+            elements=[
+                RouteMatrixElement(i, (minutes + i) * 60, "AVAILABLE", None, self.route) for i in range(len(origins))
+            ],
             provider="FAKE",
             retrieved_at=datetime.now(UTC),
             resolved_departure_at=departure_at,
@@ -109,27 +116,61 @@ def journeys(client: TestClient, session_id: str, trip_id: str) -> list[dict]:
     return [journey for journey in found if journey["important_location_id"] == trip_id]
 
 
-def test_an_added_trip_is_timed_by_both_modes_and_nothing_else_is(client, session_id, routes):
+def test_an_added_trip_is_timed_with_its_route_and_nothing_else_is(client, session_id, routes):
     added = client.post(f"/api/v1/sessions/{session_id}/trips", json=GYM)
 
     assert added.status_code == 201, added.text
-    assert [(mode, homes) for mode, homes, _ in routes.asked] == [("PUBLIC_TRANSPORT", 2), ("DRIVING", 2)]
+    assert [(mode, homes) for mode, homes, _ in routes.asked] == [("PUBLIC_TRANSPORT", 2)]
     assert [place["label"] for place in places(client, session_id)] == ["Work", "Gym"]
     timed = journeys(client, session_id, added.json()["important_location_id"])
-    assert sorted(journey["mode"] for journey in timed) == ["DRIVING"] * 2 + ["PUBLIC_TRANSPORT"] * 2
-    assert all(journey["duration_minutes"] for journey in timed)
+    assert sorted(journey["mode"] for journey in timed) == ["PUBLIC_TRANSPORT"] * 2
+    assert all(journey["duration_minutes"] and journey["route"] == routes.route for journey in timed)
+
+
+def test_switching_to_driving_replaces_the_public_transport_times(client, session_id, routes):
+    trip = client.post(f"/api/v1/sessions/{session_id}/trips", json=GYM).json()["important_location_id"]
+    url = f"/api/v1/sessions/{session_id}/trips/{trip}"
+
+    assert client.put(url, json=EVENING | {"transport_mode": "DRIVING"}).status_code == 200
+
+    assert {(j["mode"], j["requested_time_local"]) for j in journeys(client, session_id, trip)} == {
+        ("DRIVING", "18:15:00")
+    }
+    assert [place["transport_mode"] for place in places(client, session_id)] == ["PUBLIC_TRANSPORT", "DRIVING"]
+    assert client.put(url, json=EVENING | {"transport_mode": "BOTH"}).status_code == 422
+
+
+def test_a_stored_trip_without_a_route_is_asked_for_again_once(client, session_id, routes):
+    from app.db.session import SessionLocal
+    from app.repositories.enrichment_repository import EnrichmentRepository
+
+    # Only a flat with a known location has its trips stored. A new spot each run, so nothing is stored yet.
+    spot = {"latitude": 1.3 + random.random() / 10, "longitude": 103.85}
+    with SessionLocal() as db:
+        for listing in client.get(f"/api/v1/sessions/{session_id}").json()["listings"]:
+            EnrichmentRepository(db).save_enriched_field(
+                UUID(listing["listing_id"]), "geocode", spot, "AVAILABLE", "TEST"
+            )
+    url = f"/api/v1/sessions/{session_id}/trips"
+    kept, routes.route = routes.route, None
+    client.post(url, json=GYM)
+    routes.route = kept
+    for _ in range(2):
+        trip = client.post(url, json=GYM).json()["important_location_id"]
+
+    assert len(routes.asked) == 2
+    assert all(journey["route"] == kept for journey in journeys(client, session_id, trip))
 
 
 def test_changing_the_time_keeps_the_trip_and_shows_the_new_time(client, session_id, routes):
     trip = client.post(f"/api/v1/sessions/{session_id}/trips", json=GYM).json()["important_location_id"]
     before = {journey["duration_minutes"] for journey in journeys(client, session_id, trip)}
-    when = {"usual_day_type": "WEEKDAY", "departure_time_local": "18:15"}
 
-    changed = client.put(f"/api/v1/sessions/{session_id}/trips/{trip}", json=when)
+    changed = client.put(f"/api/v1/sessions/{session_id}/trips/{trip}", json=EVENING)
 
     assert changed.json() == {"important_location_id": trip}
     after = journeys(client, session_id, trip)
-    assert len(after) == 4
+    assert len(after) == 2
     assert {(j["requested_day_type"], j["requested_time_local"]) for j in after} == {("WEEKDAY", "18:15:00")}
     assert {journey["duration_minutes"] for journey in after} != before
 
@@ -140,7 +181,7 @@ def test_a_trip_is_kept_when_the_provider_fails(client, session_id, routes):
     trip = client.post(f"/api/v1/sessions/{session_id}/trips", json=GYM).json()["important_location_id"]
 
     timed = journeys(client, session_id, trip)
-    assert len(timed) == 4
+    assert len(timed) == 2
     assert {(j["duration_minutes"], j["status"]) for j in timed} == {(None, "TEMPORARILY_UNAVAILABLE")}
 
 
@@ -178,9 +219,8 @@ def test_another_comparisons_trip_cannot_be_changed_or_removed(client, session_i
     trip = client.post(f"/api/v1/sessions/{session_id}/trips", json=GYM).json()["important_location_id"]
     other = client.post("/api/v1/sessions").json()["session_id"]
     save_profile(client, other, [])
-    when = {"usual_day_type": "WEEKDAY", "departure_time_local": "18:15"}
 
-    assert client.put(f"/api/v1/sessions/{other}/trips/{trip}", json=when).status_code == 404
+    assert client.put(f"/api/v1/sessions/{other}/trips/{trip}", json=EVENING).status_code == 404
     assert client.delete(f"/api/v1/sessions/{other}/trips/{trip}").status_code == 404
     assert UUID(trip) in {UUID(place["important_location_id"]) for place in places(client, session_id)}
 
@@ -194,4 +234,4 @@ def test_changes_are_refused_past_the_daily_limit_or_outside_singapore(client, s
     monkeypatch.setattr(api_routes.settings, "trip_changes_daily_cap_per_client", 1)
     assert client.post(url, json=GYM).status_code == 201
     assert client.post(url, json=GYM).status_code == 429
-    assert len(routes.asked) == 2
+    assert len(routes.asked) == 1

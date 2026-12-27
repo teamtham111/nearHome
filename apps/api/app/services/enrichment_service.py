@@ -839,6 +839,9 @@ class EnrichmentService:
         if session is None or profile is None:
             return
         self._enrich_journeys(session.listings, replace(profile, important_locations=[trip]), simulate_delay=False)
+        for mode in (JourneyMode.PUBLIC_TRANSPORT, JourneyMode.DRIVING):
+            if trip.transport_mode not in (mode, JourneyMode.BOTH):
+                self.repo.delete_journey_estimates(trip.important_location_id, mode.value)
 
     def _enrich_journeys(
         self, listings: list[ConfirmedListingORM], profile: BuyerProfile, simulate_delay: bool
@@ -949,6 +952,7 @@ class EnrichmentService:
                         status=status,
                         provider=outcome["provider"],
                         provider_status=outcome["provider_status"],
+                        route=outcome["route"],
                     )
                     self.repo.upsert_run(lid, etype, EnrichmentStatus.SUCCEEDED.value)
 
@@ -986,7 +990,8 @@ class EnrichmentService:
         missing: list[int] = []
         for idx, (key, ok) in enumerate(zip(origin_keys, cacheable, strict=True)):
             row = cached.get(key) if ok else None
-            if row is None:
+            # A trip timed before routes were kept is asked for again, once, to get its route.
+            if row is None or (row.route_json is None and getattr(routes, "gives_routes", False)):
                 missing.append(idx)
                 continue
             outcomes[idx] = {
@@ -994,6 +999,7 @@ class EnrichmentService:
                 "duration_seconds": row.duration_seconds,
                 "provider": row.provider,
                 "provider_status": row.provider_status,
+                "route": row.route_json,
                 "resolved_departure_at": departure,
             }
         if missing:
@@ -1019,6 +1025,7 @@ class EnrichmentService:
                         "duration_seconds": dur,
                         "provider": matrix.provider,
                         "provider_status": elem.provider_status if elem else None,
+                        "route": elem.route if elem else None,
                         "resolved_departure_at": matrix.resolved_departure_at,
                     }
                     if dur is not None and cacheable[idx]:
@@ -1032,6 +1039,7 @@ class EnrichmentService:
                             provider=matrix.provider,
                             provider_status=elem.provider_status if elem else None,
                             retrieved_at=matrix.retrieved_at,
+                            route=elem.route if elem else None,
                         )
         return [outcome for outcome in outcomes if outcome is not None]
 
@@ -1072,6 +1080,7 @@ class EnrichmentService:
                 provider=r.provider,
                 provider_status=r.provider_status,
                 retrieved_at=r.retrieved_at,
+                route=r.route_json,
             )
             for r in rows
         ]

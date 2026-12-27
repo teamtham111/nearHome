@@ -273,6 +273,7 @@ class ComparisonService:
                 "provider": j.provider,
                 "requested_day_type": j.requested_day_type.value,
                 "requested_time_local": j.requested_time_local.isoformat(),
+                "route": j.route,
             }
             for j in journeys
         ]

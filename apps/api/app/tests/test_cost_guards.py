@@ -447,13 +447,13 @@ class FakeTransit:
     def __init__(self):
         self.calls = 0
 
-    def get_transit_route(self, origin, destination, departure):
+    def get_transit_ways(self, origin, destination, departure):
         from app.adapters.routing.base import RoutingUnavailableError
 
         self.calls += 1
         if origin[0] > 1.4:
             raise RoutingUnavailableError("no itinerary", "ONEMAP_ROUTING")
-        return type("Route", (), {"duration_minutes": 31.5})()
+        return [{"seconds": 1890, "steps": []}]
 
 
 def test_free_journeys_route_transit_through_onemap_per_home():
@@ -480,7 +480,9 @@ def test_free_journeys_drive_through_mapbox_on_the_shared_counter(monkeypatch):
 
     def handler(request: httpx.Request) -> httpx.Response:
         sent.append(str(request.url))
-        return httpx.Response(200, json={"code": "Ok", "routes": [{"duration": 900.0}]})
+        return httpx.Response(
+            200, json={"code": "Ok", "routes": [{"duration": 900.0, "distance": 9200.4, "geometry": "abc"}]}
+        )
 
     client = MapboxTrafficClient(
         token="test-token", counter=SharedMapboxCounter(), client=httpx.Client(transport=httpx.MockTransport(handler))
@@ -491,6 +493,9 @@ def test_free_journeys_drive_through_mapbox_on_the_shared_counter(monkeypatch):
     assert len(sent) == 1  # the second home is refused by the cap before sending
     assert result.provider == "MAPBOX_DRIVING_TRAFFIC"
     assert result.elements[0].duration_seconds == 900
+    drive = {"kind": "drive", "seconds": 900, "metres": 9200.4, "path": "abc"}
+    assert result.elements[0].route == {"ways": [{"seconds": 900, "steps": [drive]}]}
+    assert "overview=simplified" in sent[0]
     assert result.elements[1].duration_seconds is None
     assert "cap" in (result.elements[1].provider_status or "")
     assert result.resolved_departure_at > datetime.now(UTC)  # a past departure is moved to a future week

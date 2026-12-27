@@ -59,6 +59,8 @@ class RouteMatrixElement:
     duration_seconds: int | None
     status: str
     provider_status: str | None = None
+    # {"ways": [...]}, quickest first, when the provider also gives the way there.
+    route: dict[str, Any] | None = None
 
 
 @dataclass

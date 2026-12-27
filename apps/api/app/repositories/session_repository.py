@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session, joinedload
 
 from app.core.config import settings
 from app.core.utils import content_hash, normalize_address
-from app.domain.enums import DataStatus, JourneyMode, PropertyCategory, Provenance
+from app.domain.enums import DataStatus, PropertyCategory, Provenance
 from app.domain.models import BuyerProfile, ConfirmedListing, ImportantLocation
 from app.models.orm import (
     BuyerProfileORM,
@@ -28,7 +28,7 @@ from app.repositories.mappers import (
     important_location_from_orm,
     listing_input_from_orm,
 )
-from app.schemas.comparison import MAX_TRIPS, TripInput, TripTimeInput
+from app.schemas.comparison import MAX_TRIPS, TripInput, TripPlanInput
 from app.services.smart_paste.flat_attributes import normalize_flat_type, resolve_flat_property_details
 
 MAX_LISTINGS_PER_SESSION = 5
@@ -390,7 +390,7 @@ class SessionRepository:
             longitude=trip.longitude,
             usual_day_type=trip.usual_day_type.value,
             departure_time_local=trip.departure_time_local,
-            transport_mode=JourneyMode.BOTH.value,
+            transport_mode=trip.transport_mode.value,
             confirmed_at=datetime.now(UTC),
             is_complete=True,
         )
@@ -406,12 +406,13 @@ class SessionRepository:
             .where(ImportantLocationORM.id == trip_id, BuyerProfileORM.session_id == session_id)
         )
 
-    def set_trip_time(self, session_id: UUID, trip_id: UUID, when: TripTimeInput) -> ImportantLocation | None:
+    def set_trip_plan(self, session_id: UUID, trip_id: UUID, plan: TripPlanInput) -> ImportantLocation | None:
         orm = self._trip(session_id, trip_id)
         if orm is None:
             return None
-        orm.usual_day_type = when.usual_day_type.value
-        orm.departure_time_local = when.departure_time_local
+        orm.usual_day_type = plan.usual_day_type.value
+        orm.departure_time_local = plan.departure_time_local
+        orm.transport_mode = plan.transport_mode.value
         self.db.commit()
         return important_location_from_orm(orm)
 

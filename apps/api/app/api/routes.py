@@ -47,7 +47,7 @@ from app.schemas.comparison import (
     SessionFeedbackInput,
     SmartPasteInput,
     TripInput,
-    TripTimeInput,
+    TripPlanInput,
 )
 from app.schemas.enrichment_jobs import EnrichmentJobStartResponse, EnrichmentJobStatusResponse
 from app.services.comparison_service import ComparisonService
@@ -419,12 +419,12 @@ def add_trip(session_id: UUID, body: TripInput, request: Request, db: Session = 
 
 
 @router.put("/sessions/{session_id}/trips/{trip_id}")
-def change_trip_time(
-    session_id: UUID, trip_id: UUID, body: TripTimeInput, request: Request, db: Session = Depends(get_db)
+def change_trip(
+    session_id: UUID, trip_id: UUID, body: TripPlanInput, request: Request, db: Session = Depends(get_db)
 ) -> dict:
-    """Change the day or time of one trip, and time it again."""
+    """Change the day, the time or the way of travel of one trip, and time it again."""
     _check_trip_change(request, session_id, db)
-    trip = SessionRepository(db).set_trip_time(session_id, trip_id, body)
+    trip = SessionRepository(db).set_trip_plan(session_id, trip_id, body)
     if trip is None:
         raise HTTPException(status_code=404, detail="Trip not found")
     EnrichmentService(db).time_trip(session_id, trip)

@@ -6,6 +6,7 @@ probe. No test here makes a network call or a paid provider call.
 
 from __future__ import annotations
 
+import copy
 import json
 from datetime import datetime
 from pathlib import Path
@@ -19,6 +20,7 @@ from app.adapters.routing.onemap import (
     UnavailableRoutingProvider,
     parse_transit,
     parse_walk_or_drive,
+    transit_ways,
 )
 from app.domain.enums import ComponentStatus
 from app.engines.driving.engine import compute_driving_baseline, compute_driving_paid_evidence
@@ -119,6 +121,28 @@ def _provider(handler, monkeypatch: pytest.MonkeyPatch) -> OneMapRoutingProvider
     )
     provider._cache = NoCache()
     return provider
+
+
+def test_transit_ways_list_each_itinerary_quickest_first_and_add_up() -> None:
+    first, second, third = transit_ways(_fixture("feeder_transit")["response"])
+    assert [way["seconds"] for way in (first, second, third)] == [706, 731, 828]
+    assert [step["kind"] for step in first["steps"]] == ["walk", "bus", "walk"]
+    bus = first["steps"][1]
+    assert (bus["line"], bus["from"], bus["to"]) == ("158", "SIMS URBAN OASIS", "MACPHERSON STN EXIT A")
+    assert all(step["path"] for step in first["steps"])
+
+    [mixed] = transit_ways(_fixture("bus_and_rail_transit")["response"])
+    assert [step["kind"] for step in mixed["steps"]] == ["walk", "bus", "walk", "wait", "train"]
+    assert sum(step["seconds"] for step in mixed["steps"]) == mixed["seconds"] == 1367
+    assert (mixed["steps"][-1]["line"], mixed["steps"][-1]["stops"]) == ("EW", 2)
+
+
+def test_the_same_lines_leaving_later_are_not_another_way() -> None:
+    response = _fixture("feeder_transit")["response"]
+    later = copy.deepcopy(response["plan"]["itineraries"][0]) | {"duration": 900}
+    response["plan"]["itineraries"].append(later)
+    assert [way["seconds"] for way in transit_ways(response)] == [706, 731, 828]
+    assert transit_ways({"plan": {"itineraries": []}}) == []
 
 
 def test_transit_request_uses_singapore_date_and_time(monkeypatch: pytest.MonkeyPatch) -> None:

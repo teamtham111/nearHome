@@ -56,13 +56,16 @@ class ImportantLocationInput(BaseModel):
     transport_mode: JourneyMode | None = None
 
 
-class TripTimeInput(BaseModel):
+class TripPlanInput(BaseModel):
+    """When the buyer leaves, and how they travel."""
+
     usual_day_type: DayType
     departure_time_local: time
+    transport_mode: Literal[JourneyMode.PUBLIC_TRANSPORT, JourneyMode.DRIVING]
 
 
-class TripInput(TripTimeInput):
-    """A place added on the comparison page. It is timed by public transport and by car."""
+class TripInput(TripPlanInput):
+    """A place added on the comparison page."""
 
     label: str = Field(min_length=1, max_length=100)
     place_id: str = Field(min_length=1, max_length=255)

@@ -282,6 +282,7 @@ class JourneyEstimate:
     provider: str
     provider_status: str | None
     retrieved_at: datetime | None
+    route: dict[str, Any] | None = None
 
 
 @dataclass

@@ -358,6 +358,7 @@ class JourneyEstimateORM(Base):
     status: Mapped[str] = mapped_column(String(50), nullable=False)
     provider: Mapped[str] = mapped_column(String(50))
     provider_status: Mapped[str | None] = mapped_column(String(100))
+    route_json: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))
     retrieved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     listing: Mapped[ConfirmedListingORM] = relationship(back_populates="journey_estimates")
@@ -667,6 +668,7 @@ class JourneyRouteCacheORM(Base):
     duration_seconds: Mapped[int | None] = mapped_column(Integer)
     provider: Mapped[str] = mapped_column(String(50), nullable=False)
     provider_status: Mapped[str | None] = mapped_column(String(100))
+    route_json: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))
     retrieved_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
 
     __table_args__ = (
