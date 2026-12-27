@@ -19,6 +19,11 @@ and briefly describes the files or behavior changed.
   a shorter version: the same live maps and graphics without the full lists. Nearby amenities and
   School access are new there. The drawn bus, train and road scenes are gone. Web only.
 
+## 2026-12-27 13:15:00 +08:00 (Asia/Singapore)
+
+- The comparison page lists only buses that call at a stop. A trip to a station that changes bus had
+  also shown the second bus at the first stop, such as 163 at stop 53241.
+
 ## 2026-12-27 12:45:00 +08:00 (Asia/Singapore)
 
 - "Backup bus stop / MRT station" no longer counts the same buses at the next stop as a backup. Two

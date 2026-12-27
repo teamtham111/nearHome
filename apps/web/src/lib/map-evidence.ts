@@ -20,7 +20,8 @@ const serviceNumber = (value: unknown) => text(value) ?? text(row(value).service
 
 const busesOn = (path: Row) => [...new Set([path.services, path.feeder_services].flatMap((list) => (Array.isArray(list) ? list : [])).flatMap((service) => serviceNumber(service) ?? []))].sort(byNumber);
 
-function entryWay(path: Row): EntryWay | null {
+/** `atStops` has every bus at each stop. A trip to a station can also name buses it changes to, which don't call at the stop it starts from. */
+function entryWay(path: Row, atStops?: Map<string, Set<string>>): EntryWay | null {
   const station = path.access_mode === "direct_walk";
   const id = station ? text(path.physical_station_id) ?? text(path.station_name) : text(path.bus_stop_code);
   const minutes = number(path.total_expected_minutes);
@@ -28,9 +29,10 @@ function entryWay(path: Row): EntryWay | null {
   if (!id || minutes === null || cost === null) return null;
   const walk = number(path.walk_minutes) ?? number(path.walk_to_boarding_stop_minutes) ?? (station ? Math.max(0, minutes - (number(path.station_entry_minutes) ?? 0)) : 0);
   const corridor = text(path.corridor_id);
+  const calling = atStops?.get(id);
   return {
     kind: station ? "station" : "stop", id, walk, wait: Math.max(0, minutes - walk), minutes, cost,
-    buses: station ? [] : busesOn(path),
+    buses: station ? [] : calling ? busesOn(path).filter((bus) => calling.has(bus)) : busesOn({ services: path.services }),
     // A corridor's id includes its stop, so the bus numbers are what show that two stops share a bus.
     lines: [...(Array.isArray(path.direct_lines) ? path.direct_lines.map((line) => `line:${line}`) : []), ...(corridor && !station ? [`corridor:${corridor}`] : []), ...busesOn(path).map((bus) => `bus:${bus}`)],
   };
@@ -39,8 +41,9 @@ function entryWay(path: Row): EntryWay | null {
 /** Every way into the bus and train network the ranking measured, best first; null when it has none to show. */
 export function measuredWays(rollup: ModelRollupData | undefined): EntryWay[] | null {
   const { value, evidence } = component(rollup, "access");
-  const chosen = entryWay(row(value.selected_access_path));
-  const ways = evidence.flatMap((path) => entryWay(path) ?? []).sort((a, b) => a.cost - b.cost);
+  const atStops = new Map(evidence.flatMap((path) => { const code = text(path.bus_stop_code); return path.path_type === "walk_to_bus_stop" && code ? [[code, new Set(busesOn(path))] as const] : []; }));
+  const chosen = entryWay(row(value.selected_access_path), atStops);
+  const ways = evidence.flatMap((path) => entryWay(path, atStops) ?? []).sort((a, b) => a.cost - b.cost);
   if (!chosen || !ways.length) return null;
   const same = (way: EntryWay) => way.id === chosen.id && way.cost === chosen.cost && way.lines.join() === chosen.lines.join();
   // The usual stop is down for every bus there, not only for the quickest group of buses.
