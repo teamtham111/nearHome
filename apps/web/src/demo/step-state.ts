@@ -41,7 +41,7 @@ export function demoStateForStep(index: number, now = Date.now()): DemoStepState
   if (done.has("schools")) form.schools_matter = true;
   if (done.has("school-search")) form.named_schools = [DEMO_SCHOOL];
 
-  // The body the session page sends when "Save your preferences" is clicked.
+  // The body the session page sends when "Next" is clicked.
   const buyerProfile = done.has("save-profile") ? {
     max_budget: form.max_budget,
     main_transport_mode: form.main_transport_mode,

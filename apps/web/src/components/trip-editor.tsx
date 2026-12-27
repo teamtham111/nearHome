@@ -4,7 +4,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Minus, Plus, X } from "lucide-react";
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 
-import { addTrip, changeTrip, deleteTrip, isGoogleOption, resolvePlace, searchPlaces, type DayType, type PlaceOption, type TravelMode } from "@/lib/api";
+import { addTrip, changeTrip, deleteTrip, isGoogleOption, resolvePlace, searchPlaces, type DayType, type NewTrip, type PlaceOption, type TravelMode } from "@/lib/api";
 import type { Trip } from "@/lib/trips";
 
 const DAYS: Array<[DayType, string]> = [["WEEKDAY", "Weekday"], ["WEEKEND", "Weekend"]];
@@ -101,28 +101,37 @@ export function TripControls({ sessionId, trip, onBusy }: { sessionId: string; t
   );
 }
 
-/** The form for a new trip: search for an address, then how to get there, the day and time. */
-export function AddTrip({ sessionId, onClose }: { sessionId: string; onClose: (added?: string) => void }) {
+/** A trip being filled in. `picked` is set once a place is chosen from the search results. */
+export type TripDraft = { query: string; picked: PlaceOption | null; name: string; mode: TravelMode; day: DayType; time: string };
+
+export const EMPTY_TRIP: TripDraft = { query: "", picked: null, name: "", mode: "PUBLIC_TRANSPORT", day: "WEEKDAY", time: "08:00" };
+
+/** The trip to save. Looks the place up first if the search result came without its position. */
+export async function tripFrom({ picked, name, mode, day, time }: TripDraft): Promise<NewTrip> {
+  if (!picked) throw new Error("Pick a place from the list.");
+  const place = await resolvePlace(picked);
+  return {
+    label: name.trim() || place.main_text.slice(0, 100), place_id: place.place_id, formatted_address: place.formatted_address,
+    latitude: place.latitude, longitude: place.longitude, usual_day_type: day, departure_time_local: time, transport_mode: mode,
+  };
+}
+
+/** Search for an address, then how to get there, the day and time. */
+export function TripForm({ title, draft, onChange, onSubmit, onCancel, submitLabel, busy = false, error }: {
+  title: string;
+  draft: TripDraft;
+  onChange: (draft: TripDraft) => void;
+  onSubmit: () => void;
+  onCancel: () => void;
+  submitLabel: string;
+  busy?: boolean;
+  error?: string | null;
+}) {
   const id = useId();
-  const [query, setQuery] = useState("");
+  const { query, picked } = draft;
   const [options, setOptions] = useState<PlaceOption[]>([]);
   const [search, setSearch] = useState<"idle" | "searching" | "none" | "failed">("idle");
-  const [picked, setPicked] = useState<PlaceOption | null>(null);
-  const [name, setName] = useState("");
-  const [mode, setMode] = useState<TravelMode>("PUBLIC_TRANSPORT");
-  const [day, setDay] = useState<DayType>("WEEKDAY");
-  const [time, setTime] = useState("08:00");
-  const reload = useReload(sessionId);
-  const add = useMutation({
-    mutationFn: async (option: PlaceOption) => {
-      const place = await resolvePlace(option);
-      return addTrip(sessionId, {
-        label: name.trim() || place.main_text.slice(0, 100), place_id: place.place_id, formatted_address: place.formatted_address,
-        latitude: place.latitude, longitude: place.longitude, usual_day_type: day, departure_time_local: time, transport_mode: mode,
-      });
-    },
-    onSuccess: async ({ important_location_id }) => { await reload(); onClose(important_location_id); },
-  });
+  const set = (change: Partial<TripDraft>) => onChange({ ...draft, ...change });
 
   useEffect(() => {
     const text = query.trim();
@@ -144,22 +153,22 @@ export function AddTrip({ sessionId, onClose }: { sessionId: string; onClose: (a
 
   function submit(event: FormEvent) {
     event.preventDefault();
-    if (picked && !add.isPending) add.mutate(picked);
+    if (picked && !busy) onSubmit();
   }
 
   return (
     <form className="nh-trip-new" onSubmit={submit} aria-labelledby={`${id}-title`}>
-      <h4 id={`${id}-title`}>Add a trip</h4>
+      <h4 id={`${id}-title`}>{title}</h4>
       <div className="nh-trip-fields">
         <div className="nh-trip-where">
           <label htmlFor={`${id}-place`}>Where to</label>
           <input
-            id={`${id}-place`} autoFocus autoComplete="off" value={query} placeholder="Search a Singapore address or place" aria-describedby={`${id}-search`}
-            onChange={(event) => { setQuery(event.target.value); setPicked(null); setOptions([]); setSearch("idle"); }}
+            id={`${id}-place`} data-demo-id="destination-query" autoFocus autoComplete="off" value={query} placeholder="Search a Singapore address or place" aria-describedby={`${id}-search`}
+            onChange={(event) => { set({ query: event.target.value, picked: null }); setOptions([]); setSearch("idle"); }}
           />
           {options.length > 0 && (
             <ul aria-label="Matching places">
-              {options.map((option) => <li key={option.place_id}><button type="button" onClick={() => { setPicked(option); setQuery(option.description); setOptions([]); }}>{option.description}</button></li>)}
+              {options.map((option) => <li key={option.place_id}><button type="button" data-demo-id="destination-suggestion" onClick={() => { set({ picked: option, query: option.description }); setOptions([]); }}>{option.description}</button></li>)}
               {options.some(isGoogleOption) && <li className="nh-trip-google"><span translate="no">Google Maps</span></li>}
             </ul>
           )}
@@ -167,16 +176,27 @@ export function AddTrip({ sessionId, onClose }: { sessionId: string; onClose: (a
             {{ idle: picked || !query.trim() || options.length ? "" : "Pick a place from the list.", searching: "Searching…", none: "No match. Try a postal code or another name.", failed: "The search didn't work. Please try again." }[search]}
           </p>
         </div>
-        <label>Name it (optional)<input value={name} maxLength={40} placeholder="Mum's home, gym" onChange={(event) => setName(event.target.value)} /></label>
-        <div className="nh-trip-ask"><span aria-hidden="true">How you get there</span><Switch options={MODES} label="How you get there" value={mode} onChange={setMode} /></div>
-        <div className="nh-trip-ask"><span aria-hidden="true">Day</span><Switch options={DAYS} label="Day" value={day} onChange={setDay} /></div>
-        <div className="nh-trip-ask"><span aria-hidden="true">Leave home at</span><TimePick label="Leave home at" value={time} onChange={setTime} /></div>
+        <label>Name it (optional)<input value={draft.name} maxLength={40} placeholder="Mum's home, gym" onChange={(event) => set({ name: event.target.value })} /></label>
+        <div className="nh-trip-ask"><span aria-hidden="true">How you get there</span><Switch options={MODES} label="How you get there" value={draft.mode} onChange={(mode) => set({ mode })} /></div>
+        <div className="nh-trip-ask"><span aria-hidden="true">Day</span><Switch options={DAYS} label="Day" value={draft.day} onChange={(day) => set({ day })} /></div>
+        <div className="nh-trip-ask"><span aria-hidden="true">Leave home at</span><TimePick label="Leave home at" value={draft.time} onChange={(time) => set({ time })} /></div>
       </div>
-      {add.error && <p className="nh-trip-error" role="alert">{problem(add.error)}</p>}
+      {error && <p className="nh-trip-error" role="alert">{error}</p>}
       <div className="nh-trip-buttons">
-        <button type="submit" className="nh-primary" disabled={!picked || add.isPending}>{add.isPending ? "Timing the trip…" : "Add trip"}</button>
-        <button type="button" className="nh-secondary" disabled={add.isPending} onClick={() => onClose()}>Cancel</button>
+        <button type="submit" data-demo-id="destination-done" className="nh-primary" disabled={!picked || busy}>{submitLabel}</button>
+        <button type="button" className="nh-secondary" disabled={busy} onClick={onCancel}>Cancel</button>
       </div>
     </form>
   );
+}
+
+/** Adds a trip on the comparison page, and times it straight away. */
+export function AddTrip({ sessionId, onClose }: { sessionId: string; onClose: (added?: string) => void }) {
+  const [draft, setDraft] = useState(EMPTY_TRIP);
+  const reload = useReload(sessionId);
+  const add = useMutation({
+    mutationFn: async () => addTrip(sessionId, await tripFrom(draft)),
+    onSuccess: async ({ important_location_id }) => { await reload(); onClose(important_location_id); },
+  });
+  return <TripForm title="Add a trip" draft={draft} onChange={setDraft} onSubmit={() => add.mutate()} onCancel={() => onClose()} submitLabel={add.isPending ? "Timing the trip…" : "Add trip"} busy={add.isPending} error={add.error && problem(add.error)} />;
 }
