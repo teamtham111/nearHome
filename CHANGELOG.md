@@ -3,6 +3,14 @@
 Project changes are recorded newest first. Each entry uses the local timestamp
 and briefly describes the files or behavior changed.
 
+## 2026-12-27 13:55:00 +08:00 (Asia/Singapore)
+
+- The homepage's "What the listing doesn't tell you" is now six short cards. Nearby amenities and
+  School access are new. Each card has one figure per sample flat and opens its section of the sample
+  comparison. Five show a picture of that section's map (public/homepage-cards), and Investment
+  potential draws a graph of the net gain by the year the flat is sold. The drawn bus, train and road
+  scenes, the sales list and the sliders are gone from the homepage. Web only.
+
 ## 2026-12-27 13:45:00 +08:00 (Asia/Singapore)
 
 - The first sample flat is now Blk 470 Segar Road (4-room, 74 years of lease) instead of Blk 214
@@ -10,14 +18,7 @@ and briefly describes the files or behavior changed.
   gain (+$24,800 against -$121,600), and Blk 206 Serangoon Central wins transport, driving, amenities
   and schools. Used on the homepage, the sample comparison and the walkthrough. Its sales, roads,
   peak delays and schools are real; the asking price is made up. The sample school is now Yangzheng Primary.
-- The homepage's Investment potential shows all five sliders.
 - The homepage card shows the net gain.
-
-## 2026-12-27 13:20:00 +08:00 (Asia/Singapore)
-
-- The homepage's "What the listing doesn't tell you" now shows the comparison page's own sections in
-  a shorter version: the same live maps and graphics without the full lists. Nearby amenities and
-  School access are new there. The drawn bus, train and road scenes are gone. Web only.
 
 ## 2026-12-27 13:15:00 +08:00 (Asia/Singapore)
 

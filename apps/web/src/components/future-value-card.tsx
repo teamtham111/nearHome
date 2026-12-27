@@ -113,8 +113,7 @@ function Side({ title, total, bar, rest, parts, keyed = false }: { title: string
   );
 }
 
-/** With `short`, the homepage's version: that intro, and the results without their fold-out workings. */
-export function FutureValueCard({ flats, short }: { flats: ValueFlat[]; short?: string }) {
+export function FutureValueCard({ flats }: { flats: ValueFlat[] }) {
   const [years, setYears] = useState(STANDARD_YEARS);
   const [growth, setGrowth] = useState<number>(STANDARD_GROWTH);
   const [rate, setRate] = useState(HDB_LOAN_RATE);
@@ -140,9 +139,9 @@ export function FutureValueCard({ flats, short }: { flats: ValueFlat[]; short?: 
   // No winner when the flats are too close to call.
   const top = second !== undefined && first - second >= 1000 ? first : null;
   return (
-    <section id="sec-value" data-demo-id="comparison-future-value" className={`nh-card nh-rc-card${short ? " is-short" : ""}`} aria-labelledby="sec-value-heading">
+    <section id="sec-value" data-demo-id="comparison-future-value" className="nh-card nh-rc-card" aria-labelledby="sec-value-heading">
       <h3 id="sec-value-heading" className="nh-rc-title">{FUTURE_VALUE_NAME}</h3>
-      <p className="nh-rc-intro">{short ?? "What you might make or lose if you buy the flat, live in it, then sell it. Change the asking price to try an offer. It only changes this section."}</p>
+      <p className="nh-rc-intro">What you might make or lose if you buy the flat, live in it, then sell it. Change the asking price to try an offer. It only changes this section.</p>
       <div className="nh-vc-controls is-five">
         <Dial id="vc-years" title="How long will you stay?" info={STAY_INFO} min={MIN_STAY} max={MAX_YEARS} value={years} shown={inYears(years)} onChange={setYears} choices={[["5 years", 5], ["10 years", 10], ["15 years", 15]]} />
         <Dial id="vc-growth" title="Market growth each year" info={SPEED_INFO} min={-3} max={7} step={0.1} value={growth} shown={signed(growth)} onChange={setGrowth} choices={[["Slow 1.0%", 1], ["Middle 2.4%", STANDARD_GROWTH], ["Fast 4.2%", 4.2]]} />
@@ -187,7 +186,7 @@ export function FutureValueCard({ flats, short }: { flats: ValueFlat[]; short?: 
                 bar={[{ key: "back", share: sum.getBack / most }]}
                 rest={sum.result < 0 ? { key: "gone", share: gap } : undefined}
                 parts={[
-                  { key: "sale", name: "Sale price", note: `Our estimate after ${inYears(years)}${short ? "" : ", worked out below"}`, value: sum.sale },
+                  { key: "sale", name: "Sale price", note: `Our estimate after ${inYears(years)}, worked out below`, value: sum.sale },
                   { key: "fee", name: "Agent fee", note: `${fee.toFixed(1)}% of the sale price`, value: -sum.fee },
                   { key: "owed", name: sum.owed ? `Loan for the remaining ${inYears(length - years)}` : "Loan still owed", note: sum.owed ? "You pay this off when you sell" : "Paid off by then", value: -sum.owed },
                 ]}
@@ -196,7 +195,7 @@ export function FutureValueCard({ flats, short }: { flats: ValueFlat[]; short?: 
                 <p><b className="nh-rc-worse">{change(-sum.putIn)}</b> {sum.getBack < 0 ? "−" : "+"} <b className={tone(sum.getBack)}>{money(Math.abs(sum.getBack))}</b></p>
                 <p className="is-total"><span>{sum.result < 0 ? "You lose" : "You make"}</span><b className={tone(sum.result)}>= {change(sum.result)}</b></p>
               </div>
-              {!short && <details className="nh-vc-made">
+              <details className="nh-vc-made">
                 <summary>How we got the sale price</summary>
                 <dl className="nh-vc-parts">
                   <dt>Our estimate today</dt><dd>{money(sale.today)}</dd>
@@ -209,8 +208,8 @@ export function FutureValueCard({ flats, short }: { flats: ValueFlat[]; short?: 
                   <p>{money(sale.today)} × {sale.percent.toFixed(1)}%</p>
                   <p className="is-total"><span>Estimated sale price</span><b>{money(sale.price)}</b></p>
                 </div>
-              </details>}
-              {!short && even && (
+              </details>
+              {even && (
                 <details className="nh-vc-made">
                   <summary>How we got the break-even price</summary>
                   <p className="nh-rc-fp-facts">The most you could pay and still get back everything you put in. We start from the sale price and take off what buying and owning the flat costs you.</p>

@@ -2355,7 +2355,35 @@ a.nh-prev:focus-visible { outline: 3px solid var(--pine); outline-offset: 3px; }
 @media (max-width: 480px) { .nh-rc-table th, .nh-rc-table td { padding-right: 10px; padding-left: 10px; } }
 
 /* Homepage feature cards */
-.nh-home-sections { display: grid; gap: 16px; }
+.nh-features { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.nh-feature { position: relative; display: flex; min-width: 0; flex-direction: column; overflow: hidden; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); box-shadow: 0 10px 28px rgba(24, 46, 43, 0.06); }
+.nh-feature:hover, .nh-feature:focus-within { border-color: var(--pine); }
+.nh-feature-picture { flex: none; aspect-ratio: 600 / 294; border-bottom: 1px solid var(--line); background: var(--pine-light); }
+.nh-feature-picture > * { display: block; width: 100%; height: 100%; object-fit: cover; }
+.nh-feature-text { display: flex; flex: 1; flex-direction: column; padding: 18px 20px 20px; }
+.nh-feature h3 { font-family: var(--font-editorial); font-size: 27px; font-weight: 400; line-height: 1.15; color: var(--ink); }
+/* The whole card opens the title's link. */
+.nh-feature h3 a::after { position: absolute; inset: 0; border-radius: 14px; content: ""; }
+.nh-feature h3 a:focus-visible { outline: none; }
+.nh-feature h3 a:focus-visible::after { outline: 3px solid var(--pine); outline-offset: -3px; }
+.nh-feature-text > p { margin: 8px 0 14px; color: var(--body); font-size: 16px; line-height: 1.45; }
+.nh-feature dl { margin: auto 0 0; }
+.nh-feature dl > div { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; padding: 9px 0; border-top: 1px solid var(--divider); }
+.nh-feature dt { color: var(--body); font-size: 15px; }
+.nh-feature dd { font-size: 18px; font-weight: 700; white-space: nowrap; }
+.nh-feature small { color: var(--muted); font-size: 14px; }
+.nh-fg { background: var(--surface); }
+.nh-fg text { fill: var(--muted); font-family: var(--font-sans); font-size: 12px; }
+.nh-fg .is-name { font-size: 12.5px; font-weight: 700; paint-order: stroke; stroke: var(--surface); stroke-width: 4px; stroke-linejoin: round; }
+.nh-fg-grid { stroke: var(--divider); }
+.nh-fg-even { stroke: var(--control); stroke-width: 1.5; }
+.nh-fg-stay { stroke: var(--control); stroke-dasharray: 3 4; }
+.nh-fg-better { color: var(--better); }
+.nh-fg-worse { color: var(--worse); }
+.nh-fg-line { fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.nh-fg-better text, .nh-fg-worse text { fill: currentColor; }
+@media (max-width: 1000px) { .nh-features { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 640px) { .nh-features { grid-template-columns: minmax(0, 1fr); } }
 .nh-sample { padding-bottom: 72px; }
 .nh-sample .nh-v2-section { margin-top: 24px; }
 .nh-sample-back { display: inline-flex; align-self: flex-start; min-height: 44px; align-items: center; gap: 6px; color: var(--pine); font-weight: 600; }
@@ -2436,30 +2464,6 @@ button.nh-mp-item:focus-visible { outline: 3px solid var(--warn-mid); outline-of
 .nh-mp-travel svg { flex: none; }
 .nh-mp-travel small { display: block; color: var(--muted); font-size: 14px; font-weight: 400; }
 .nh-mp-travel button[aria-pressed="true"] small { color: var(--pine-on); }
-
-/* The homepage's shorter sections: the words and flats on the left, the map on the right. */
-.nh-rc-card.is-short { grid-template-columns: minmax(0, 400px) minmax(0, 1fr); grid-template-rows: repeat(7, auto) 1fr; gap: 0 28px; align-items: start; padding: 28px; }
-.is-short > * { grid-column: 1; margin-bottom: 14px; }
-.is-short > .nh-rc-title { margin-bottom: 8px; font-family: var(--font-editorial); font-size: 32px; font-weight: 400; line-height: 1.1; }
-.is-short > .nh-rc-intro { margin-top: 0; color: var(--body); font-size: 17px; }
-.is-short > :is(.nh-mp-split, div:has(> .nh-mp-split), .nh-vc-flats) { grid-column: 2; grid-row: 1 / -1; margin-bottom: 0; }
-.is-short > :is(.is-limit, .nh-rc-more) { display: none; }
-.is-short .nh-mp-side { position: static; }
-.is-short .nh-mp-stage { height: 460px; }
-.is-short .nh-mp-split.is-wide .nh-mp-caption { font-size: 15px; }
-.is-short .nh-mp-travel { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-.is-short .nh-mp-travel button { flex-direction: column; gap: 4px; padding: 8px 4px; text-align: center; }
-.is-short > .nh-cp-note { color: var(--muted); font-size: 14px; }
-.is-short .nh-vc-flats.is-sums .nh-vc-flat { display: flex; flex-direction: column; }
-@media (min-width: 1001px) { #sec-fair-price.is-short .nh-mp-cards { grid-template-columns: minmax(0, 1fr); } }
-.is-short .nh-vc-controls { grid-template-columns: minmax(0, 1fr); }
-.is-short .nh-vc-controls.is-five > div { grid-column: auto; }
-@media (max-width: 1000px) {
-  .nh-rc-card.is-short { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; padding: 20px; }
-  .is-short > :is(.nh-mp-split, div:has(> .nh-mp-split), .nh-vc-flats) { grid-column: 1; grid-row: auto; }
-  .is-short > .nh-mp-split:not(:last-child) { margin-bottom: 14px; }
-  .is-short .nh-mp-stage { height: 340px; }
-}
 
 /* The live maps */
 .nh-map-layer, .nh-map-layer.maplibregl-map { position: absolute; inset: 0; font: inherit; }

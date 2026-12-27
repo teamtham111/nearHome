@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useEffect, useId, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
+import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
 
 import { BlockIcons, type Tone } from "@/components/result-cards";
 import { toneClass, topBottomLabel } from "@/lib/percentile-labels";
@@ -14,12 +14,6 @@ export interface MapFlat { id: string; name: string; address: string }
 /** Which flat every section has open. */
 export interface OpenFlat { open: number; onOpen: (index: number) => void }
 
-
-/** The homepage's shorter version of a section: its own intro, fewer measures if named, and the map without the full list. */
-export interface ShortSection { intro: string; measures?: string[] }
-/** Set around the sections on the homepage, by section id. */
-export const ShortSections = createContext<Record<string, ShortSection>>({});
-const Short = createContext<ShortSection | null>(null);
 
 /** The item tapped in a list or on a map. It is dropped when `about` (the flat and measure shown) changes. */
 export function usePick<T>(about: string): [T | null, (item: T) => void] {
@@ -57,7 +51,6 @@ export function RankBelow({ pct, tone }: { pct: number | null; tone: Tone }) {
 
 /** The measures to choose from. One with `info` has an "i": hovering over it, or tapping the "i", explains the measure. */
 export function MeasureButtons<K extends string>({ label, options, value, onChange }: { label: string; options: Array<{ key: K; text: string; icon?: ReactNode; className?: string; info?: ReactNode }>; value: K; onChange: (key: K) => void }) {
-  const measures = useContext(Short)?.measures;
   const id = useId();
   const box = useRef<HTMLDivElement>(null);
   const [tip, setTip] = useState<{ key: K; left: number; top: number; tapped: boolean } | null>(null);
@@ -78,7 +71,7 @@ export function MeasureButtons<K extends string>({ label, options, value, onChan
   return (
     <div ref={box} className="nh-mp-measures-box" onPointerLeave={(event) => { if (event.pointerType === "mouse") setTip(null); }}>
       <div className="nh-mp-measures" role="group" aria-label={label} onScroll={() => setTip(null)}>
-        {options.filter((option) => !measures || measures.includes(option.key)).map((option) => {
+        {options.map((option) => {
           const button = <button key={option.key} type="button" className={option.className} aria-pressed={option.key === value} onClick={() => onChange(option.key)}>{option.icon}{option.text}</button>;
           if (!option.info) return <span key={option.key} className="nh-mp-measure" onPointerEnter={(event) => { if (event.pointerType === "mouse") setTip(null); }}>{button}</span>;
           return (
@@ -96,14 +89,13 @@ export function MeasureButtons<K extends string>({ label, options, value, onChan
 
 /** The full list for the open flat on the left, one map on the right. Without a list, the map takes the full width. */
 export function ListAndMap({ list, map, caption }: { list?: { title?: string; body: ReactNode } | null; map: ReactNode; caption: ReactNode }) {
-  const short = useContext(Short);
   return (
-    <div className={list && !short ? "nh-mp-split" : "nh-mp-split is-wide"}>
+    <div className={list ? "nh-mp-split" : "nh-mp-split is-wide"}>
       <div className="nh-mp-side">
         <div className="nh-mp-stage">{map}</div>
         <p className="nh-mp-caption" aria-live="polite">{caption}</p>
       </div>
-      {list && !short && <div className="nh-mp-list">{list.title && <h4>{list.title}</h4>}{list.body}</div>}
+      {list && <div className="nh-mp-list">{list.title && <h4>{list.title}</h4>}{list.body}</div>}
     </div>
   );
 }
@@ -150,12 +142,11 @@ export function MapWaiting({ query, found }: { query: { isError: boolean; isPend
 }
 
 export function SectionShell({ id, demoId, title, intro, children, sectionRef }: { id: string; demoId: string; title: string; intro: ReactNode; children: ReactNode; sectionRef: RefObject<HTMLElement | null> }) {
-  const short = useContext(ShortSections)[id] ?? null;
   return (
-    <section id={id} ref={sectionRef} data-demo-id={demoId} className={`nh-card nh-rc-card${short ? " is-short" : ""}`} aria-labelledby={`${id}-heading`}>
+    <section id={id} ref={sectionRef} data-demo-id={demoId} className="nh-card nh-rc-card" aria-labelledby={`${id}-heading`}>
       <h3 id={`${id}-heading`} className="nh-rc-title">{title}</h3>
-      <p className="nh-rc-intro">{short ? short.intro : intro}</p>
-      <Short.Provider value={short}>{children}</Short.Provider>
+      <p className="nh-rc-intro">{intro}</p>
+      {children}
     </section>
   );
 }
