@@ -10,7 +10,7 @@ const vite = await createServer({ configFile: false, root: at(".."), resolve: { 
 const { AREAS, areasReached, countWithin } = await vite.ssrLoadModule("/src/lib/bus-trips.ts");
 const { tripStops } = await vite.ssrLoadModule("/src/lib/flat-maps.ts");
 const { TRIP_LIMITS } = await vite.ssrLoadModule("/src/lib/bus-area-ranks.ts");
-const { blocks } = JSON.parse(readFileSync(at("../src/data/check-a-place.json"), "utf8"));
+const { blocks } = JSON.parse(readFileSync(at("../src/data/hdb-blocks.json"), "utf8"));
 
 const homes = Object.entries(blocks).flatMap(([street, numbers]) => Object.entries(numbers).map(([number, [lat, lon]]) => ({ key: `${number}|${street}`, home: [lon, lat] })));
 const scored = {};

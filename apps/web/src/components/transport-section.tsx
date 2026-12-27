@@ -259,11 +259,10 @@ const RailKey = ({ faded = false }: { faded?: boolean }) => (
 );
 
 /** Five rankings, each with the stops, buses or trains behind it on a map. */
-export function TransportSection({ flats, benchmarks, rollups, open, onOpen, children }: OpenFlat & {
+export function TransportSection({ flats, benchmarks, rollups, open, onOpen }: OpenFlat & {
   flats: MapFlat[];
   benchmarks: Record<string, LocationBenchmarks>;
   rollups: Record<string, ModelRollupData>;
-  children?: ReactNode;
 }) {
   const section = useRef<HTMLElement>(null);
   const near = useNearView(section);
@@ -332,7 +331,6 @@ export function TransportSection({ flats, benchmarks, rollups, open, onOpen, chi
           </>
         ) : waiting}
       />
-      {children}
     </SectionShell>
   );
 }

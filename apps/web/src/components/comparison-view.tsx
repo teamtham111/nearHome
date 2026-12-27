@@ -19,9 +19,7 @@ import { TripsCard } from "@/components/trips-card";
 import { formatValuationDifference, resolveAskingPrice } from "@/lib/fair-price";
 import { displayScore, formatDisplayScore } from "@/lib/public-transport";
 import { displayDrivingScore, formatDrivingScore } from "@/lib/driving";
-import { measuredWalks } from "@/lib/check-a-place";
 import { AMENITY_GROUPS } from "@/lib/nearby-amenities";
-import { CheckAPlace } from "@/components/check-a-place";
 import { DRIVING_MEASURES, TRANSPORT_MEASURES, groupPct, topBottomLabel, tonesFor, type Tone } from "@/components/result-cards";
 import { toneClass } from "@/lib/percentile-labels";
 
@@ -359,7 +357,6 @@ export function ComparisonView({ data, session, editHref, tripsSessionId }: Prop
   const rec = data.recommendation;
   // Driving is always shown; the transport choice only decides what comes first.
   const drivingFirst = session?.buyer_profile?.main_transport_mode === "MAINLY_DRIVING";
-  const publicTransitJourneys = data.journey_results.filter((journey) => journey.mode !== "DRIVING");
   const showSchools = session?.buyer_profile?.schools_matter === true;
   const observations = data.observations ?? [];
   const recommendationId = rec?.recommended_listing_id;
@@ -389,7 +386,6 @@ export function ComparisonView({ data, session, editHref, tripsSessionId }: Prop
   const transportScore = (id: string) => displayScore(data.transport_by_listing[id]?.unrounded_score ?? data.transport_by_listing[id]?.display_score).roundedScore;
   const drivingScore = (id: string) => displayDrivingScore(data.driving_by_listing[id]?.unrounded_score ?? data.driving_by_listing[id]?.display_score).roundedScore;
 
-  const locations = session?.buyer_profile?.important_locations ?? [];
   const WEIGHTS = [0.45, 0.35, 0.2];
   const [chosen, setChosen] = useState<string[]>(priorities);
   const scoreSet = (id: string): Record<string, number> => {
@@ -441,6 +437,7 @@ export function ComparisonView({ data, session, editHref, tripsSessionId }: Prop
       return { id, name, address: listings.get(id)?.address || name };
     });
   }, [data, session]);
+  const trips = useMemo(() => buildTrips(data, [...new Set(data.immediate_metrics.map((metric) => metric.listing_id))], session?.buyer_profile?.important_locations ?? []), [data, session]);
   // Choosing a flat in one section opens it in every section.
   const [open, setOpen] = useState(0);
   const opened = { flats, open: Math.min(open, flats.length - 1), onOpen: setOpen };
@@ -515,21 +512,16 @@ export function ComparisonView({ data, session, editHref, tripsSessionId }: Prop
         note: (id) => (distance(id) === null ? null : (distance(id) as number) <= 1 ? "within 1 km" : (distance(id) as number) <= 2 ? "within 2 km" : "beyond 2 km"),
       };
     }) : []),
-    ...locations.flatMap((location): Line[] => {
-      const journeys = publicTransitJourneys.filter((journey) => journey.important_location_id === location.important_location_id);
-      if (!journeys.length) return [];
-      const minutes = (id: string) => {
-        const journey = journeys.find((item) => item.listing_id === id);
-        return journey?.status === "AVAILABLE" && journey.duration_minutes != null ? journey.duration_minutes : null;
-      };
-      return [{
-        key: `journey-${location.important_location_id}`,
-        label: <a href="#sec-trips">To {location.label}, {dayTimeLabel(journeys[0].requested_day_type, journeys[0].requested_time_local)}</a>,
+    ...trips.map((trip): Line => {
+      const minutes = (id: string) => trip.values.find((value) => value.listingId === id)?.minutes ?? null;
+      return {
+        key: `journey-${trip.id}`,
+        label: <a href="#sec-trips">To {trip.label}, {dayTimeLabel(trip.dayType, trip.time)}</a>,
         values: listingIds.map(minutes),
         higherIsBetter: false,
-        show: (id: string) => { const value = minutes(id); return value === null ? "Unavailable" : `${Math.round(value)} min`; },
-        note: () => "by public transport",
-      }];
+        show: (id: string) => { const value = minutes(id); return value === null ? "Unavailable" : `${value} min`; },
+        note: () => (trip.mode === "DRIVING" ? "by car" : "by public transport"),
+      };
     }),
   ];
   if (drivingFirst) glanceLines.splice(0, 2, glanceLines[1], glanceLines[0]);
@@ -538,12 +530,7 @@ export function ComparisonView({ data, session, editHref, tripsSessionId }: Prop
     { title: "At a glance", lines: glanceLines },
   ];
 
-  const placeFlats = flats.map((flat) => ({ ...flat, walks: measuredWalks(data.transport_by_listing[flat.id]) }));
-  const transportCard = (
-    <TransportSection key="transport" {...opened} benchmarks={bench} rollups={data.transport_by_listing}>
-      <CheckAPlace flats={placeFlats} />
-    </TransportSection>
-  );
+  const transportCard = <TransportSection key="transport" {...opened} benchmarks={bench} rollups={data.transport_by_listing} />;
   const drivingCard = <DrivingSection key="driving" {...opened} benchmarks={bench} rollups={data.driving_by_listing} />;
 
   return (
@@ -677,9 +664,8 @@ export function ComparisonView({ data, session, editHref, tripsSessionId }: Prop
         )}
 
         <TripsCard
-          trips={buildTrips(data, listingIds, locations)}
-          listingIds={listingIds}
-          nameOf={nameOf}
+          {...opened}
+          trips={trips}
           sessionId={tripsSessionId}
           timeLabel={(dayType, time) => { const label = dayTimeLabel(dayType, time); return `${label[0].toUpperCase()}${label.slice(1).replace(" ", ", ")}`; }}
         />

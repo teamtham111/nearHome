@@ -1,4 +1,4 @@
-import { hdbBlock } from "@/lib/check-a-place";
+import { hdbBlock } from "@/lib/hdb-blocks";
 import type { LonLat } from "@/lib/polyline";
 
 /** Schools have a section of their own. */

@@ -3,6 +3,17 @@
 Project changes are recorded newest first. Each entry uses the local timestamp
 and briefly describes the files or behavior changed.
 
+## 2026-12-27 08:40:00 +08:00 (Asia/Singapore)
+
+- "Your trips" shows the route as well as the time: every way to get there with its steps, and the
+  picked one on a map with train, bus and car icons. Each trip is by public transport or by car,
+  and only that way is timed. Routes come from the OneMap and Mapbox answers already used for the
+  time, so there are no extra requests, and are saved with it (migration 016). Trips timed before
+  this are asked once more when they are next timed. Run the migration and deploy the API before the web.
+- "Check a place" is gone, as "Your trips" answers the same question. Its data file now only holds
+  the HDB blocks' positions (`apps/web/src/data/hdb-blocks.json`, built by `data_pipeline/build_hdb_blocks.py`).
+- The note about the ranking under Investment potential is gone.
+
 ## 2026-12-27 02:35:00 +08:00 (Asia/Singapore)
 
 - "Your trips" on the comparison page: add up to five places, change a trip's day

@@ -1,9 +1,9 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 
-import places from "@/data/check-a-place.json";
+import blockBook from "@/data/hdb-blocks.json";
 import amenities from "@/data/nearby-amenities.json";
-import { MAX_FLATS, locateBlock, type PlaceNetwork } from "@/lib/check-a-place";
+import { MAX_FLATS, locateBlock, type BlockBook } from "@/lib/hdb-blocks";
 import { drivingFlat, salesFlat, schoolsFlat, transportFlat } from "@/lib/flat-maps";
 import type { AmenityData } from "@/lib/nearby-amenities";
 
@@ -28,7 +28,7 @@ export async function POST(request: Request) {
   }
   const { data } = body;
   const flats = data.flats.map((item, index) => {
-    const found = locateBlock(places as unknown as PlaceNetwork, item.address);
+    const found = locateBlock(blockBook as unknown as BlockBook, item.address);
     if (!found) return null;
     const home: [number, number] = [found[1], found[0]];
     if (data.map === "transport") return transportFlat(home, data.flats[index]);

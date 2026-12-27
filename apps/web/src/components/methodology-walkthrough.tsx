@@ -128,7 +128,7 @@ export function MethodologyWalkthrough() {
 
       <section id="your-trips" className="nh-method-section nh-mw" aria-labelledby="your-trips-heading">
         <h2 id="your-trips-heading">Your trips</h2>
-        <p className="nh-method-question">If you add a place you go often, we time the trip from each flat by public transport at the day and time you chose. It shows under &ldquo;At a glance&rdquo; and is compared between your flats only.</p>
+        <p className="nh-method-question">If you add a place you go often, we time the trip from each flat by public transport or by car, whichever you choose, at the day and time you leave. You also see the route on a map. The time shows under &ldquo;At a glance&rdquo; and is compared between your flats only.</p>
       </section>
 
       <section id="data-sources" className="nh-method-section nh-mw" aria-labelledby="data-sources-heading">

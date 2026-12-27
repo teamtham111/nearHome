@@ -3,7 +3,7 @@ import { z } from "zod";
 
 import { amenityData } from "@/lib/amenity-data";
 import { flatAmenities } from "@/lib/amenity-trips";
-import { MAX_FLATS } from "@/lib/check-a-place";
+import { MAX_FLATS } from "@/lib/hdb-blocks";
 import { TRAVEL_MODES, findBlock } from "@/lib/nearby-amenities";
 
 export const runtime = "nodejs";

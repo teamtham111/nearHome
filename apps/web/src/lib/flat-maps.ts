@@ -1,6 +1,6 @@
 import { directCorridors, sharedInterval } from "@/lib/bus-corridors";
 import { busTrips } from "@/lib/bus-trips";
-import { hdbBlock } from "@/lib/check-a-place";
+import { hdbBlock } from "@/lib/hdb-blocks";
 import type { DrivingFlat, DrivingRoute, EntryWay, SalesFlat, SchoolsFlat, TransportFlat } from "@/lib/flat-maps-types";
 import { buildings, drivesFrom, nearestJunction, stationNamed, stations, stops, trainRides, type BusStop, type Station } from "@/lib/map-network";
 import type { AmenityData } from "@/lib/nearby-amenities";

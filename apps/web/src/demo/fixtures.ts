@@ -1,3 +1,4 @@
+import { SAMPLE_ROUTES } from "@/demo/trip-routes";
 import { futureValueScore } from "@/lib/methodology-scoring";
 import { standardGain, valueInputs } from "@/lib/future-value";
 
@@ -265,7 +266,7 @@ const mockComparison = (state: DemoState) => {
     schools_by_listing: Object.fromEntries(ids.map((id, index) => [id, illustrativeSchools(index, namedSchools)])),
     location_benchmark_display: "on" as const,
     location_benchmarks_by_listing: Object.fromEntries(ids.map((id, index) => [id, illustrativeLocationBenchmarks(index)])),
-    journey_results: ids.map((id, index) => ({ listing_id: id, important_location_id: "demo-location-0", mode: "PUBLIC_TRANSPORT", duration_minutes: index === 0 ? 31 : 25, difference_from_fastest_seconds: index === 0 ? 360 : 0, is_fastest: index === 1, status: "AVAILABLE", provider: "ILLUSTRATIVE", requested_day_type: "WEEKDAY", requested_time_local: "08:00:00" })),
+    journey_results: ids.map((id, index) => ({ listing_id: id, important_location_id: "demo-location-0", mode: "PUBLIC_TRANSPORT", duration_minutes: index === 0 ? 31 : 25, difference_from_fastest_seconds: index === 0 ? 360 : 0, is_fastest: index === 1, status: "AVAILABLE", provider: "ILLUSTRATIVE", route: SAMPLE_ROUTES[index] ?? null, requested_day_type: "WEEKDAY", requested_time_local: "08:00:00" })),
     regular_destination_journeys: ids.map((id, index) => ({ journey_estimate_id: `demo-drive-${index + 1}`, listing_id: id, important_location_id: "demo-location-0", destination_label: "Raffles Place", destination_address: "Raffles Place, Singapore", selected_day_type: "WEEKDAY", selected_time_local: "08:00:00", duration_minutes: index === 0 ? 24 : 19, difference_from_fastest_seconds: index === 0 ? 300 : 0, is_fastest: index === 1, status: "AVAILABLE", provider: "ILLUSTRATIVE", source: "ILLUSTRATIVE", confidence: "LOW" })),
     observations: [],
     enrichment_summary: ids.flatMap((listing_id) => ["PROPERTY_DATA", "LEASE", "TRANSACTION_DATA", "SCHOOLS", "PUBLIC_TRANSPORT", "DRIVING_ACCESS"].map((enrichment_type) => ({ listing_id, enrichment_type, status: "SUCCEEDED" }))), demo_mode: true,

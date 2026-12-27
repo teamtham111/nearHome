@@ -3,6 +3,7 @@ import type { LayerSpecification, Map as MapLibreMap, Marker } from "maplibre-gl
 import { GROUND, HALO, INK, MAP_CREDIT, MAP_FONT, ROAD_EDGES, ROAD_LINES, STREET_NAMES, byZoom, lineOf, loadMapLibre, mapStyle, pointAt, prefersStill, setData } from "@/lib/maps/map-style";
 import type { LonLat } from "@/lib/polyline";
 import { starPath } from "@/lib/star";
+import { TRIP_ICONS, type LineTag } from "@/lib/trip-icons";
 
 /** What the street map draws for one flat and one measure. */
 export interface Picture {
@@ -15,6 +16,8 @@ export interface Picture {
   walks?: Array<{ line: LonLat[]; colour: string }>;
   /** Name tags. Lower `order` wins when two don't fit. */
   tags?: Array<{ at: LonLat; text: string; colour: string; order?: number }>;
+  /** A train, bus or car icon with its line, beside a point on the route. */
+  icons?: Array<LineTag & { at: LonLat }>;
   /** Circles around the flat, in metres. */
   rings?: number[];
   /** A `star` pin is a star with dark text, for a light colour, instead of a circle. */
@@ -160,7 +163,8 @@ function addStar(map: MapLibreMap, fill: string) {
   }
 }
 
-function padding({ room, routes }: Picture, small: boolean) {
+function padding({ room, routes, icons }: Picture, small: boolean) {
+  if (icons && small) return { top: 62, bottom: 34, left: 76, right: 96 };
   if (room === "areas") return { top: 44, bottom: 44, left: small ? 76 : 110, right: small ? 76 : 130 };
   if (room === "rings") return { top: 14, bottom: 26, left: small ? 26 : 60, right: small ? 26 : 60 };
   if (room === "pins") return { top: 40, bottom: 40, left: small ? 26 : 60, right: small ? 26 : 60 };
@@ -168,10 +172,22 @@ function padding({ room, routes }: Picture, small: boolean) {
   return { top: 64, bottom: 64, left: small ? (routes?.length ? 104 : 96) : 150, right: small ? 116 : 235 };
 }
 
+function iconTag({ kind, text, colour: fill }: LineTag): HTMLElement {
+  const tag = document.createElement("div");
+  tag.className = "nh-map-line";
+  tag.innerHTML = `<span class="nh-line"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${TRIP_ICONS[kind]}"/></svg></span>`;
+  const label = tag.firstElementChild as HTMLElement;
+  label.style.background = fill;
+  label.append(text);
+  return tag;
+}
+
 /** The live street map. Create it once and call `show` for each change, so the map stays open. */
 export class FlatMap {
   private map: MapLibreMap | null = null;
   private marker: Marker | null = null;
+  private icons: Marker[] = [];
+  private addIcon: ((icon: NonNullable<Picture["icons"]>[number]) => Marker) | null = null;
   private loaded = false;
   private gone = false;
   private picture: Picture | null = null;
@@ -205,6 +221,8 @@ export class FlatMap {
     house.className = "nh-map-home";
     house.innerHTML = `<svg viewBox="-11 -11 22 22" aria-hidden="true"><path d="M-9 8v-9l9-8 9 8v9z" fill="${INK}" stroke="#fff" stroke-width="2"/></svg>`;
     this.marker = new maplibre.Marker({ element: house }).setLngLat(home).addTo(map);
+    // Icons sit left of the route, so place names have the right.
+    this.addIcon = (icon) => new maplibre.Marker({ element: iconTag(icon), anchor: "right", offset: [-9, 0] }).setLngLat(icon.at).addTo(map);
     const shapes = ["pins", "pin-stars"];
     map.on("click", shapes, (event) => { const index = event.features?.[0]?.properties.index; if (typeof index === "number") this.onPin(index); });
     map.on("mouseenter", shapes, () => { map.getCanvas().style.cursor = "pointer"; });
@@ -234,12 +252,14 @@ export class FlatMap {
     setData(map, "home", [pointAt(home)]);
     setData(map, "towns", TOWNS.filter(([name]) => !tags.some((tag) => tag.text.includes(name))).map(([text, lon, lat]) => pointAt([lon, lat], { text })));
     this.marker?.setLngLat(home);
+    this.icons.forEach((icon) => icon.remove());
+    this.icons = (picture.icons ?? []).flatMap((icon) => this.addIcon?.(icon) ?? []);
     const shift = (size: number) => ["*", ["get", "offset"], -size];
     for (const layer of ["routes", "routes-edge"]) {
       map.setPaintProperty(layer, "line-offset", picture.apart ? byZoom(9, shift(2.6), 13.5, shift(4.6), 16, shift(6.6)) : byZoom(11, 0, 13.5, shift(3), 16, shift(6.4)));
     }
     map.setLayoutProperty("tags", "text-max-width", small ? (picture.room === "tags" || picture.room === "areas" ? 6 : 8) : picture.room === "lines" ? 10 : 14);
-    if (small) map.setLayoutProperty("tags", "text-variable-anchor", ["bottom", "top", "left", "right", "bottom-left", "bottom-right", "top-left", "top-right"]);
+    if (small) map.setLayoutProperty("tags", "text-variable-anchor", [...(picture.icons ? ["left" as const] : []), "bottom", "top", "left", "right", "bottom-left", "bottom-right", "top-left", "top-right"]);
     const all = [home, ...picture.fit, ...circles.flat()];
     const lons = all.map(([lon]) => lon);
     const lats = all.map(([, lat]) => lat);
