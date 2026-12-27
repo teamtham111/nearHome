@@ -592,21 +592,14 @@ test.describe("NearHome manual comparison (no external API)", () => {
     });
 
     await page.goto("/session/schools-ui/comparison");
-    await expect(page.getByText("Better for nearby schools: 217 Bishan Street 23")).toBeVisible();
-    await expect(page.getByText("Strong school access")).toBeVisible();
-    await expect(page.getByText("No nearby schools found")).toBeVisible();
-    await expect(page.getByText("Not assessed", { exact: true })).toBeVisible();
-    await expect(page.getByText("2 total", { exact: true })).toBeVisible();
-    await expect(page.getByText("570 m", { exact: true })).toBeVisible();
-    await expect(page.getByText("0.569615893154275 km")).toHaveCount(0);
-    await expect(page.getByText(/We could not match 1 selected school/)).toHaveCount(1);
-
-    const expand = page.getByRole("button", { name: "View 2 nearby schools" });
-    await expect(expand).toHaveAttribute("aria-expanded", "false");
-    await expand.click();
-    await expect(page.getByRole("button", { name: "Hide 2 nearby schools" })).toHaveAttribute("aria-expanded", "true");
-    await expect(page.getByText("Catholic High School")).toBeVisible();
-    await expect(page.getByText("Kuo Chuan Presbyterian Primary School")).toBeVisible();
+    const schools = page.locator("#sec-schools");
+    await expect(schools.getByText("within 1 km. 2 within 2 km")).toBeVisible();
+    await expect(schools.getByText("Not assessed", { exact: true })).toBeVisible();
+    await expect(schools.getByText("We couldn't find Made Up School.")).toBeVisible();
+    await expect(schools.getByText("How the flats compare for schools")).toHaveCount(0);
+    await schools.getByRole("button", { name: /217 Bishan Street 23/ }).click();
+    await expect(schools.getByText("Catholic High School")).toBeVisible();
+    await expect(schools.getByText("570 m", { exact: true })).toBeVisible();
   });
 
   test("two-listing comparison flow", async ({ page }) => {

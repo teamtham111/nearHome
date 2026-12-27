@@ -1,7 +1,7 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { useMemo, useRef, type ReactNode } from "react";
+import { useMemo, useRef } from "react";
 
 import { StreetMap, useNearView } from "@/components/map-stage";
 import { FlatCards, Item, ListAndMap, MapWaiting, SectionShell, Star, usePick, type MapFlat, type OpenFlat } from "@/components/map-section";
@@ -45,8 +45,17 @@ function schoolsOf(assessment: Assessment | undefined, map: SchoolsFlat | null, 
   return [...near, ...further].sort((a, b) => a.km - b.km);
 }
 
+/** The schools the buyer chose whose names no flat's results could match, once at least one flat has results. */
+export function unmatchedSchools(chosen: string[], assessments: Array<Assessment | undefined>) {
+  const known = assessments.filter((assessment): assessment is Assessment => assessment !== undefined && !["missing_input", "unavailable", "error"].includes(assessment.score_status ?? ""));
+  return known.length === 0 ? [] : chosen.filter((school) => known.every((assessment) => {
+    const matched = assessment.matched_named_schools;
+    return matched && school in matched ? matched[school] === null : assessment.named_school_distances_km?.[school] === null;
+  }));
+}
+
 /** Schools around each flat, with the 1 km and 2 km rings that matter for Primary 1 registration. */
-export function SchoolsSection({ flats, assessments, chosen, open, onOpen, children }: OpenFlat & { flats: MapFlat[]; assessments: Record<string, Assessment>; chosen: string[]; children?: ReactNode }) {
+export function SchoolsSection({ flats, assessments, chosen, open, onOpen }: OpenFlat & { flats: MapFlat[]; assessments: Record<string, Assessment>; chosen: string[] }) {
   const section = useRef<HTMLElement>(null);
   const near = useNearView(section);
   const [picked, pick] = usePick<number>(String(open));
@@ -76,6 +85,7 @@ export function SchoolsSection({ flats, assessments, chosen, open, onOpen, child
   const pinned = list.flatMap((school, index) => (school.at ? [index] : []));
   const school = picked === null ? null : list[picked];
   const total = counts[open];
+  const unmatched = unmatchedSchools(chosen, flats.map((flat) => assessments[flat.id]));
   return (
     <SectionShell id="sec-schools" demoId="comparison-schools" title="Schools" intro={`Schools within 1 km and 2 km of each flat, in a straight line.${chosen.length ? ` ${chosen.length === 1 ? "The school you chose has a yellow star" : "The schools you chose have yellow stars"}.` : ""} Distance does not guarantee a place at the school.`} sectionRef={section}>
       <FlatCards flats={flats} open={open} onOpen={onOpen} card={(index) => ({ value: counts[index]?.one ?? "—", tone: tones[index], below: <small>{counts[index] ? `within 1 km. ${counts[index].two} within 2 km` : query.isPending ? "Finding schools…" : "Not assessed"}</small> })} />
@@ -92,7 +102,7 @@ export function SchoolsSection({ flats, assessments, chosen, open, onOpen, child
         caption={school ? <><b>{school.name}</b>, {distance(school.km)} away in a straight line, {ring(school.km)}.{!school.at && map ? " We don't have its place on the map." : ""}</>
           : total && <><b>{total.one}</b> {total.one === 1 ? "school" : "schools"} within 1 km and <b>{total.two}</b> within 2 km, shown by the two rings.{list.some((item) => item.chosen) && <> <Star colour={CHOSEN} />{chosen.length === 1 ? "The school you chose." : "Schools you chose."}</>}</>}
       />
-      {children}
+      {unmatched.length > 0 && <p className="nh-mp-hint" role="status">We couldn&apos;t find {unmatched.join(" or ")}. Check the spelling in your preferences.</p>}
       <p className="nh-cp-note">Schools: MOE, under the <a className="underline" href="https://data.gov.sg/open-data-licence" target="_blank" rel="noopener noreferrer">Open Data Licence</a>.</p>
     </SectionShell>
   );

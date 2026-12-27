@@ -38,7 +38,7 @@ export const DEMO_STEPS: DemoStep[] = [
   { id: "results-future-value", route: "/session/demo-session/comparison", stage: 5, action: "wait", target: "comparison-future-value", caption: "Look ahead to when you sell", why: "See what you put in, what you get back, and what you could make or lose. Change the price, the years or the loan.", holdMs: 2400 },
   { id: "results-transport", route: "/session/demo-session/comparison", stage: 5, action: "wait", target: "comparison-transport", caption: "Compare public transport", why: "Pick a measure and a flat to see its buses, stops or trains on the map. \"Top 32%\" means the block does better than 68% of HDB blocks.", holdMs: 2200 },
   { id: "results-driving", route: "/session/demo-session/comparison", stage: 5, action: "wait", target: "comparison-driving", caption: "Compare driving", why: "See the drive to a major road, the extra time at the morning peak, and the next nearest road.", holdMs: 2000 },
-  { id: "results-schools", route: "/session/demo-session/comparison", stage: 5, action: "wait", target: "comparison-schools", caption: "See the schools nearby", why: "Every school on the map, with rings at 1 km and 2 km. The school you chose is in orange.", holdMs: 3000 },
+  { id: "results-schools", route: "/session/demo-session/comparison", stage: 5, action: "wait", target: "comparison-schools", caption: "See the schools nearby", why: "Every school on the map, with rings at 1 km and 2 km. The school you chose has a yellow star.", holdMs: 3000 },
   { id: "results-trips", route: "/session/demo-session/comparison", stage: 5, action: "wait", target: "comparison-trips", caption: "Check your trips", why: "Door to door to the place you go often, at the day and hour you set.", holdMs: 2400 },
 ];
 

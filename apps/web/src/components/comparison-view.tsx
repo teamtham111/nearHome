@@ -92,209 +92,16 @@ function formatBudgetDifference(value: unknown) {
   return "At budget";
 }
 
-type SchoolAssessment = ComparisonResponse["schools_by_listing"][string];
-
 function formatSchoolDistance(distanceKm: number | null | undefined) {
   if (typeof distanceKm !== "number" || !Number.isFinite(distanceKm)) return "—";
   if (distanceKm < 1) return `${Math.round(distanceKm * 1000)} m`;
   return `${Math.round(distanceKm * 100) / 100} km`;
 }
 
-function isSchoolAssessmentAvailable(assessment: SchoolAssessment | undefined) {
-  if (!assessment) return false;
-  return !["missing_input", "unavailable", "error"].includes(assessment.score_status ?? "");
-}
-
-function schoolAccessRating(assessment: SchoolAssessment) {
-  const withinOneKm = assessment.schools_within_1km ?? 0;
-  const withinTwoKm = assessment.schools_within_2km ?? 0;
-  if (withinOneKm >= 2 || (assessment.score ?? 0) >= 30) {
-    return { label: "Strong school access", className: "bg-green-100 text-green-800", tone: "strong" as const };
-  }
-  if (withinOneKm >= 1 || withinTwoKm >= 2) {
-    return { label: "Moderate school access", className: "bg-amber-100 text-amber-800", tone: "moderate" as const };
-  }
-  if (withinTwoKm > 0) {
-    return { label: "Limited nearby access", className: "bg-slate-100 text-slate-700", tone: "limited" as const };
-  }
-  return { label: "Limited nearby access", className: "bg-slate-100 text-slate-700", tone: "none" as const };
-}
-
-function schoolsComparisonWinner(
-  listingIds: string[],
-  byListing: Record<string, SchoolAssessment>,
-) {
-  const assessed = listingIds
-    .map((listingId) => ({ listingId, assessment: byListing[listingId] }))
-    .filter((entry): entry is { listingId: string; assessment: SchoolAssessment } => isSchoolAssessmentAvailable(entry.assessment));
-  if (assessed.length < 2) return null;
-  const ranked = [...assessed].sort((a, b) => {
-    const oneKmDifference = (b.assessment.schools_within_1km ?? 0) - (a.assessment.schools_within_1km ?? 0);
-    if (oneKmDifference) return oneKmDifference;
-    const twoKmDifference = (b.assessment.schools_within_2km ?? 0) - (a.assessment.schools_within_2km ?? 0);
-    if (twoKmDifference) return twoKmDifference;
-    return (a.assessment.nearest_school_distance_km ?? Infinity) - (b.assessment.nearest_school_distance_km ?? Infinity);
-  });
-  const [winner, runnerUp] = ranked;
-  const hasMoreWithinOneKm = (winner.assessment.schools_within_1km ?? 0) > (runnerUp.assessment.schools_within_1km ?? 0);
-  const hasMoreWithinTwoKm = (winner.assessment.schools_within_2km ?? 0) > (runnerUp.assessment.schools_within_2km ?? 0);
-  const nearestDifference = (runnerUp.assessment.nearest_school_distance_km ?? Infinity) - (winner.assessment.nearest_school_distance_km ?? Infinity);
-  return hasMoreWithinOneKm || hasMoreWithinTwoKm || nearestDifference >= 0.1 ? winner : null;
-}
-
-function NearbySchoolsPanel({
-  listingIds,
-  listingNames,
-  byListing,
-  selectedSchools,
-  isDemo = false,
-}: {
-  listingIds: string[];
-  listingNames: Record<string, string>;
-  byListing: Record<string, SchoolAssessment>;
-  selectedSchools: string[];
-  isDemo?: boolean;
-}) {
-  const [expanded, setExpanded] = useState<Record<string, boolean>>({});
-  const winner = schoolsComparisonWinner(listingIds, byListing);
-  const availableAssessments = listingIds.map((id) => byListing[id]).filter(isSchoolAssessmentAvailable);
-  const unmatchedSchools = selectedSchools.filter((school) =>
-    availableAssessments.length > 0 && availableAssessments.every((assessment) => {
-      if (assessment.matched_named_schools && school in assessment.matched_named_schools) {
-        return assessment.matched_named_schools[school] === null;
-      }
-      return assessment.named_school_distances_km?.[school] === null;
-    }),
-  );
-
-  return (
-    <div>
-      <p className="text-xs text-slate-500">{isDemo ? "Illustrative school counts and distances for this walkthrough; these are not live location results." : "Approximate distances based on the current MOE reference snapshot. Distance does not guarantee admission, registration priority or eligibility."}</p>
-      <div className="mt-4 rounded-lg border border-slate-200 bg-slate-50 p-3" aria-live="polite">
-        {winner ? (
-          <>
-            <p className="font-semibold text-slate-900">Better for nearby schools: {listingNames[winner.listingId] ?? winner.listingId.slice(0, 8)}</p>
-            <p className="mt-1 text-sm text-slate-700">
-              {winner.assessment.schools_within_1km ?? 0} schools are within 1 km{winner.assessment.nearest_school_distance_km != null ? `, with the nearest approximately ${formatSchoolDistance(winner.assessment.nearest_school_distance_km)} away.` : "."}
-            </p>
-          </>
-        ) : availableAssessments.length === 0 ? (
-          <>
-            <p className="font-semibold text-slate-900">Nearby-school access is not assessed</p>
-            <p className="mt-1 text-sm text-slate-700">Run enrichment after listing coordinates and the MOE reference data are available.</p>
-          </>
-        ) : (
-          <>
-            <p className="font-semibold text-slate-900">Similar nearby-school access</p>
-            <p className="mt-1 text-sm text-slate-700">The available school counts and nearest-school distances do not show a clear advantage.</p>
-          </>
-        )}
-      </div>
-      <div className="mt-4 grid gap-3 md:grid-cols-2">
-        {listingIds.map((id) => {
-          const assessment = byListing[id];
-          const isAvailable = isSchoolAssessmentAvailable(assessment);
-          const detailsId = `nearby-school-list-${id}`;
-          if (!isAvailable) {
-            return (
-              <article key={id} className="rounded-xl border border-slate-200 bg-slate-50 p-4">
-                <h4 className="font-semibold text-slate-900">{listingNames[id] ?? id.slice(0, 8)}</h4>
-                <p className="mt-2 font-medium text-slate-700">Not assessed</p>
-                <p className="mt-1 text-sm text-slate-600">{assessment?.missing_reasons?.join("; ") ?? "Run enrichment to calculate nearby schools."}</p>
-              </article>
-            );
-          }
-          const rating = schoolAccessRating(assessment);
-          const nearbySchools = assessment.nearby_schools ?? [];
-          const matchedOfficialNames = new Set(Object.values(assessment.matched_named_schools ?? {}).filter((name): name is string => Boolean(name)));
-          const isWinner = winner?.listingId === id;
-          return (
-            <article key={id} className="rounded-xl border border-slate-200 bg-white p-4">
-              <div className="flex flex-wrap items-start justify-between gap-2">
-                <h4 className="font-semibold text-slate-900">{listingNames[id] ?? id.slice(0, 8)}</h4>
-                {isWinner && <span className="rounded-full bg-green-100 px-2 py-1 text-xs font-semibold text-green-800">Stronger</span>}
-              </div>
-              <p className={`mt-2 inline-flex rounded-full px-2 py-1 text-sm font-medium ${rating.className}`}>{rating.label}</p>
-              {assessment.score != null && <p className="mt-2 text-sm font-medium text-slate-700">{isDemo ? "Illustrative access score" : "Access score"}: {Math.round(assessment.score)}/100</p>}
-              <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
-                <dt className="text-slate-600">Within 1 km</dt><dd className="font-semibold text-slate-900">{assessment.schools_within_1km ?? 0}</dd>
-                <dt className="text-slate-600">Within 2 km</dt><dd className="font-semibold text-slate-900">{assessment.schools_within_2km ?? 0} total</dd>
-                {assessment.nearest_school_distance_km != null && <><dt className="text-slate-600">Nearest</dt><dd className="font-semibold text-slate-900">{formatSchoolDistance(assessment.nearest_school_distance_km)}</dd></>}
-              </dl>
-              {selectedSchools.length > 0 && (
-                <div className="mt-4 rounded-lg border border-teal-100 bg-teal-50/60 p-3" data-demo-id={id === listingIds[0] ? "comparison-named-schools" : undefined}>
-                  <p className="text-xs font-semibold uppercase tracking-wide text-teal-800">Schools you chose</p>
-                  <ul className="mt-2 space-y-2 text-sm">
-                    {selectedSchools.map((school) => {
-                      const distance = assessment.named_school_distances_km?.[school];
-                      const within = distance != null && distance <= 2;
-                      return (
-                        <li key={school} className="flex flex-wrap items-center justify-between gap-2">
-                          <span className="font-medium text-slate-900">{school}</span>
-                          {distance == null ? (
-                            <span className="text-slate-600">Distance unavailable</span>
-                          ) : (
-                            <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${within ? "bg-green-100 text-green-800" : "bg-amber-100 text-amber-800"}`}>
-                              {formatSchoolDistance(distance)} · {within ? "Within 2 km" : "Beyond 2 km"}
-                            </span>
-                          )}
-                        </li>
-                      );
-                    })}
-                  </ul>
-                </div>
-              )}
-              {nearbySchools.length === 0 ? (
-                <p className="mt-4 text-sm text-slate-600">No nearby schools found</p>
-              ) : (
-                <>
-                  <button
-                    type="button"
-                    className="mt-4 flex min-h-11 w-full items-center justify-between rounded-lg border border-slate-300 px-3 text-left text-sm font-medium text-slate-800 hover:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-600 focus:ring-offset-2"
-                    aria-expanded={Boolean(expanded[id])}
-                    aria-controls={detailsId}
-                    onClick={() => setExpanded((current) => ({ ...current, [id]: !current[id] }))}
-                  >
-                    <span>{expanded[id] ? "Hide" : "View"} {nearbySchools.length} nearby schools</span>
-                    <span aria-hidden="true" className={`transition-transform ${expanded[id] ? "rotate-180" : ""}`}>⌄</span>
-                  </button>
-                  {expanded[id] && (
-                    <div id={detailsId} className="mt-3 border-t border-slate-100 pt-3">
-                      <ul className="space-y-2 text-sm">
-                        {nearbySchools.map((school) => (
-                          <li key={`${school.school_name}-${school.distance_km}`} className="flex items-start justify-between gap-3">
-                            <span><span className="font-medium text-slate-900">{school.school_name}</span>{school.level ? <span className="ml-1 text-slate-500">· {humanizeLabel(school.level.toLowerCase())}</span> : null}{matchedOfficialNames.has(school.school_name) ? <span className="ml-2 rounded bg-teal-50 px-1.5 py-0.5 text-xs text-teal-800">Selected</span> : null}</span>
-                            <span className="shrink-0 text-slate-700">{formatSchoolDistance(school.distance_km)}</span>
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
-                  )}
-                </>
-              )}
-            </article>
-          );
-        })}
-      </div>
-      {unmatchedSchools.length > 0 && (
-        <div className="mt-4 rounded-lg border border-amber-200 bg-amber-50 p-3" role="alert">
-          <p className="font-medium text-amber-900">⚠ We could not match {unmatchedSchools.length} selected school{unmatchedSchools.length === 1 ? "" : "s"}</p>
-          <p className="mt-1 text-sm text-amber-800">{unmatchedSchools.join(" · ")}</p>
-          <a className="mt-2 inline-block text-sm font-medium text-teal-800 underline" href="#buyer-profile">Review selected school names</a>
-        </div>
-      )}
-    </div>
-  );
-}
-
 function budgetDifferenceClass(value: unknown) {
   const amount = Number(value);
   if (!Number.isFinite(amount) || amount === 0) return "text-slate-700";
   return amount > 0 ? "text-green-700" : "text-red-700";
-}
-
-function humanizeLabel(value: string) {
-  return value.toLowerCase().replace(/_/g, " ").replace(/\b\w/g, (letter) => letter.toUpperCase());
 }
 
 function ResultSection({
@@ -647,20 +454,7 @@ export function ComparisonView({ data, session, editHref, tripsSessionId }: Prop
         {flats.length > 0 && <NearbyAmenities {...opened} />}
 
         {showSchools && flats.length > 0 && (
-          <SchoolsSection {...opened} assessments={data.schools_by_listing ?? {}} chosen={selectedSchools}>
-            <details className="nh-rc-more">
-              <summary>How the flats compare for schools</summary>
-              <div className="mt-3">
-                <NearbySchoolsPanel
-                  listingIds={listingIds}
-                  listingNames={listingNames}
-                  byListing={data.schools_by_listing ?? {}}
-                  selectedSchools={selectedSchools}
-                  isDemo={data.demo_mode}
-                />
-              </div>
-            </details>
-          </SchoolsSection>
+          <SchoolsSection {...opened} assessments={data.schools_by_listing ?? {}} chosen={selectedSchools} />
         )}
 
         <TripsCard

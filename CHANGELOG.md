@@ -12,6 +12,8 @@ and briefly describes the files or behavior changed.
   fee can be changed, and so can each flat's asking price, for this section only. The break-even
   price is the most a buyer can pay and still get back what they put in. "How we got the sale price" opens and closes. The sums are in
   `apps/web/src/lib/purchase.ts`. The ranking still uses only the flat's change in value.
+- "How the flats compare for schools" is gone. A chosen school we can't find by name is now a note
+  in the Schools section.
 
 ## 2026-12-27 08:40:00 +08:00 (Asia/Singapore)
 
