@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { projectValue } from "./future-value";
-import { breakEvenPrice, loanShare, purchaseResult, salePrice, stampDuty } from "./purchase";
+import { breakEvenPrice, loanShare, purchaseResult, salePrice, stampDuty, standardNetGain } from "./purchase";
 
 const TERMS = { years: 10, ratePercent: 2.6, lengthYears: 25, feePercent: 2 };
 
@@ -13,6 +13,14 @@ describe("the sale price", () => {
 });
 
 describe("the purchase", () => {
+  it("gives the comparison table the result the card starts from", () => {
+    const flat = { id: "a", name: "A", estimate: 832_600, leaseYears: 63, asking: 838_000 };
+    expect(standardNetGain(flat)).toBe(-118_900);
+    expect(standardNetGain({ ...flat, asking: 600_000 })).toBeGreaterThan(0);
+    expect(standardNetGain({ ...flat, asking: null })).toBeNull();
+    expect(standardNetGain({ ...flat, leaseYears: 49 })).toBeNull();
+  });
+
   it("adds up to the result shown for the Bishan sample", () => {
     const sum = purchaseResult(838_000, 895_000, TERMS);
     expect(sum.putIn).toBe(sum.downPayment + sum.repaid + sum.interest + sum.duty);

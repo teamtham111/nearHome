@@ -8,7 +8,8 @@ import type { ComparisonResponse, SessionListing } from "@/lib/api";
 import { benchmarksEnabled, measurementFor } from "@/lib/location-benchmarks";
 import { TIE_THRESHOLD } from "@/lib/methodology-scoring";
 import { buildTrips } from "@/lib/trips";
-import { FUTURE_VALUE_NAME, leaseTooShort, standardGain, valueInputs } from "@/lib/future-value";
+import { FUTURE_VALUE_NAME, leaseTooShort, valueInputs } from "@/lib/future-value";
+import { standardNetGain } from "@/lib/purchase";
 import { currentPriorities } from "@/lib/priorities";
 import { FutureValueCard } from "@/components/future-value-card";
 import { DrivingSection } from "@/components/driving-section";
@@ -256,14 +257,15 @@ export function ComparisonView({ data, session, editHref, tripsSessionId }: Prop
   const drivingKeys = DRIVING_MEASURES.map((measure) => measure.key);
 
   const valueFlats = listingIds.map((id) => ({ id, name: nameOf(id), ...valueInputs(listingsById[id], data.fair_price_by_listing[id]), asking: metricNumber(id, "asking_price") }));
-  const gains = valueFlats.map(standardGain);
+  const netGains = valueFlats.map(standardNetGain);
 
   type Line = { key: string; label: ReactNode; values: Array<number | null>; higherIsBetter: boolean; show: (id: string, index: number) => ReactNode; note?: (id: string) => ReactNode };
   const priceLines: Line[] = [
     { key: "asking_price", label: "Asking price", values: listingIds.map((id) => metricNumber(id, "asking_price")), higherIsBetter: false, show: (id) => formatCurrency(metricNumber(id, "asking_price")), note: (id) => <span className={budgetDifferenceClass(byListingMetric(id, "budget_difference")?.raw_value)}>{formatBudgetDifference(byListingMetric(id, "budget_difference")?.raw_value)}</span> },
     { key: "price_per_sqm", label: "Price per sqm", values: listingIds.map((id) => metricNumber(id, "price_per_sqm")), higherIsBetter: false, show: (id) => formatCurrency(metricNumber(id, "price_per_sqm")) },
     { key: "vs_estimate", label: <a href="#sec-fair-price">Asking price vs our estimate</a>, values: listingIds.map(valuationPercent), higherIsBetter: false, show: (id) => { const pct = valuationPercent(id); return pct === null ? "Estimate unavailable" : `${pct > 0 ? "+" : ""}${pct.toFixed(1)}%`; }, note: (id) => { const estimate = formatFiniteCurrency(data.fair_price_by_listing[id]?.central_estimate); return estimate ? `Estimate ${estimate}` : null; } },
-    { key: "future_value", label: <a href="#sec-value">Gain after 10 years</a>, values: gains, higherIsBetter: true, show: (_, index) => { const gain = gains[index]; return gain === null ? "Not available" : `${gain < 0 ? "−" : "+"}${Math.abs(gain).toFixed(1)}%`; }, note: (id) => { const index = listingIds.indexOf(id); return gains[index] !== null ? "on the market estimate, middle market" : leaseTooShort(valueFlats[index].leaseYears) ? "Under 50 years of lease left" : null; } },
+    // Coloured by gain or loss, not by the better flat, so a smaller loss never looks like a gain.
+    { key: "net_gain", label: <a href="#sec-value">Net gain</a>, values: [], higherIsBetter: true, show: (_, index) => { const gain = netGains[index]; return gain === null ? "Not available" : <span className={`font-semibold ${toneClass(gain > 0 ? "better" : gain < 0 ? "worse" : null)}`}>{gain < 0 ? "−" : gain > 0 ? "+" : ""}{formatCurrency(Math.abs(gain))}</span>; }, note: (id) => { const index = listingIds.indexOf(id); return netGains[index] !== null ? "if you sell after 10 years" : leaseTooShort(valueFlats[index].leaseYears) ? "Under 50 years of lease left" : null; } },
     { key: "floor_area", label: "Floor area", values: listingIds.map((id) => metricNumber(id, "floor_area_sqm")), higherIsBetter: true, show: (id) => { const v = metricNumber(id, "floor_area_sqm"); return v === null ? "—" : `${Math.round(v)} sqm`; } },
     { key: "lease", label: "Remaining lease", values: listingIds.map((id) => metricNumber(id, "remaining_lease_years")), higherIsBetter: true, show: (id) => { const v = metricNumber(id, "remaining_lease_years"); return v === null ? "Not provided" : `${Math.round(v)} years`; }, note: (id) => (listingsById[id]?.remaining_lease_source === "hdb_block_completion_year" ? "Estimated from build year" : null) },
   ];
@@ -437,7 +439,7 @@ export function ComparisonView({ data, session, editHref, tripsSessionId }: Prop
           </table>
         </div>
         <p className="border-t border-slate-200 px-4 py-3 text-xs text-slate-500">
-          Green is the better flat on each line, red the weaker{listingIds.length > 2 ? ", and amber is in between" : ""}.{transportPct.some((pct) => pct !== null) || drivingPct.some((pct) => pct !== null) ? " \"Top 32%\" means the block does better than 68% of HDB blocks in Singapore." : ""} Tap an underlined name to jump to its section.
+          Green is the better flat on each line, red the weaker{listingIds.length > 2 ? ", and amber is in between" : ""}.{netGains.some((gain) => gain !== null) ? " Net gain is green for a gain and red for a loss." : ""}{transportPct.some((pct) => pct !== null) || drivingPct.some((pct) => pct !== null) ? " \"Top 32%\" means the block does better than 68% of HDB blocks in Singapore." : ""} Tap an underlined name to jump to its section.
         </p>
       </section>
 

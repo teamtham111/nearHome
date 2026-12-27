@@ -137,7 +137,7 @@ test.describe("NearHome manual comparison (no external API)", () => {
     const bestMatch = page.locator('[data-demo-id="comparison-results"]');
     await expect(bestMatch.getByRole("heading", { name: "2 Short Lease Road" })).toBeVisible();
     await expect(bestMatch.getByRole("listitem")).toHaveText(["✓ Space"]);
-    await expect(page.getByRole("row", { name: /Gain after 10 years/ })).toContainText("+20.6%");
+    await expect(page.getByRole("row", { name: /Net gain/ })).toContainText(/[+−]\$[\d,]+/);
 
     const chips = page.locator('[data-demo-id="comparison-priorities"]');
     await chips.getByRole("button", { name: "Space" }).click();

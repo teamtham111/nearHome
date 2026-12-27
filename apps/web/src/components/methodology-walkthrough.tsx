@@ -70,7 +70,7 @@ export function MethodologyWalkthrough() {
         <MeasureTable rows={[
           ["Asking price", "with how far over or under your budget", "$", "Lower is better"],
           ["Price per sqm", "", "$", "Lower is better"],
-          ["Gain after 10 years", "what you could gain or lose on the asking price", "%", "More is better"],
+          ["Net gain", "what you could make or lose if you pay the asking price and sell after 10 years", "$", "More is better"],
           ["Floor area", "", "sqm", "More is better"],
           ["Remaining lease", "", "years", "More is better"],
         ]} />

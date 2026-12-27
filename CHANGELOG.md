@@ -17,6 +17,8 @@ and briefly describes the files or behavior changed.
 - "Value for money" replaces "Price vs budget" as a priority. Comparisons saved with the old one
   open with Value for money in its place and are ranked again on the page. The API still accepts and
   scores `AFFORDABILITY`. The budget still shows how far each flat is over or under it.
+- The comparison table's "Gain after 10 years" is now "Net gain", in dollars, from the choices
+  Investment potential starts with. Green is a gain and red is a loss.
 - "How the flats compare for schools" is gone. A chosen school we can't find by name is now a note
   in the Schools section.
 

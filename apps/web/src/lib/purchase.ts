@@ -1,6 +1,6 @@
 // What buying a flat, living in it and selling it does to the buyer's own money. This is only
 // shown on the "Investment potential" card. The ranking uses `standardGain` in future-value.ts.
-import type { projectValue } from "./future-value";
+import { STANDARD_GROWTH, STANDARD_YEARS, leaseTooShort, projectValue, type ValueFlat } from "./future-value";
 
 /** HDB owners must live in a resale flat for 5 years before selling it. */
 export const MIN_STAY = 5;
@@ -87,4 +87,13 @@ export function breakEvenPrice(sale: number, terms: PurchaseTerms) {
     else high = middle;
   }
   return low * 100;
+}
+
+/** What the card starts from: 10 years, an HDB loan over 25 years and a 2% agent fee. */
+export const STANDARD_TERMS: PurchaseTerms = { years: STANDARD_YEARS, ratePercent: HDB_LOAN_RATE, lengthYears: HDB_MAX_LENGTH, feePercent: USUAL_AGENT_FEE };
+
+/** What the buyer makes or loses at the asking price, with the choices the card starts from. */
+export function standardNetGain({ estimate, leaseYears, asking }: ValueFlat) {
+  if (estimate === null || leaseYears === null || !asking || leaseTooShort(leaseYears)) return null;
+  return purchaseResult(asking, salePrice(estimate, projectValue(estimate, leaseYears, STANDARD_YEARS, STANDARD_GROWTH)).price, STANDARD_TERMS).result;
 }
