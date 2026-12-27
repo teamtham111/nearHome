@@ -480,6 +480,32 @@ def test_free_backfill_job_makes_zero_google_calls(db, monkeypatch) -> None:
         job.cmd_measure(paid)
 
 
+def test_reextract_only_counts_until_told_to_write(db) -> None:
+    import argparse
+
+    from app.jobs import location_benchmarks as job
+    from app.models.orm import BlockLocationFeatureORM
+
+    _registry(db, [("1|OLD RULE STREET", "OLD", None), ("2|OLD RULE STREET", "OLD", None)])
+    _store(db, "1|OLD RULE STREET", 5)
+    _store(db, "2|OLD RULE STREET", 7)
+    row = db.query(BlockLocationFeatureORM).filter_by(block_key="1|OLD RULE STREET").one()
+    current = dict(row.measurements_json)
+    backup = "pt_backup_entry_cost_minutes"
+    old = {**current, backup: {"value": 3.0, "status": "measured", "reason": None, "display_value": 2.0}}
+    row.measurements_json = old
+    db.commit()
+
+    report = job.cmd_reextract(argparse.Namespace(features="public_transport", write=False))
+    assert (report["blocks"], report["blocks_changed"], list(report["changes"])) == (2, 1, [backup])
+    db.refresh(row)
+    assert row.measurements_json == old
+
+    job.cmd_reextract(argparse.Namespace(features="public_transport", write=True))
+    db.refresh(row)
+    assert row.measurements_json == current
+
+
 def test_free_backfill_refuses_a_paid_provider(monkeypatch) -> None:
     from app.adapters import factory
     from app.jobs import location_benchmarks as job

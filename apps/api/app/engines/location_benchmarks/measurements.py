@@ -34,7 +34,7 @@ FeatureSet = Literal["public_transport", "driving_baseline", "driving_route_flex
 
 # Bump when an extraction below changes meaning. Stored measurements carry the
 # feature-set calculation version; this version covers the extraction layer.
-MEASUREMENT_VERSION = "measurements-v6"
+MEASUREMENT_VERSION = "measurements-v7"
 
 # Written by apps/web/scripts/rank-bus-areas.mjs, which uses the same code as the results page's map.
 BUS_AREA_COUNTS = Path(__file__).resolve().parents[5] / "data_pipeline" / "fixtures" / "bus_area_counts.json"
@@ -171,24 +171,27 @@ def _boarding_key(path: dict[str, Any]) -> str | None:
 
 
 def _line_keys(path: dict[str, Any]) -> set[str]:
-    """Everything a path depends on: its bus corridor and/or the rail lines it reaches.
+    """Everything a path depends on: its buses and/or the rail lines it reaches.
 
     A feeder bus path depends on its bus corridor AND the rail lines of the
     station it ends at, so a bus to another station on the same line is not
-    independent of walking into a station on that line.
+    independent of walking into a station on that line. Corridor ids include the
+    boarding stop, so the bus numbers are what tie two stops of one bus together.
     """
     keys = {f"line:{line}" for line in path.get("direct_lines") or []}
     corridor = path.get("corridor_id")
     if corridor and path.get("access_mode") != "direct_walk":
         keys.add(f"corridor:{corridor}")
+    for field in ("services", "feeder_services"):
+        keys.update(f"bus:{item['service']}" for item in path.get(field) or [] if item.get("service"))
     return keys
 
 
 def _backup_entry_cost(rollup: dict[str, Any]) -> MeasuredValue:
     """Cost of the best Access path independent of the selected one.
 
-    Independent means a different boarding stop or station AND a different bus
-    corridor or rail line. It uses only the paths Access already found. Access
+    Independent means a different boarding stop or station AND none of the same
+    buses or rail lines. It uses only the paths Access already found. Access
     failed -> unavailable; Access succeeded but nothing independent -> worst.
     """
     component = _component(rollup, "access")

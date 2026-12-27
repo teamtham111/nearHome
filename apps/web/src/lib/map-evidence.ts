@@ -26,10 +26,12 @@ function entryWay(path: Row): EntryWay | null {
   if (!id || minutes === null || cost === null) return null;
   const walk = number(path.walk_minutes) ?? number(path.walk_to_boarding_stop_minutes) ?? (station ? Math.max(0, minutes - (number(path.station_entry_minutes) ?? 0)) : 0);
   const corridor = text(path.corridor_id);
+  const buses = (services: unknown) => (Array.isArray(services) ? [...new Set(services.flatMap((service) => serviceNumber(service) ?? []))].sort(byNumber) : []);
   return {
     kind: station ? "station" : "stop", id, walk, wait: Math.max(0, minutes - walk), minutes, cost,
-    buses: station || !Array.isArray(path.services) ? [] : [...new Set(path.services.flatMap((service) => serviceNumber(service) ?? []))].sort(byNumber),
-    lines: [...(Array.isArray(path.direct_lines) ? path.direct_lines.map((line) => `line:${line}`) : []), ...(corridor && !station ? [`corridor:${corridor}`] : [])],
+    buses: station ? [] : buses(path.services),
+    // A corridor's id includes its stop, so the bus numbers are what show that two stops share a bus.
+    lines: [...(Array.isArray(path.direct_lines) ? path.direct_lines.map((line) => `line:${line}`) : []), ...(corridor && !station ? [`corridor:${corridor}`] : []), ...[...buses(path.services), ...buses(path.feeder_services)].map((bus) => `bus:${bus}`)],
   };
 }
 

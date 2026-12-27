@@ -6,6 +6,7 @@ Run from ``apps/api``:
   python -m app.jobs.location_benchmarks status
   python -m app.jobs.location_benchmarks measure --features public_transport --town BH --limit 20
   python -m app.jobs.location_benchmarks measure --features driving_baseline --max-requests 2000
+  python -m app.jobs.location_benchmarks reextract --features public_transport
   python -m app.jobs.location_benchmarks publish
   python -m app.jobs.location_benchmarks refresh
 
@@ -24,8 +25,11 @@ changes. A stored result that is incomplete because routing requests failed is
 not current: it is kept as evidence (status "incomplete") and measured again by
 later runs, at most ``--max-incomplete-attempts`` times in total. A result that
 is incomplete for a deterministic reason (walking detours, definitive "no
-route") or that genuinely found no access is final. ``--max-requests`` bounds OneMap usage per run. ``publish`` rebuilds
-every comparison from stored measurements without calling any provider.
+route") or that genuinely found no access is final. ``reextract`` works out the
+stored measurements again from the saved payloads after a measurement rule
+changes; it only counts what would change unless ``--write`` is given. ``--max-requests``
+bounds OneMap usage per run. ``publish`` rebuilds every comparison from stored
+measurements without calling any provider.
 """
 
 from __future__ import annotations
@@ -37,9 +41,13 @@ from collections import Counter
 from pathlib import Path
 from typing import Any
 
+from sqlalchemy import select
+
 from app.adapters.reference_data import FIXTURES
 from app.core.config import settings
 from app.db.session import SessionLocal
+from app.engines.location_benchmarks.measurements import extract_measurements
+from app.models.orm import BlockLocationFeatureORM
 from app.repositories.block_repository import BlockRepository
 from app.services.block_features import (
     BENCHMARK_FEATURE_SETS,
@@ -48,6 +56,7 @@ from app.services.block_features import (
     MAPBOX_FEATURE_SETS,
     BlockFeatureService,
     calculation_version,
+    decompress_payload,
     source_fingerprint,
 )
 from app.services.location_benchmarks import build_and_publish
@@ -306,8 +315,6 @@ def measure_derived(
 
 def _incomplete_summary(rows: list[Any], keys: set[str]) -> dict[str, Any]:
     """Count stored incomplete evidence rows and say why they are incomplete."""
-    from app.services.block_features import decompress_payload
-
     limit = settings.block_feature_max_incomplete_attempts
     reasons: Counter[str] = Counter()
     retryable = exhausted = 0
@@ -337,6 +344,45 @@ def _incomplete_summary(rows: list[Any], keys: set[str]) -> dict[str, Any]:
 def _outcome_status(payload: dict[str, Any]) -> str:
     statuses = sorted({str(c.get("status")) for c in payload.get("components") or []})
     return "+".join(statuses) or "empty"
+
+
+def cmd_reextract(args: argparse.Namespace) -> dict[str, Any]:
+    """Work out stored measurements again from the saved payloads. Calls no provider."""
+    if args.features not in BENCHMARK_FEATURE_SETS:
+        raise SystemExit(f"Unknown feature set {args.features!r}; choose from {', '.join(BENCHMARK_FEATURE_SETS)}.")
+    counts = {"blocks": 0, "blocks_changed": 0, "missing_payload": 0}
+    changes: dict[str, Counter[str]] = {}
+    with SessionLocal() as db:
+        keys = db.scalars(
+            select(BlockLocationFeatureORM.id)
+            .where(BlockLocationFeatureORM.feature_set == args.features)
+            .where(BlockLocationFeatureORM.calculation_version == calculation_version(args.features))
+            .order_by(BlockLocationFeatureORM.block_key)
+        ).all()
+        for start in range(0, len(keys), 500):
+            batch = select(BlockLocationFeatureORM).where(BlockLocationFeatureORM.id.in_(keys[start : start + 500]))
+            for row in db.scalars(batch):
+                counts["blocks"] += 1
+                payload = decompress_payload(row.payload_gz)
+                if not payload:
+                    counts["missing_payload"] += 1
+                    continue
+                before = row.measurements_json or {}
+                after = {**before, **extract_measurements(args.features, payload)}
+                if after == before:
+                    continue
+                counts["blocks_changed"] += 1
+                for key, value in after.items():
+                    old = before.get(key)
+                    if value != old:
+                        move = f"{(old or {}).get('status', 'missing')} to {value['status']}"
+                        changes.setdefault(key, Counter())[move] += 1
+                if args.write:
+                    row.measurements_json = after
+            if args.write:
+                db.commit()
+            db.expunge_all()
+    return {"written": args.write, **counts, "changes": {key: dict(moves) for key, moves in changes.items()}}
 
 
 def cmd_publish(args: argparse.Namespace) -> dict[str, Any]:
@@ -395,6 +441,11 @@ def main(argv: list[str] | None = None) -> int:
         )
         command.add_argument("--no-publish", action="store_true")
         command.set_defaults(func=func)
+
+    reextract = sub.add_parser("reextract", help="Work out stored measurements again from the saved payloads")
+    reextract.add_argument("--features", required=True, help="One feature set, e.g. public_transport")
+    reextract.add_argument("--write", action="store_true", help="Save the changes instead of only counting them")
+    reextract.set_defaults(func=cmd_reextract)
 
     publish = sub.add_parser("publish", help="Build and publish a benchmark version from stored measurements")
     publish.add_argument("--no-publish", action="store_true", help="Build for inspection without publishing")
