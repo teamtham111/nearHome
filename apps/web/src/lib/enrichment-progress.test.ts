@@ -64,7 +64,7 @@ describe("deriveEnrichmentProgress", () => {
     const order = ["GEOCODING", "PROPERTY_DATA", "TRANSACTION_DATA", "LEASE", "FAIR_PRICE", "PUBLIC_TRANSPORT", "DRIVING_ACCESS"];
     const options = {
       listingIds: ["one", "two"],
-      expectedTypes: expectedStageTypes({ main_transport_mode: "BOTH", schools_matter: false }),
+      expectedTypes: expectedStageTypes({ schools_matter: false }),
     };
     const runs: EnrichmentRunStatus[] = [];
     const percents: number[] = [];
@@ -86,8 +86,8 @@ describe("deriveEnrichmentProgress", () => {
   });
 
   it("leaves unrequested checks out of the total", () => {
-    const expectedTypes = expectedStageTypes({ main_transport_mode: "MAINLY_PUBLIC_TRANSPORT", schools_matter: false });
-    expect(expectedTypes).not.toContain("DRIVING_ACCESS");
+    const expectedTypes = expectedStageTypes({ schools_matter: false });
+    expect(expectedTypes).toEqual(expect.arrayContaining(["PUBLIC_TRANSPORT", "DRIVING_ACCESS"]));
     expect(expectedTypes).not.toContain("SCHOOLS");
 
     const runs = expectedTypes.map((enrichment_type) => ({ listing_id: "one", enrichment_type, status: "SUCCEEDED" }));
