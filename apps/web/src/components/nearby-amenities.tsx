@@ -103,7 +103,7 @@ export function NearbyAmenities({ flats, open, onOpen }: OpenFlat & { flats: Map
             : shownMode === "drive" ? <><b>{place.name}</b>, about {place.minutes} min by car, before parking.</>
               : <><b>{place.name}</b>, about {place.minutes} min door to door. {sentence((place.legs ?? []).map((leg) => leg.text).join(", "))}.</>
         ) : shownMode === "walk" ? <><b>{count(group, flat.groups[group].within)}</b> within {MODES.walk.within}. {flat.groups[group].within > list.length ? `The nearest ${list.length} are numbered.` : flat.groups[group].within === 0 && list.length > 0 && "The nearest ones are numbered."}</>
-          : <><b>{count(group, flat.groups[group].within)}</b> within {MODES[shownMode].within}. Each dot is one. {list.length > 0 && "The numbered ones are in the list. Tap one to see the way there."}</>)}
+          : <><b>{count(group, flat.groups[group].within)}</b> within {MODES[shownMode].within}. Each dot is one. {list.length > 0 && "Tap a numbered one to see the way there."}</>)}
       />
       <p className="nh-cp-note">
         {shownMode === "walk" ? "Walking times are estimates along mapped paths." : shownMode === "transit" ? "Times are estimates: the walk, half the time between buses, and the ride, with at most one bus to a station." : "Drive times are estimates without traffic or parking."}
