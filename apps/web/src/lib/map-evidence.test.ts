@@ -31,6 +31,14 @@ describe("map evidence", () => {
     expect(shown([usual, toStation])).toEqual([["156"], []]);
   });
 
+  it("can use a bus the usual trip only changes to later as the backup", () => {
+    const usual = { bus_stop_code: "53241", generalised_access_cost: 20, total_expected_minutes: 20, access_mode: "feeder_bus", feeder_services: [{ service: "156" }, { service: "163" }] };
+    const other = { bus_stop_code: "54531", generalised_access_cost: 21, total_expected_minutes: 21, services: [{ service: "163" }] };
+    const evidence = [{ path_type: "walk_to_bus_stop", bus_stop_code: "53241", services: [{ service: "156" }] }, usual, other];
+    const ways = measuredWays({ components: [{ name: "access", value: { selected_access_path: usual }, evidence }] } as unknown as ModelRollupData);
+    expect(ways && backupWay(ways)?.id).toBe("54531");
+  });
+
   it("reads the major roads and peak times, with the chosen road first", () => {
     const { comparison } = buildResultsPreview("BOTH");
     const rollup = Object.values(comparison.driving_by_listing)[0];
