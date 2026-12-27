@@ -3,6 +3,12 @@
 Project changes are recorded newest first. Each entry uses the local timestamp
 and briefly describes the files or behavior changed.
 
+## 2026-12-27 13:20:00 +08:00 (Asia/Singapore)
+
+- The homepage's "What the listing doesn't tell you" now shows the comparison page's own sections in
+  a shorter version: the same live maps and graphics without the full lists. Nearby amenities and
+  School access are new there. The drawn bus, train and road scenes are gone. Web only.
+
 ## 2026-12-27 12:45:00 +08:00 (Asia/Singapore)
 
 - "Backup bus stop / MRT station" no longer counts the same buses at the next stop as a backup. Two
