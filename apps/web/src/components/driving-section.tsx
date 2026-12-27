@@ -159,7 +159,7 @@ export function DrivingSection({ flats, benchmarks, rollups, open, onOpen }: Ope
       <MeasureButtons label="What to compare" options={OPTIONS} value={measure} onChange={setMeasure} />
       <h4 className="nh-mp-heading">{DRIVING_MEASURES.find(({ key }) => key === KEYS[measure])?.label}</h4>
       <FlatCards flats={flats} open={open} onOpen={onOpen} card={(index) => ({ value: measureText(measurements[index]), tone: tones[index], below: <RankBelow pct={pcts[index]} tone={tones[index]} /> })} />
-      <ListAndMap list={{ ...list, title: `${flats[open].name}: ${list.title}` }} caption={caption} map={flat && picture ? <StreetMap picture={picture} /> : <MapWaiting query={query} found={Boolean(flat)} />} />
+      <ListAndMap list={list} caption={caption} map={flat && picture ? <StreetMap picture={picture} /> : <MapWaiting query={query} found={Boolean(flat)} />} />
     </SectionShell>
   );
 }

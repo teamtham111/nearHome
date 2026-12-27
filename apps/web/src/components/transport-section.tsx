@@ -57,10 +57,7 @@ const TRAIN_INFO = (
   </div>
 );
 const BACKUP_INFO = (
-  <div>
-    <p>Backup stop is the next quickest one that wouldn&apos;t fail for the same reason.</p>
-    <p>It must be a different stop or station, and share no bus route group or train line with your usual one. So another stop served by the same buses doesn&apos;t count, and the backup can be an MRT station.</p>
-  </div>
+  <p>If your nearest stop is down, this is the next quickest stop or station with different buses or trains.</p>
 );
 
 type Measure = "first" | "direct" | "change" | "train" | "backup";
@@ -320,7 +317,7 @@ export function TransportSection({ flats, benchmarks, rollups, open, onOpen, chi
         return { value: `${item.shown} ${item.shown === 1 ? "town" : "towns"}`, tone: tones[index], below: <>{rank}<small>{item.direct.length} {byBus === "direct" ? "by direct bus" : `direct, ${item.change.length} more with one change`}{item.nearby.length > 0 && `, ${item.nearby.length} on foot`}</small></> };
       }} />
       <ListAndMap
-        list={shown && shown.list && { ...shown.list, title: `${flats[open].name}: ${shown.list.title}` }}
+        list={shown?.list}
         caption={shown?.caption}
         map={flat && picture && rail ? (
           <>

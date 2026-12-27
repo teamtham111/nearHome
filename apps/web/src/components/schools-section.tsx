@@ -81,7 +81,7 @@ export function SchoolsSection({ flats, assessments, chosen, open, onOpen, child
       <FlatCards flats={flats} open={open} onOpen={onOpen} card={(index) => ({ value: counts[index]?.one ?? "—", tone: tones[index], below: <small>{counts[index] ? `within 1 km. ${counts[index].two} within 2 km` : query.isPending ? "Finding schools…" : "Not assessed"}</small> })} />
       <ListAndMap
         list={{
-          title: `${flats[open].name}: schools, closest first`,
+          title: "Schools, closest first",
           body: list.length === 0 ? <p className="nh-mp-hint">No schools within 2 km.</p> : (
             <ol className="nh-mp-items nh-mp-scroll" tabIndex={list.length > 8 ? 0 : undefined}>
               {list.map((item, index) => <Item key={`${item.name}-${index}`} mark={index + 1} star={item.chosen} colour={item.chosen ? CHOSEN : SCHOOL} title={item.name} note={item.chosen ? `${item.kind}, your choice` : item.kind} value={distance(item.km)} valueNote={ring(item.km)} on={picked === index} onPick={() => pick(index)} />)}
