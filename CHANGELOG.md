@@ -3,7 +3,15 @@
 Project changes are recorded newest first. Each entry uses the local timestamp
 and briefly describes the files or behavior changed.
 
-## 2026-12-27 14:35:00 +08:00 (Asia/Singapore)
+## 2026-12-27 15:35:00 +08:00 (Asia/Singapore)
+
+- "How we compare flats" is one page again: each rule appears once, with a score graph for the two sample
+  flats and map pictures (public/how-we-compare). It covers the current methods: similar sales on a map,
+  the net gain, towns by bus, the backup stop, all three driving rankings, five schools per ring, and
+  what isn't scored. "Where the data comes from" is gone, with its links on the homepage and Help page.
+  Its sample figures must match demo/fixtures.ts; how-we-compare.test.tsx checks them. Web only.
+
+## 2026-12-27 14:40:00 +08:00 (Asia/Singapore)
 
 - Every comparison now measures both public transport and driving. "Mostly public transport" had skipped
   driving, so the Driving section said "We haven't measured this drive yet", and "Mostly driving" had

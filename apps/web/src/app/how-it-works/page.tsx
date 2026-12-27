@@ -75,7 +75,7 @@ export default function HelpPage() {
             <li>Listings can be wrong or out of date, so check every detail.</li>
             <li>Travel times are estimates, not promises.</li>
             <li>The market estimate is based on past resale sales. It is not a valuation.</li>
-            <li>Every data source is listed on <Link href="/how-flats-are-evaluated#data-sources">How we compare flats</Link>.</li>
+            <li>The rules behind every score are on <Link href="/how-flats-are-evaluated">How we compare flats</Link>.</li>
           </ul>
         </div>
       </section>
