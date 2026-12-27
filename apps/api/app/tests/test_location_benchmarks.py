@@ -363,6 +363,18 @@ class TestBackupEntryTime:
         result = extract_measurements("public_transport", _access(chosen, paths))["pt_backup_entry_cost_minutes"]
         assert (result["status"], result["value"]) == ("measured", 9.0)
 
+    def test_a_bus_the_usual_trip_only_changes_to_can_be_a_backup(self) -> None:
+        here = [{"service": "156", "direction": 1}]
+        later = {**_bus("53241", "c1", 20.0, 20.0), "feeder_services": [*here, {"service": "163", "direction": 1}]}
+        chosen = {**_bus("53241", "c1", 5.0, 5.0), "services": here}
+        backup = {**_bus("54531", "c2", 7.0, 6.0), "services": [{"service": "163", "direction": 1}]}
+        result = extract_measurements("public_transport", _access(chosen, [chosen, later, backup]))
+        assert result["pt_backup_entry_cost_minutes"]["value"] == 7.0
+        # The usual trip itself can be the one that changes bus.
+        stop = {"path_type": "walk_to_bus_stop", "bus_stop_code": "53241", "services": here}
+        result = extract_measurements("public_transport", _access(later, [stop, later, backup]))
+        assert result["pt_backup_entry_cost_minutes"]["value"] == 7.0
+
     def test_rail_line_independence(self) -> None:
         chosen = _rail("Bishan", ["NSL", "CCL"], 6.0, 5.0)
         paths = [chosen, _rail("Marymount", ["CCL"], 7.0, 6.0), _rail("Toa Payoh", ["NSL"], 8.0, 7.0)]
