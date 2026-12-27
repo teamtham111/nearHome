@@ -18,6 +18,8 @@ function component(rollup: ModelRollupData | undefined, name: string) {
 const byNumber = (a: string, b: string) => a.localeCompare(b, "en", { numeric: true });
 const serviceNumber = (value: unknown) => text(value) ?? text(row(value).service) ?? text(row(value).service_no);
 
+const busesOn = (path: Row) => [...new Set([path.services, path.feeder_services].flatMap((list) => (Array.isArray(list) ? list : [])).flatMap((service) => serviceNumber(service) ?? []))].sort(byNumber);
+
 function entryWay(path: Row): EntryWay | null {
   const station = path.access_mode === "direct_walk";
   const id = station ? text(path.physical_station_id) ?? text(path.station_name) : text(path.bus_stop_code);
@@ -26,12 +28,11 @@ function entryWay(path: Row): EntryWay | null {
   if (!id || minutes === null || cost === null) return null;
   const walk = number(path.walk_minutes) ?? number(path.walk_to_boarding_stop_minutes) ?? (station ? Math.max(0, minutes - (number(path.station_entry_minutes) ?? 0)) : 0);
   const corridor = text(path.corridor_id);
-  const buses = (services: unknown) => (Array.isArray(services) ? [...new Set(services.flatMap((service) => serviceNumber(service) ?? []))].sort(byNumber) : []);
   return {
     kind: station ? "station" : "stop", id, walk, wait: Math.max(0, minutes - walk), minutes, cost,
-    buses: station ? [] : buses(path.services),
+    buses: station ? [] : busesOn(path),
     // A corridor's id includes its stop, so the bus numbers are what show that two stops share a bus.
-    lines: [...(Array.isArray(path.direct_lines) ? path.direct_lines.map((line) => `line:${line}`) : []), ...(corridor && !station ? [`corridor:${corridor}`] : []), ...[...buses(path.services), ...buses(path.feeder_services)].map((bus) => `bus:${bus}`)],
+    lines: [...(Array.isArray(path.direct_lines) ? path.direct_lines.map((line) => `line:${line}`) : []), ...(corridor && !station ? [`corridor:${corridor}`] : []), ...busesOn(path).map((bus) => `bus:${bus}`)],
   };
 }
 
@@ -42,7 +43,9 @@ export function measuredWays(rollup: ModelRollupData | undefined): EntryWay[] | 
   const ways = evidence.flatMap((path) => entryWay(path) ?? []).sort((a, b) => a.cost - b.cost);
   if (!chosen || !ways.length) return null;
   const same = (way: EntryWay) => way.id === chosen.id && way.cost === chosen.cost && way.lines.join() === chosen.lines.join();
-  return [chosen, ...ways.filter((way) => !same(way))];
+  // The usual stop is down for every bus there, not only for the quickest group of buses.
+  const down = evidence.filter((path) => chosen.kind === "stop" && path.access_mode !== "direct_walk" && text(path.bus_stop_code) === chosen.id).flatMap(busesOn);
+  return [{ ...chosen, lines: [...new Set([...chosen.lines, ...down.map((bus) => `bus:${bus}`)])] }, ...ways.filter((way) => !same(way))];
 }
 
 /** The best way that uses another stop or station and none of the same buses or lines, which is how the backup is ranked. */

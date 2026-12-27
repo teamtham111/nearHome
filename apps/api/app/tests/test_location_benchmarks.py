@@ -347,8 +347,15 @@ class TestBackupEntryTime:
             return {**path, field: [{"service": bus, "direction": 1} for bus in buses]}
 
         chosen = with_buses("53241", 5.0, "services", "54", "410")
+        every_bus_there = {
+            "path_type": "walk_to_bus_stop",
+            "bus_stop_code": "53241",
+            "services": [{"service": bus, "direction": 1} for bus in ("54", "410", "156")],
+        }
         paths = [
+            every_bus_there,
             chosen,
+            with_buses("54539", 5.5, "services", "156"),
             with_buses("54531", 6.0, "services", "54", "13"),
             with_buses("54009", 7.0, "feeder_services", "410"),
             with_buses("54321", 9.0, "services", "13"),

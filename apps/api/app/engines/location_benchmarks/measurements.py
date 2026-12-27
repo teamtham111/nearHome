@@ -182,17 +182,20 @@ def _line_keys(path: dict[str, Any]) -> set[str]:
     corridor = path.get("corridor_id")
     if corridor and path.get("access_mode") != "direct_walk":
         keys.add(f"corridor:{corridor}")
-    for field in ("services", "feeder_services"):
-        keys.update(f"bus:{item['service']}" for item in path.get(field) or [] if item.get("service"))
-    return keys
+    return keys | _bus_keys(path)
+
+
+def _bus_keys(path: dict[str, Any]) -> set[str]:
+    services = [*(path.get("services") or []), *(path.get("feeder_services") or [])]
+    return {f"bus:{item['service']}" for item in services if item.get("service")}
 
 
 def _backup_entry_cost(rollup: dict[str, Any]) -> MeasuredValue:
     """Cost of the best Access path independent of the selected one.
 
-    Independent means a different boarding stop or station AND none of the same
-    buses or rail lines. It uses only the paths Access already found. Access
-    failed -> unavailable; Access succeeded but nothing independent -> worst.
+    Independent means a different boarding stop or station AND none of the
+    buses or rail lines of the selected one, counting every bus at that stop.
+    It uses only the paths Access already found. Access failed -> unavailable; Access succeeded but nothing independent -> worst.
     """
     component = _component(rollup, "access")
     value, reason = _assessed_value(rollup, "access")
@@ -202,12 +205,11 @@ def _backup_entry_cost(rollup: dict[str, Any]) -> MeasuredValue:
     if not selected:
         return MeasuredValue(None, "worst", "no practical entry path, so no backup")
     chosen_boarding = _boarding_key(selected)
+    evidence = [p for p in component.get("evidence") or [] if isinstance(p, dict)]
     chosen_lines = _line_keys(selected)
-    paths = [
-        p
-        for p in component.get("evidence") or []
-        if isinstance(p, dict) and _number(p.get("generalised_access_cost")) is not None
-    ]
+    if chosen_boarding is not None:
+        chosen_lines = chosen_lines.union(*(_bus_keys(p) for p in evidence if _boarding_key(p) == chosen_boarding))
+    paths = [p for p in evidence if _number(p.get("generalised_access_cost")) is not None]
     best: dict[str, Any] | None = None
     for path in paths:
         if path == selected:

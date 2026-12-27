@@ -18,7 +18,7 @@ describe("map evidence", () => {
   it("doesn't count the same bus at the next stop as a backup, on its own or on the way to a train", () => {
     const stop = (code: string, cost: number, more: object) => ({ bus_stop_code: code, corridor_id: `CORRIDOR:TRUNK:${code}`, generalised_access_cost: cost, total_expected_minutes: cost, ...more });
     const usual = stop("53241", 5, { services: [{ service: "54", direction: 1 }] });
-    const evidence = [usual, stop("54531", 6, { services: [{ service: "54", direction: 2 }] }), stop("54009", 7, { direct_lines: ["NSL"], feeder_services: [{ service: "54", direction: 1 }] }), stop("54321", 8, { services: [{ service: "13", direction: 1 }] })];
+    const evidence = [{ bus_stop_code: "53241", services: [{ service: "54" }, { service: "156" }] }, usual, stop("54539", 5.5, { services: [{ service: "156", direction: 1 }] }), stop("54531", 6, { services: [{ service: "54", direction: 2 }] }), stop("54009", 7, { direct_lines: ["NSL"], feeder_services: [{ service: "54", direction: 1 }] }), stop("54321", 8, { services: [{ service: "13", direction: 1 }] })];
     const ways = measuredWays({ components: [{ name: "access", value: { selected_access_path: usual }, evidence }] } as unknown as ModelRollupData);
     expect(ways && backupWay(ways)?.id).toBe("54321");
   });

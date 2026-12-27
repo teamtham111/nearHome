@@ -199,7 +199,7 @@ validation can be our own road-matching fault. The published summary lists,
 per measurement and per town, how many blocks are measured, worst and
 unavailable (`town_coverage`).
 
-**Backup independence** (`measurements-v4`, bus numbers since `measurements-v7`). A path's dependencies are its bus corridor, every bus number it uses and the rail lines of the station it reaches (a feeder bus ends at a station; a direct walk is the station). A backup must board at a different stop or station and share no bus or line with the selected path, so the same buses at the next stop are not a backup, and a feeder to another East-West station does not back up a walk into an East-West station.
+**Backup independence** (`measurements-v4`, bus numbers since `measurements-v7`). A path's dependencies are its bus corridor, every bus number it uses (for the selected path, every bus at its stop) and the rail lines of the station it reaches (a feeder bus ends at a station; a direct walk is the station). A backup must board at a different stop or station and share no bus or line with the selected path, so the same buses at the next stop are not a backup, and a feeder to another East-West station does not back up a walk into an East-West station.
 
 **Showing minutes.** Access cost and backup entry time are weighted costs used
 only for ranking (walk x1.25, wait x1.5, ...). People are shown the selected

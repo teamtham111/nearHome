@@ -7,8 +7,8 @@ and briefly describes the files or behavior changed.
 
 - "Backup bus stop / MRT station" no longer counts the same buses at the next stop as a backup. Two
   stops served by one bus had looked independent, because a corridor's id includes its stop. The
-  ranking and the comparison page now also compare bus numbers, on bus trips and on the bus to a
-  station (`measurements-v7`). No new routing requests.
+  ranking and the comparison page now also compare bus numbers with every bus at the usual stop, on
+  bus trips and on the bus to a station (`measurements-v7`). No new routing requests.
 - `python -m app.jobs.location_benchmarks reextract` works out stored measurements again from the
   saved payloads. Rankings are hidden until a version is published with the new rule, so run
   `reextract --write` and `publish` just before moving traffic to the new API.
