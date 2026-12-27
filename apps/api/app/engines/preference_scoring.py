@@ -18,13 +18,13 @@ from app.domain.models import (
 )
 from app.engines.future_value import gain_score, net_gain
 
-_BENCHMARK_FEATURE_SET = {
-    PriorityType.PUBLIC_TRANSPORT: "public_transport",
-    PriorityType.DRIVING: "driving_baseline",
+# The measurements behind each priority: the same ones the results page averages.
+# TRANSPORT_MEASURES and DRIVING_MEASURES in the web's result-cards.tsx must match.
+_BENCHMARK_FEATURE_SETS = {
+    PriorityType.PUBLIC_TRANSPORT: ("public_transport",),
+    # Nearest major road and next nearest major road, then the extra time at peak hour.
+    PriorityType.DRIVING: ("driving_baseline", "driving_peak_delay"),
 }
-
-# Shown and ranked on the results page, but not counted in a buyer's driving score.
-_DISPLAY_ONLY_MEASUREMENTS = {"drive_next_road_extra_minutes"}
 
 # The older bus corridor counts are used only where a block has no count of areas.
 _REPLACED_MEASUREMENTS = {
@@ -85,15 +85,15 @@ class PreferenceScoringEngine:
                 journey_estimates,
                 enriched_fields_by_listing,
             )
-            feature_set = _BENCHMARK_FEATURE_SET.get(priority.priority_type)
-            if feature_set:
+            feature_sets = _BENCHMARK_FEATURE_SETS.get(priority.priority_type)
+            if feature_sets:
                 # One scale per priority: percentiles only if every listing that has
                 # a value here also has percentiles; otherwise the composite for all.
                 scored = [lid for lid, value in values.items() if value is not None]
                 found = {
                     lid: cls._benchmark_percentiles(
                         (benchmarks_by_listing or {}).get(lid) or (benchmarks_by_listing or {}).get(str(lid)),
-                        feature_set,
+                        feature_sets,
                     )
                     for lid in values
                 }
@@ -193,15 +193,15 @@ class PreferenceScoringEngine:
         return scores
 
     @staticmethod
-    def _benchmark_percentiles(benchmarks: dict[str, Any] | None, feature_set: str) -> dict[str, float]:
-        """Singapore "better than" percentages for the measurements of one feature set.
+    def _benchmark_percentiles(benchmarks: dict[str, Any] | None, feature_sets: tuple[str, ...]) -> dict[str, float]:
+        """Singapore "better than" percentages for the measurements of these feature sets.
 
         Only measurements with an available comparison count; unavailable or
         withheld ones are left out rather than treated as zero.
         """
         found: dict[str, float] = {}
         for measurement in (benchmarks or {}).get("measurements") or []:
-            if measurement.get("feature_set") != feature_set or measurement.get("key") in _DISPLAY_ONLY_MEASUREMENTS:
+            if measurement.get("feature_set") not in feature_sets:
                 continue
             if measurement.get("value_status") not in ("measured", "worst"):
                 continue
