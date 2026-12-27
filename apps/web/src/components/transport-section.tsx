@@ -103,7 +103,13 @@ function placedWays(flat: TransportFlat, rollup: ModelRollupData | undefined) {
   return { usual: all[0] ?? null, backup: all.length ? backupWay(all) : null, others: all.slice(1), spot };
 }
 
-function transportPicture(measure: Measure, flat: TransportFlat, rollup: ModelRollupData | undefined, picked: string | null, tripLimit: number): Picture {
+/** The nearest stops that have a place on the map, each with its position in the list. */
+function pinnedStops(flat: TransportFlat, rollup: ModelRollupData | undefined) {
+  const { usual, others, spot } = placedWays(flat, rollup);
+  return usual ? oncePerStop([usual, ...others]).map((way, index) => ({ way, index })).filter(({ way }) => spot(way)) : [];
+}
+
+export function transportPicture(measure: Measure, flat: TransportFlat, rollup: ModelRollupData | undefined, picked: string | null, tripLimit: number): Picture {
   const home = flat.at;
   if (measure === "direct" || measure === "change") {
     const found = areasWithin(flat, tripLimit);
@@ -131,17 +137,19 @@ function transportPicture(measure: Measure, flat: TransportFlat, rollup: ModelRo
       tags: shown.map(({ trip, way, index }) => ({ at: trip.at, text: trip.name, colour: areaColour(index), order: way.minutes })),
     };
   }
-  const { usual, backup, others, spot } = placedWays(flat, rollup);
+  const { usual, backup, spot } = placedWays(flat, rollup);
   const from = usual && spot(usual);
   if (!usual || !from || measure === "train") return { home, room: "tags", fit: [] };
   const tag = (way: EntryWay, colour: string, order: number) => ({ at: spot(way).at, text: `${withCode(way, spot(way).name)}\n${minutes(way).total} min`, colour, order });
   if (measure === "first") {
     // Every stop in the list, with its number there. Names show where they fit; the list has the codes and times.
-    const near = oncePerStop([usual, ...others]).map((way, index) => ({ way, index, colour: index ? OTHER_STOP : PINE })).filter(({ way }) => spot(way));
+    // The line goes to the picked stop, or to the usual one. The exact path isn't kept, so it is straight.
+    const near = pinnedStops(flat, rollup).map(({ way, index }) => ({ way, index, on: way.id === picked, colour: index ? OTHER_STOP : PINE }));
+    const chosen = near.find(({ on }) => on);
     return {
-      home, room: "tags", fit: near.map(({ way }) => spot(way).at), walks: [{ line: [home, from.at], colour: PINE }],
-      tags: near.map(({ way, index, colour }) => ({ at: spot(way).at, text: spot(way).name, colour, order: index })),
-      pins: near.map(({ way, index, colour }) => ({ at: spot(way).at, text: String(index + 1), colour })),
+      home, room: "tags", fit: near.map(({ way }) => spot(way).at), walks: [{ line: [home, chosen ? spot(chosen.way).at : from.at], colour: PINE }],
+      tags: near.map(({ way, index, on, colour }) => ({ at: spot(way).at, text: spot(way).name, colour, order: on ? -1 : index })),
+      pins: near.map(({ way, index, on, colour }) => ({ at: spot(way).at, text: String(index + 1), colour, on })),
     };
   }
   const to = backup && spot(backup);
@@ -152,9 +160,9 @@ function transportPicture(measure: Measure, flat: TransportFlat, rollup: ModelRo
   };
 }
 
-function WayItem({ way, name, number }: { way: EntryWay; name: string; number?: number }) {
+function WayItem({ way, name, number, on, onPick }: { way: EntryWay; name: string; number?: number; on?: boolean; onPick?: () => void }) {
   const { total, walk, wait } = minutes(way);
-  return <Item mark={number} colour={number && number > 1 ? OTHER_STOP : undefined} title={way.kind === "station" ? `${name} station` : `Bus stop ${name}`} value={`${total} min`} note={way.kind === "station" ? "Train" : undefined} below={way.buses.length > 0 && <BusNumbers buses={[...way.buses].sort(byNumber)} />} valueNote={`${walk} min walk, ${wait} min ${way.kind === "station" ? "to enter" : "wait"}`} />;
+  return <Item on={on} onPick={onPick} mark={number} colour={number && number > 1 ? OTHER_STOP : undefined} title={way.kind === "station" ? `${name} station` : `Bus stop ${name}`} value={`${total} min`} note={way.kind === "station" ? "Train" : undefined} below={way.buses.length > 0 && <BusNumbers buses={[...way.buses].sort(byNumber)} />} valueNote={`${walk} min walk, ${wait} min ${way.kind === "station" ? "to enter" : "wait"}`} />;
 }
 
 /** An area and the buses to take. Once picked, it says where each bus goes. */
@@ -238,12 +246,15 @@ function details(measure: Measure, flat: TransportFlat, rollup: ModelRollupData 
   const name = (way: EntryWay) => withCode(way, spot(way)?.name);
   const place = (way: EntryWay) => (way.kind === "station" ? `${name(way)} station` : `bus stop ${name(way)}`);
   if (!usual) return { list: { title: "Stops and stations", body: <p className="nh-mp-hint">No bus stop or station within a short walk.</p> }, caption: "No bus stop or station within a short walk." };
-  const items = (ways: EntryWay[], numbered = false) => <ul className="nh-mp-items">{ways.map((way, index) => <WayItem key={way.id} way={way} name={name(way)} number={numbered ? index + 1 : undefined} />)}</ul>;
-  const { total, walk, wait } = minutes(usual);
+  const items = (ways: EntryWay[], numbered = false) => <ul className="nh-mp-items">{ways.map((way, index) => <WayItem key={way.id} way={way} name={name(way)} number={numbered ? index + 1 : undefined} on={way.id === picked} onPick={numbered && spot(way) ? () => onPick(way.id) : undefined} />)}</ul>;
+  const { total } = minutes(usual);
   if (measure === "first") {
+    const near = oncePerStop([usual, ...others]);
+    const shown = near.find((way) => way.id === picked) ?? usual;
+    const { total, walk, wait } = minutes(shown);
     return {
-      list: { title: "The quickest stops, with walking and waiting", body: items(oncePerStop([usual, ...others]), true) },
-      caption: <><b>{total} min</b> to {place(usual)}: {walk} min walk plus about {wait} min {usual.kind === "station" ? "to enter the station" : usual.buses.length > 1 ? `wait for the next of ${usual.buses.length} buses` : `wait for bus ${usual.buses[0] ?? ""}`}.</>,
+      list: { title: "The quickest stops, with walking and waiting", body: items(near, true) },
+      caption: <><b>{total} min</b> to {place(shown)}: {walk} min walk plus about {wait} min {shown.kind === "station" ? "to enter the station" : shown.buses.length > 1 ? `wait for the next of ${shown.buses.length} buses` : `wait for bus ${shown.buses[0] ?? ""}`}.</>,
     };
   }
   const independent = others.filter((way) => way.id !== usual.id && way.lines.length > 0 && !way.lines.some((line) => usual.lines.includes(line)));
@@ -324,7 +335,7 @@ export function TransportSection({ flats, benchmarks, rollups, open, onOpen }: O
         map={flat && picture && rail ? (
           <>
             {/* The street map stays open behind the train map, so going back to it is instant. */}
-            <StreetMap picture={picture} hidden={measure === "train"} />
+            <StreetMap picture={picture} onPin={(index) => { const stop = pinnedStops(flat, rollup)[index]; if (measure === "first" && stop) pick(stop.way.id); }} hidden={measure === "train"} />
             {measure === "train" && (
               <>
                 <RailMapView scene={rail} onPick={pick} />
