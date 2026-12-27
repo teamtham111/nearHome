@@ -19,6 +19,7 @@ from app.models.orm import (
     ExtractionAttemptORM,
     HardRequirementORM,
     ImportantLocationORM,
+    JourneyEstimateORM,
     ListingInputORM,
     RecommendationTraceORM,
 )
@@ -36,6 +37,10 @@ MAX_LISTINGS_PER_SESSION = 5
 
 class ListingLimitError(ValueError):
     """The session already holds the maximum number of confirmed listings."""
+
+
+def _trip_plan(trip: ImportantLocation) -> tuple:
+    return trip.usual_day_type, trip.departure_time_local, trip.transport_mode
 
 
 class SessionRepository:
@@ -96,8 +101,16 @@ class SessionRepository:
             ]
             for hr in list(orm.hard_requirements):
                 self.db.delete(hr)
-            for loc in list(orm.important_locations):
-                self.db.delete(loc)
+            kept = {loc.important_location_id: loc for loc in profile.important_locations}
+            for row in list(orm.important_locations):
+                loc = kept.get(row.id)
+                if loc is None:
+                    self.db.delete(row)
+                elif _trip_plan(important_location_from_orm(row)) != _trip_plan(loc):
+                    # Its saved times are for another day, hour or way of travel.
+                    self.db.query(JourneyEstimateORM).filter(
+                        JourneyEstimateORM.important_location_id == row.id
+                    ).delete()
         else:
             orm = BuyerProfileORM(
                 session_id=session_id,
@@ -141,7 +154,8 @@ class SessionRepository:
 
         saved_at = datetime.now(UTC)
         for position, loc in enumerate(profile.important_locations):
-            self.db.add(
+            # A place saved before keeps its row, and so its trip times.
+            self.db.merge(
                 ImportantLocationORM(
                     id=loc.important_location_id,
                     buyer_profile_id=orm.id,

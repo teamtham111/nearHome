@@ -176,7 +176,9 @@ class ComparisonService:
         if not session:
             raise ValueError("Session not found")
 
-        listings = self.repo.get_listings(session_id)
+        compared = self.enrichment.compared_listings(session.listings)
+        waiting = {listing.id for listing in session.listings} - {listing.id for listing in compared}
+        listings = [listing for listing in self.repo.get_listings(session_id) if listing.listing_id not in waiting]
         profile = self.repo.get_buyer_profile(session_id)
         listing_ids = [l.listing_id for l in listings]
 
@@ -341,5 +343,6 @@ class ComparisonService:
             journey_results=journey_results,
             regular_destination_journeys=regular_destination_journeys,
             enrichment_summary=enrichment_summary,
+            trips_to_time=[str(trip.important_location_id) for trip in self.enrichment.trips_to_time(session_id)],
             demo_mode=session.demo_mode,
         )

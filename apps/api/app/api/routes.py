@@ -40,6 +40,7 @@ from app.schemas.comparison import (
     EnrichmentStatusResponse,
     GoogleRoutesDiagnosticRequest,
     HealthResponse,
+    ImportantLocationInput,
     ManualListingInput,
     ObservationCreate,
     PlacesAutocompleteResponse,
@@ -52,6 +53,7 @@ from app.schemas.comparison import (
 from app.schemas.enrichment_jobs import EnrichmentJobStartResponse, EnrichmentJobStatusResponse
 from app.services.comparison_service import ComparisonService
 from app.services.enrichment_service import EnrichmentService
+from app.services.flat_checks import check_states, in_job
 from app.services.observation_service import ObservationService
 from app.services.place_search import PlaceSearchService
 from app.services.smart_paste.service import SmartPasteService
@@ -199,6 +201,12 @@ def get_session(session_id: UUID, db: Session = Depends(get_db)) -> dict:
         raise HTTPException(status_code=404, detail="Session not found")
     profile = repo.get_buyer_profile(session_id)
     listings = repo.get_listings(session_id)
+    listing_ids = [listing.listing_id for listing in listings]
+    runs = EnrichmentRepository(db).get_runs_for_session_listings(listing_ids)
+    states = check_states(listing_ids, runs)
+    job = EnrichmentJobRepository(db).running(
+        session_id, datetime.now(UTC) - timedelta(seconds=settings.enrichment_job_stale_seconds)
+    )
     return {
         "session_id": session.id,
         "demo_mode": session.demo_mode,
@@ -233,6 +241,7 @@ def get_session(session_id: UUID, db: Session = Depends(get_db)) -> dict:
         "listings": [
             {
                 "listing_id": str(l.listing_id),
+                "check_state": states[l.listing_id],
                 "display_name": l.display_name,
                 "address": l.address,
                 "asking_price": l.asking_price,
@@ -259,6 +268,12 @@ def get_session(session_id: UUID, db: Session = Depends(get_db)) -> dict:
             for l in listings
         ],
         "listing_count": len(listings),
+        "active_job": {
+            "job_id": str(job.id),
+            "listing_ids": [str(lid) for lid in in_job(listing_ids, runs, job.created_at)],
+        }
+        if job
+        else None,
     }
 
 
@@ -276,6 +291,24 @@ def delete_listing(session_id: UUID, listing_id: UUID, db: Session = Depends(get
         raise HTTPException(status_code=404, detail="Listing not found in this session")
 
 
+def _saved_trip_id(wanted: ImportantLocationInput, saved: list[ImportantLocation]) -> UUID | None:
+    """The saved trip to the same place, which is then no longer free for the next one to match."""
+    same_place = [
+        trip
+        for trip in saved
+        if trip.place_id == wanted.place_id
+        and trip.latitude == wanted.latitude
+        and trip.longitude == wanted.longitude
+    ]
+    match = next((trip for trip in same_place if trip.important_location_id == wanted.important_location_id), None)
+    if match is None and wanted.important_location_id is None:
+        match = next(iter(same_place), None)
+    if match is None:
+        return None
+    saved.remove(match)
+    return match.important_location_id
+
+
 @router.put("/sessions/{session_id}/buyer-profile")
 def upsert_buyer_profile(
     session_id: UUID,
@@ -286,11 +319,11 @@ def upsert_buyer_profile(
     if not repo.get_session(session_id):
         raise HTTPException(status_code=404, detail="Session not found")
 
-    loc_ids: dict[str, UUID] = {}
+    current = repo.get_buyer_profile(session_id)
+    saved_trips = list(current.important_locations) if current else []
     important_locations: list[ImportantLocation] = []
     for loc_in in body.important_locations:
-        loc_id = uuid4()
-        loc_ids[loc_in.label] = loc_id
+        loc_id = _saved_trip_id(loc_in, saved_trips) or uuid4()
         is_complete = all(
             [
                 loc_in.place_id,
@@ -360,6 +393,7 @@ def upsert_buyer_profile(
         raise HTTPException(status_code=400, detail=str(e)) from e
 
     repo.upsert_buyer_profile(session_id, profile)
+    EnrichmentService(db).refresh_schools(session_id)
     return {"status": "saved", "session_id": session_id}
 
 
@@ -416,6 +450,17 @@ def add_trip(session_id: UUID, body: TripInput, request: Request, db: Session = 
         raise HTTPException(status_code=409, detail=f"You can compare up to {MAX_TRIPS} trips. Remove one first.")
     EnrichmentService(db).time_trip(session_id, trip)
     return {"important_location_id": str(trip.important_location_id)}
+
+
+@router.post("/sessions/{session_id}/trips/time-missing")
+def time_missing_trips(session_id: UUID, request: Request, db: Session = Depends(get_db)) -> dict:
+    """Time the saved trips that have no answer yet, such as one added with the priorities."""
+    service = EnrichmentService(db)
+    trips = service.trips_to_time(session_id)
+    for trip in trips:
+        _check_trip_change(request, session_id, db)
+        service.time_trip(session_id, trip)
+    return {"timed": len(trips)}
 
 
 @router.put("/sessions/{session_id}/trips/{trip_id}")
@@ -479,11 +524,12 @@ def _start_enrichment_sync(
     job, created = jobs.create_or_get_active(session_id)
     if created:
         # The frontend polls these durable run rows for stage-level progress.
-        # Resetting prior results here prevents a new job from showing stale
-        # successes before this job has actually completed those checks.
+        # Resetting the flats this job will check prevents it from showing stale
+        # successes. Flats that already have results keep them.
         session = SessionRepository(db).get_session(session_id)
         if session is not None:
-            EnrichmentRepository(db).mark_runs_queued([listing.id for listing in session.listings])
+            states = EnrichmentService(db).check_states(session.listings)
+            EnrichmentRepository(db).mark_runs_queued([lid for lid, state in states.items() if state != "checked"])
 
     if settings.job_execution_mode == "cloud_tasks":
         if created:

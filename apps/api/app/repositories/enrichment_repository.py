@@ -10,7 +10,7 @@ from uuid import UUID
 
 from sqlalchemy.orm import Session
 
-from app.domain.enums import EnrichmentStatus
+from app.domain.enums import EnrichmentStatus, EnrichmentType
 from app.models.orm import ConfirmedListingORM, EnrichedFieldORM, EnrichmentRunORM, JourneyEstimateORM
 from app.services.enrichment_metrics import record_database_read, record_database_write
 
@@ -171,14 +171,26 @@ class EnrichmentRepository:
         )
 
     def mark_runs_queued(self, listing_ids: list[UUID]) -> None:
-        """Reset prior run rows so status polling represents the new job."""
+        """Reset these flats' run rows so status polling represents the new job.
+
+        A flat's price row is made here if it has none yet: it marks the flat as part of the job.
+        """
         runs = self.get_runs_for_session_listings(listing_ids)
         for run in runs:
             run.status = EnrichmentStatus.QUEUED.value
             run.started_at = None
             run.completed_at = None
             run.error_message = None
-        if runs:
+        price = EnrichmentType.FAIR_PRICE.value
+        started = {run.listing_id for run in runs if run.enrichment_type == price}
+        for listing_id in listing_ids:
+            if listing_id not in started:
+                self.db.add(
+                    EnrichmentRunORM(
+                        listing_id=listing_id, enrichment_type=price, status=EnrichmentStatus.QUEUED.value
+                    )
+                )
+        if listing_ids:
             self.db.commit()
 
     def mark_queued_runs_failed(self, listing_ids: list[UUID], message: str) -> None:

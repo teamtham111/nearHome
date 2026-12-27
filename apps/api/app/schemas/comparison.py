@@ -46,6 +46,8 @@ MAX_TRIPS = 5
 
 
 class ImportantLocationInput(BaseModel):
+    # Set for a trip that is already saved, so it keeps its times.
+    important_location_id: UUID | None = None
     label: str
     place_id: str | None = None
     formatted_address: str | None = None
@@ -221,6 +223,8 @@ class ComparisonResponse(BaseModel):
     journey_results: list[Any] = Field(default_factory=list)
     regular_destination_journeys: list[Any] = Field(default_factory=list)
     enrichment_summary: list[Any]
+    # Saved trips a compared flat has no time for yet.
+    trips_to_time: list[str] = Field(default_factory=list)
     demo_mode: bool
 
 
