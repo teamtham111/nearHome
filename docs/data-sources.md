@@ -179,6 +179,30 @@ keys, sequences or frequency values fail the cross-file quality gate. Official A
 - Runtime rule: never query Overpass/OSMnx per listing.
 - Docs: <https://www.openstreetmap.org/> and <https://osmnx.readthedocs.io/>.
 
+### 16a. OpenStreetMap amenities and paths (`openstreetmap-amenities`)
+
+- Owner: OpenStreetMap contributors, under the ODbL. The page must credit them, and an edited copy
+  of their data must be shared with anyone who asks.
+- Data: supermarkets, malls, clinics, polyclinics, hospitals, parks and walkable paths, from a
+  Singapore `.osm.pbf` extract.
+- Output: `apps/web/src/data/nearby-amenities.json`, built with the MOE school list by
+  `data_pipeline/build_nearby_amenities.py`.
+- Role: "Nearby amenities" on the comparison page. Not used in any score. Walking times are
+  estimates at 80 m a minute; small clinics can be missing or out of date.
+- Bus, train and drive times to these places are worked out by the web server from the bus, rail and
+  drive graph data already listed here, without traffic or parking.
+
+### 16b. OpenStreetMap street map (`openstreetmap-street-map`)
+
+- Owner: OpenStreetMap contributors, under the ODbL. The credit on each map must stay.
+- Data: land, water, parks, roads, rail, building outlines and block numbers, from the same extract.
+- Outputs: tiles in `apps/web/public/map-tiles/`, built by `data_pipeline/build_map_tiles.py`, and
+  `apps/web/src/data/map-network.json` and `mrt-diagram.json`, built by
+  `data_pipeline/build_comparison_maps.py` with the LTA bus, rail, HDB block and drive graph
+  fixtures. Rebuild both after refreshing any of them.
+- Role: the maps on the comparison page. Not used in any score. Our own server hosts the maps, so
+  opening them makes no call to a map provider.
+
 ### 17. Google Roads validation (`google-roads-qa`)
 
 - Owner: Google Maps Platform.

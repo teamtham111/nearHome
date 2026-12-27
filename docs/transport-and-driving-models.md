@@ -646,6 +646,10 @@ returns it under `regular_destination_journeys`. The result contains the
 destination label/address, selected day and time, estimated duration, fastest
 shortlist comparison, provider and confidence/limitation state where present.
 
+The route behind the time is saved with it and returned as `route` in
+`journey_results`: every way to get there, quickest first, with its steps and
+the line each one draws on the map. It comes from the same provider answer.
+
 It never contributes to the four-component Driving Connectivity numerator,
 denominator, coverage ratio or recommendation-eligible score. With no driving
 destination, the journey section is hidden and Driving Connectivity still

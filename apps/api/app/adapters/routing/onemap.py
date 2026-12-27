@@ -213,6 +213,51 @@ def parse_transit(payload: dict[str, Any], retrieved_at: datetime) -> RouteResul
     )
 
 
+def transit_ways(payload: dict[str, Any]) -> list[dict[str, Any]]:
+    """Every itinerary OneMap offers, quickest first, as steps to list and draw.
+
+    ``seconds`` of a way is OneMap's own duration, and its steps add up to it:
+    a gap between two legs is a wait.
+    """
+    plan = payload.get("plan") if isinstance(payload, dict) else None
+    ways: list[dict[str, Any]] = []
+    for itinerary in (plan.get("itineraries") if isinstance(plan, dict) else None) or []:
+        if not isinstance(itinerary, dict) or not itinerary.get("legs"):
+            continue
+        seconds = itinerary.get("duration")
+        if isinstance(seconds, bool) or not isinstance(seconds, (int, float)) or seconds < 0:
+            continue
+        steps: list[dict[str, Any]] = []
+        clock = itinerary.get("startTime")
+        for leg in itinerary["legs"]:
+            start, end = leg.get("startTime"), leg.get("endTime")
+            timed = all(isinstance(at, (int, float)) for at in (clock, start, end))
+            if timed and start > clock:
+                steps.append({"kind": "wait", "seconds": round((start - clock) / 1000)})
+            step = {
+                "kind": "walk",
+                "seconds": round((end - start) / 1000) if timed else round(_leg_minutes(leg) * 60),
+                "to": (leg.get("to") or {}).get("name"),
+                "path": (leg.get("legGeometry") or {}).get("points"),
+            }
+            if leg.get("transitLeg"):
+                step |= {
+                    "kind": "bus" if str(leg.get("mode")).upper() == "BUS" else "train",
+                    "line": leg.get("routeShortName") or leg.get("route"),
+                    "from": (leg.get("from") or {}).get("name"),
+                    "stops": len(leg.get("intermediateStops") or []) + 1,
+                }
+            steps.append(step)
+            clock = end
+        ways.append({"seconds": round(seconds), "steps": steps})
+    ways.sort(key=lambda way: way["seconds"])
+    # The same lines again, only leaving later, is not another way.
+    unique: dict[tuple, dict[str, Any]] = {}
+    for way in ways:
+        unique.setdefault(tuple(step["line"] for step in way["steps"] if "line" in step), way)
+    return list(unique.values())
+
+
 TRANSIT_MAX_WALK_DISTANCE = "1000"
 TRANSIT_ITINERARIES = "3"
 # Part of every shared-journey cache key: a change to the transit request parameters never reuses old answers.
@@ -371,21 +416,35 @@ class OneMapRoutingProvider(RoutingProvider):
         key = build_cache_key(self.provider_name, "transit", origin, destination, "TRANSIT", local)
 
         def fetch() -> RouteResult:
-            payload = self._request(
-                {
-                    "start": self._point(origin),
-                    "end": self._point(destination),
-                    "routeType": "pt",
-                    "date": local.strftime("%m-%d-%Y"),
-                    "time": local.strftime("%H:%M:%S"),
-                    "mode": "TRANSIT",
-                    "maxWalkDistance": TRANSIT_MAX_WALK_DISTANCE,
-                    "numItineraries": TRANSIT_ITINERARIES,
-                }
-            )
-            return parse_transit(payload, datetime.now(UTC))
+            return parse_transit(self._transit_payload(origin, destination, local), datetime.now(UTC))
 
         return self._cached(key, fetch, TRANSIT_TTL_SECONDS)
+
+    def _transit_payload(
+        self, origin: tuple[float, float], destination: tuple[float, float], local: datetime
+    ) -> dict[str, Any]:
+        return self._request(
+            {
+                "start": self._point(origin),
+                "end": self._point(destination),
+                "routeType": "pt",
+                "date": local.strftime("%m-%d-%Y"),
+                "time": local.strftime("%H:%M:%S"),
+                "mode": "TRANSIT",
+                "maxWalkDistance": TRANSIT_MAX_WALK_DISTANCE,
+                "numItineraries": TRANSIT_ITINERARIES,
+            }
+        )
+
+    def get_transit_ways(
+        self, origin: tuple[float, float], destination: tuple[float, float], departure_time: datetime
+    ) -> list[dict[str, Any]]:
+        """The ways to make one trip, from a single request. See ``transit_ways``."""
+        payload = self._transit_payload(origin, destination, departure_time.astimezone(SINGAPORE_TZ))
+        ways = transit_ways(payload)
+        if not ways:
+            raise RoutingUnavailableError("OneMap returned no public-transport itinerary", PROVIDER_NAME)
+        return ways
 
     def get_route_matrix(
         self,

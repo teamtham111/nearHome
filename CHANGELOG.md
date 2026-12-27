@@ -3,8 +3,180 @@
 Project changes are recorded newest first. Each entry uses the local timestamp
 and briefly describes the files or behavior changed.
 
+## 2026-12-27 09:15:00 +08:00 (Asia/Singapore)
+
+- The Investment potential priority now ranks by net gain in dollars, the same figure as the table,
+  instead of the flat's change in value. Losing $200,000 scores 0, breaking even 50 and making
+  $200,000 100. It always uses the listed price and the card's starting choices. The API works it
+  out in `apps/api/app/engines/future_value.py`; deploy the API before the web.
+- The break-even price moved into its own dropdown, "How we got the break-even price", with the sum.
+- "Nearest stop" shows every stop the ranking looks at on the map and in the list, numbered the same
+  way: the 8 closest bus stops within a 10-minute walk, and stations within 20 minutes.
+- Pop-ups with a single paragraph have their white background back.
+
+## 2026-12-27 08:55:00 +08:00 (Asia/Singapore)
+
+- "Market estimate" is now called "Value for money", as a section and as a priority. The estimate
+  itself is still called our market estimate. Code names (`FAIR_PRICE`, `fair_price`) stay.
+- Investment potential shows the buyer's own money instead of the graph: what you put in, what you
+  get back, and the sum. How long you stay, market growth, loan interest, loan length and the agent
+  fee can be changed, and so can each flat's asking price, for this section only. The break-even
+  price is the most a buyer can pay and still get back what they put in. "How we got the sale price" opens and closes. The sums are in
+  `apps/web/src/lib/purchase.ts`.
+- New names, for the priorities, sections and guides: "Public transport connectivity", "Driving connectivity", "School access" and
+  "Remaining lease" (was "Lease left").
+- "Value for money" replaces "Price vs budget" as a priority. Comparisons saved with the old one
+  open with Value for money in its place and are ranked again on the page. The API still accepts and
+  scores `AFFORDABILITY`. The budget still shows how far each flat is over or under it.
+- The comparison table's "Gain after 10 years" is now "Net gain", in dollars, from the choices
+  Investment potential starts with. Green is a gain and red is a loss.
+- "How the flats compare for schools" is gone. A chosen school we can't find by name is now a note
+  in the Schools section.
+
+## 2026-12-27 08:40:00 +08:00 (Asia/Singapore)
+
+- "Your trips" shows the route as well as the time: every way to get there with its steps, and the
+  picked one on a map with train, bus and car icons. Each trip is by public transport or by car,
+  and only that way is timed. Routes come from the OneMap and Mapbox answers already used for the
+  time, so there are no extra requests, and are saved with it (migration 016). Trips timed before
+  this are asked once more when they are next timed. Run the migration and deploy the API before the web.
+- "Check a place" is gone, as "Your trips" answers the same question. Its data file now only holds
+  the HDB blocks' positions (`apps/web/src/data/hdb-blocks.json`, built by `data_pipeline/build_hdb_blocks.py`).
+- The note about the ranking under Investment potential is gone.
+
+## 2026-12-27 02:35:00 +08:00 (Asia/Singapore)
+
+- "Your trips" on the comparison page: add up to five places, change a trip's day
+  or time, and remove one. Only that trip is timed again, with one OneMap and one
+  Mapbox request for each flat, and times from the last 14 days are reused.
+  New API routes: `POST`, `PUT` and `DELETE` on `/sessions/{id}/trips`. Deploy the
+  API before the web.
+- Editing the priorities keeps the trips added on the comparison page.
+- Each similar sale shows its floor area beside its floors.
+- The bus counts are called "Towns reachable via direct buses" and "Towns reachable with one bus change",
+  so the places they count are towns instead of areas, everywhere on the site.
+- In the Investment potential graph, "Market value with lease decay" sits next to its
+  line and above the asking price (`lib/graph-labels.ts`).
+- The "i" on each stop, bus and driving measure is one short paragraph. List titles no longer
+  repeat the flat's address.
+- "How the estimate was made" is gone from Market estimate, with the code only it used.
+- "Feedback" beside "Save this comparison" opens the rating pop-up.
+- The meaning of slow, middle and fast growth is in an "i" on the slider.
+
+## 2026-12-27 01:15:00 +08:00 (Asia/Singapore)
+
+- "Towns reachable via direct buses" and "Towns reachable with one bus change" now count the same 37 towns,
+  all the HDB towns plus places such as Orchard and Changi Airport, from the same stops and within the same time, so the count with a change
+  can never be lower than the direct one. Every HDB block was checked. Both have
+  the 30, 45, 60 or 90 min choice, are ranked for each time, and the 60 min counts
+  are used in the public transport score. Publish the benchmarks before the web.
+- Tapping a town under "Towns reachable via direct buses" shows each bus, its last stop and the time.
+- "Nearest major road" and "Peak hour" have an "i" that explains them.
+- "Towns reachable with one bus change" draws a coloured line to every town, like
+  "Towns reachable via direct buses". Tapping a town shows both buses and where to change.
+- A school the buyer chose is marked with a yellow star.
+- The boxes behind bus numbers fit the number.
+- "Fair price" is now called "Market estimate" everywhere on the site.
+- The market estimate bar shows its own prices: asking at the yellow dot, the
+  likely range at the ends and the estimate at the line.
+- Investment potential draws each flat's value as a graph over 15 years, with the
+  asking price as a dashed line and the part lost to lease decay shaded. Two
+  bars and a sentence set market growth against the lease, to explain a loss.
+  The note below says which years slow, middle and fast come from, and why.
+- Bus lines no longer draw a knot where a bus turns into a side road and back.
+- `backup_roads paths` fills in the usual drives that were saved without a path.
+
+## 2026-12-26 18:30:00 +08:00 (Asia/Singapore)
+
+- Nearby amenities can read its places from the database (`amenity_datasets`),
+  with family clinics and main-chain supermarkets from Google Places. Until
+  `AMENITY_DATA_TOKEN` is set on the API and the web app, the page keeps using
+  the OpenStreetMap file in the repository. Needs migration 015.
+
 ## 2026-12-26 17:30:00 +08:00 (Asia/Singapore)
 
+- Direct buses: the list shows each place with its bus numbers. Tapping a place
+  shows each bus's last stop, and only those buses on the map.
+- Towns with one bus change: the map now shows 32 towns, the buses to
+  take and where to change, for trips of up to 30, 45, 60 or 90 min. Each time is
+  ranked against every HDB block (`apps/web/scripts/rank-bus-areas.mjs`).
+- The public transport score now uses the 60 min count of those towns instead of
+  the older count of bus route groups. Publish the benchmarks before the web.
+- Train accessibility: choose rides of up to 15, 30 or 45 min. A key on the map
+  and an "i" explain the coloured and faded stations. Blocks are still ranked on
+  30 min.
+- Investment potential answers two questions for each flat. "How might the home's
+  value change?" starts from our fair price estimate. "How would my purchase do?"
+  starts from the asking price. Only the first counts in the ranking. Each has an
+  "i" that explains it. The lease row names the years until you sell and shows
+  the lease today and then, with an arrow between them.
+- On the map, the usual drive to a major road is dark green and the backup blue.
+
+## 2026-12-26 12:25:00 +08:00 (Asia/Singapore)
+
+- Driving: the next nearest major road now has to be reached by a genuinely
+  different path that avoids at least a third of the usual drive. It can be the
+  same road by another path. Blocks with none say "No backup available" and
+  rank last.
+- "Nearest stop", "Towns reachable via direct buses", "Towns reachable with one bus change", "Backup bus
+  stop / MRT station" and "Next nearest major road" have an "i" that explains how
+  each is worked out.
+- The sample comparison uses the measured drives of its two blocks.
+
+## 2026-12-26 12:15:00 +08:00 (Asia/Singapore)
+
+- Driving: the third measure is now the extra time to the next nearest major
+  road, instead of a backup route. It comes from drives already saved, so it
+  needs no new requests. It is not counted in the driving priority. Deploy the
+  API and publish the benchmarks before the web.
+- Bus stops show their codes, and each stop lists its buses once, as numbers
+  with a bus icon.
+- Shorter list headings for similar sales and nearby amenities.
+
+## 2026-12-26 11:48:02 +08:00 (Asia/Singapore)
+
+- The "Fair price" section has a shorter name, and its similar sales can be
+  sorted by most recent or by highest price.
+- With three or more flats, results between the best and the weakest are amber
+  instead of black, on every line, card and trip.
+
+## 2026-12-26 11:30:38 +08:00 (Asia/Singapore)
+
+- The comparison page now has a map in every section, with the flats as cards
+  along the top. Choosing a flat opens its full list beside one map, in every
+  section. It works for two, three or four flats.
+- Fair price: every similar sale in one list, on a 3D map that shows the floors
+  each one sold on. If the flat's floor is blank, its whole block is marked.
+- Public transport: the nearest stops, direct buses, towns reachable with one
+  bus change, a train map of the whole network, and the backup stop. Driving:
+  the nearest major road, the morning peak and a different route.
+- Nearby amenities covers shopping, healthcare and parks, by walking, public
+  transport or driving. Schools have their own section, with rings at 1 km and
+  2 km. The private Istana grounds are no longer listed as a park.
+- The maps come from our own files (`apps/web/public/map-tiles/` and
+  `apps/web/src/data/map-network.json`), built by
+  `data_pipeline/build_map_tiles.py` and `build_comparison_maps.py`. No map
+  provider is called and no ranking changes. OneMap's map pictures are gone.
+- The sample comparison uses real buses, roads, schools and places.
+
+## 2026-12-26 00:40:00 +08:00 (Asia/Singapore)
+
+- The comparison page has a new "Nearby amenities" section. For each flat it
+  shows a map and a list of the six nearest schools, shops, healthcare or
+  parks, with walking times. It does not affect the ranking.
+- The places and walks for every HDB block are built by
+  `data_pipeline/build_nearby_amenities.py` into
+  `apps/web/src/data/nearby-amenities.json`, from the MOE school list and an
+  OpenStreetMap extract. The map pictures load live from OneMap.
+
+## 2026-12-26 00:30:00 +08:00 (Asia/Singapore)
+
+- Investment potential is now measured against our fair price estimate instead
+  of the asking price, so it shows only market growth and the shorter lease.
+  Overpaying was counted both here and in Fair price.
+- The Investment potential priority now scores 0 for no gain and 100 for a 20%
+  gain after 10 years (it was a 10% loss to a 25% gain).
+- Removed the "Price you'd pay" box and the "Price you pay" row from the card.
 - The saved-place search can use Google Places. It checks stored answers first,
   then asks Google and stores the result, and uses OneMap if Google is off,
   fails, finds nothing or reaches its monthly cap. It stays off until

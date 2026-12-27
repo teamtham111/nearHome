@@ -96,7 +96,7 @@ function Scene({ label, height, captions, children }: { label: string; height: n
   );
 }
 
-const AREAS: Array<[number, number]> = [[204, 20], [240, 14], [276, 18], [310, 34], [338, 62], [332, 96], [298, 118], [256, 130]];
+const AREAS: Array<[number, number]> = [[204, 20], [240, 14], [276, 18], [310, 34], [338, 62], [332, 96], [298, 118], [256, 130], [212, 136], [250, 62], [292, 78], [252, 96]];
 
 /** Walk to the bus or the MRT, then see how far each one goes. */
 export function TransportScene({ areas, stations }: { areas: number; stations: number }) {
@@ -105,9 +105,9 @@ export function TransportScene({ areas, stations }: { areas: number; stations: n
   const secondLine = Math.min(12, stations - firstLine);
   return (
     <Scene
-      label={`Walk from the flat to the bus stop or the MRT. ${shown.length} bus corridors lead to ${shown.length} areas, and trains reach ${stations} stations within 30 minutes.`}
+      label={`Walk from the flat to the bus stop or the MRT. Direct buses go to ${areas} towns, and trains reach ${stations} stations within 30 minutes.`}
       height={242}
-      captions={[{ text: "Walk and wait", color: INK, delay: 0.3 }, { text: "Bus corridors, one area each", color: TEAL, delay: 2.1 }, { text: "Trains, within 30 min", color: PINE, delay: 4.5 }]}
+      captions={[{ text: "Walk and wait", color: INK, delay: 0.3 }, { text: "Direct buses to each town", color: TEAL, delay: 2.1 }, { text: "Trains, within 30 min", color: PINE, delay: 4.5 }]}
     >
       <Walk from={[37, 108]} to={[66, 86]} count={5} />
       <Walk from={[37, 142]} to={[62, 176]} count={5} />
@@ -130,14 +130,14 @@ export function TransportScene({ areas, stations }: { areas: number; stations: n
   );
 }
 
-/** The usual way out, the same drive at the morning peak, then the way round a blocked road. */
+/** The usual way out, the same drive at the morning peak, then the way to the next nearest major road. */
 export function DrivingScene({ road }: { road: string }) {
   const usual = "M40 132H128Q146 132 146 114V100Q146 82 164 82H262Q280 82 280 56";
   return (
     <Scene
-      label={`The usual way from the flat to the ${road}, the same drive at the 8 am peak, and a backup route when the usual road is blocked.`}
+      label={`The usual way from the flat to the ${road}, the same drive at the 8 am peak, and the way to the next nearest major road.`}
       height={200}
-      captions={[{ text: "Usual way out", color: INK, delay: 0.3 }, { text: "Slower at 8 am", color: AMBER, delay: 2.4 }, { text: "Backup if it’s blocked", color: TEAL, delay: 4.4 }]}
+      captions={[{ text: "Usual way out", color: INK, delay: 0.3 }, { text: "Slower at 8 am", color: AMBER, delay: 2.4 }, { text: "To the next nearest major road", color: TEAL, delay: 4.4 }]}
     >
       <rect y={30} width={360} height={26} fill="var(--pine-soft)" />
       <path d="M0 43h360" stroke="#fff" strokeWidth={2} strokeDasharray="12 9" />

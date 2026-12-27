@@ -16,11 +16,20 @@ from app.domain.models import (
     PreferenceScore,
     Priority,
 )
-from app.engines.future_value import gain_score, projected_gain
+from app.engines.future_value import gain_score, net_gain
 
 _BENCHMARK_FEATURE_SET = {
     PriorityType.PUBLIC_TRANSPORT: "public_transport",
     PriorityType.DRIVING: "driving_baseline",
+}
+
+# Shown and ranked on the results page, but not counted in a buyer's driving score.
+_DISPLAY_ONLY_MEASUREMENTS = {"drive_next_road_extra_minutes"}
+
+# The older bus corridor counts are used only where a block has no count of areas.
+_REPLACED_MEASUREMENTS = {
+    "pt_direct_bus_corridors": "pt_direct_bus_areas_within_60_min",
+    "pt_one_transfer_bus_corridors": "pt_bus_areas_within_60_min",
 }
 
 TIE_THRESHOLD = 3.0  # absolute overall-fit points
@@ -192,7 +201,7 @@ class PreferenceScoringEngine:
         """
         found: dict[str, float] = {}
         for measurement in (benchmarks or {}).get("measurements") or []:
-            if measurement.get("feature_set") != feature_set:
+            if measurement.get("feature_set") != feature_set or measurement.get("key") in _DISPLAY_ONLY_MEASUREMENTS:
                 continue
             if measurement.get("value_status") not in ("measured", "worst"):
                 continue
@@ -200,6 +209,9 @@ class PreferenceScoringEngine:
             pct = national.get("better_than_pct")
             if national.get("status") == "available" and isinstance(pct, (int, float)) and math.isfinite(pct):
                 found[str(measurement["key"])] = float(pct)
+        for old, new in _REPLACED_MEASUREMENTS.items():
+            if new in found:
+                found.pop(old, None)
         return found
 
     @classmethod
@@ -266,8 +278,8 @@ class PreferenceScoringEngine:
                 used = field.get("remaining_lease_months_used")
                 months = used if isinstance(used, (int, float)) else cls._lease_months(listing, metrics)
                 result[lid] = (
-                    projected_gain(estimate, listing.asking_price, months / 12)
-                    if estimate is not None and months is not None and listing.asking_price > 0
+                    net_gain(listing.asking_price, estimate, months / 12)
+                    if estimate is not None and months is not None and listing.asking_price
                     else None
                 )
             elif priority_type == PriorityType.SCHOOLS:

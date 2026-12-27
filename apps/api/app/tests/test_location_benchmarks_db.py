@@ -170,6 +170,22 @@ def test_published_version_compares_nationally_and_within_town(db) -> None:
     assert entry["town"]["group_size"] == 3 and entry["town"]["town_name"] == "TOWN AAA"
 
 
+def test_bus_areas_are_ranked_from_the_table_of_every_block(db) -> None:
+    from app.services import location_benchmarks as svc
+
+    fewer, more = "214|BISHAN STREET 23", "206|SERANGOON CENTRAL"
+    _registry(db, [(fewer, "BH", None), (more, "SGN", None), ("1|NOT IN THE TABLE", "SGN", None)])
+    svc.build_and_publish(db, feature_sets=("public_transport",), allow_demo=True)
+
+    def values(block: str) -> list[float]:
+        found = {m["key"]: m["value"] for m in svc.benchmarks_for_block(db, block)["measurements"]}
+        keys = ("pt_direct_bus_areas_within_60_min", "pt_bus_areas_within_60_min")
+        return [found[key] for key in keys if key in found]
+
+    assert (values(fewer), values(more)) == ([14, 22], [20, 25])
+    assert values("1|NOT IN THE TABLE") == []
+
+
 def test_missing_blocks_reduce_coverage_and_rebuild_supersedes_old_version(db) -> None:
     from app.repositories.block_repository import BlockRepository
     from app.services import location_benchmarks as svc

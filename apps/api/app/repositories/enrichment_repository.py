@@ -5,6 +5,7 @@ from __future__ import annotations
 from contextlib import contextmanager
 from datetime import UTC, datetime
 from time import perf_counter
+from typing import Any
 from uuid import UUID
 
 from sqlalchemy.orm import Session
@@ -206,6 +207,7 @@ class EnrichmentRepository:
         status: str,
         provider: str,
         provider_status: str | None,
+        route: dict[str, Any] | None = None,
     ) -> JourneyEstimateORM | None:
         if not self._listing_exists(listing_id):
             return None
@@ -225,11 +227,16 @@ class EnrichmentRepository:
         # Use the imported UTC singleton for the retrieval timestamp.
         now = datetime.now(UTC)
         if existing:
+            existing.requested_day_type = requested_day_type
+            existing.requested_time_local = requested_time_local
+            existing.timezone = timezone
+            existing.provider = provider
             existing.duration_seconds = duration_seconds
             existing.difference_from_fastest_seconds = difference_from_fastest_seconds
             existing.is_fastest = is_fastest
             existing.status = status
             existing.provider_status = provider_status
+            existing.route_json = route
             existing.resolved_departure_at = resolved_departure_at
             existing.retrieved_at = now
             self._commit()
@@ -251,6 +258,7 @@ class EnrichmentRepository:
             status=status,
             provider=provider,
             provider_status=provider_status,
+            route_json=route,
             retrieved_at=now,
         )
         self.db.add(row)
@@ -258,6 +266,13 @@ class EnrichmentRepository:
         if not self._batch_depth:
             self.db.refresh(row)
         return row
+
+    def delete_journey_estimates(self, important_location_id: UUID, mode: str) -> None:
+        """Drop one mode's times for a saved place, so times for an old day or hour are never shown."""
+        self.db.query(JourneyEstimateORM).filter(
+            JourneyEstimateORM.important_location_id == important_location_id, JourneyEstimateORM.mode == mode
+        ).delete()
+        self._commit()
 
     def get_journey_estimates(self, listing_ids: list[UUID]) -> list[JourneyEstimateORM]:
         if not listing_ids:

@@ -248,6 +248,14 @@ export interface ModelRollupData {
   components: ComponentResultData[];
 }
 
+/** Every way to make a trip, quickest first. `path` is an encoded polyline, and the steps add up to the way's seconds. */
+export interface TripRoute {
+  ways: Array<{
+    seconds: number;
+    steps: Array<{ kind: "walk" | "wait" | "bus" | "train" | "drive"; seconds: number; from?: string | null; to?: string | null; path?: string | null; line?: string | null; stops?: number; metres?: number | null }>;
+  }>;
+}
+
 export interface ComparisonResponse {
   session_id: string;
   listing_count: number;
@@ -317,6 +325,8 @@ export interface ComparisonResponse {
     is_fastest: boolean | null;
     status: string;
     provider: string;
+    /** Left out by trips timed before routes were saved. */
+    route?: TripRoute | null;
     requested_day_type: string;
     requested_time_local: string;
   }>;
@@ -406,6 +416,27 @@ export function saveBuyerProfile(sessionId: string, body: unknown) {
     method: "PUT",
     body: JSON.stringify(body),
   });
+}
+
+export type DayType = "WEEKDAY" | "WEEKEND";
+export type TravelMode = "PUBLIC_TRANSPORT" | "DRIVING";
+/** `departure_time_local` is a Singapore clock time, such as "08:00". */
+export type TripPlan = { usual_day_type: DayType; departure_time_local: string; transport_mode: TravelMode };
+export type NewTrip = TripPlan & { label: string; place_id: string; formatted_address: string; latitude: number; longitude: number };
+
+// The reply comes after the trip is timed from every flat.
+const TRIP_TIMEOUT_MS = 120_000;
+
+export function addTrip(sessionId: string, trip: NewTrip) {
+  return apiFetch<{ important_location_id: string }>(`/api/v1/sessions/${sessionId}/trips`, { method: "POST", body: JSON.stringify(trip), timeoutMs: TRIP_TIMEOUT_MS });
+}
+
+export function changeTrip(sessionId: string, tripId: string, plan: TripPlan) {
+  return apiFetch<{ important_location_id: string }>(`/api/v1/sessions/${sessionId}/trips/${tripId}`, { method: "PUT", body: JSON.stringify(plan), timeoutMs: TRIP_TIMEOUT_MS });
+}
+
+export function deleteTrip(sessionId: string, tripId: string) {
+  return apiFetch<void>(`/api/v1/sessions/${sessionId}/trips/${tripId}`, { method: "DELETE" });
 }
 
 export function addManualListing(sessionId: string, body: unknown) {

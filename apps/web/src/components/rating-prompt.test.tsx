@@ -115,4 +115,28 @@ describe("RatingPrompt", () => {
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(saveSessionFeedback).not.toHaveBeenCalled();
   });
+
+  it("opens when the buyer asks to give feedback, even after it was shown", () => {
+    window.localStorage.setItem(RATING_PROMPT_STORAGE_KEY, "2026-10-07T00:00:00.000Z");
+    const client = new QueryClient();
+    const prompt = (requests: number) => <QueryClientProvider client={client}><RatingPrompt sessionId="session-1" requests={requests} /></QueryClientProvider>;
+    const { rerender } = render(prompt(0));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    rerender(prompt(1));
+    expect(screen.getByRole("dialog")).toHaveFocus();
+    fireEvent.click(screen.getByRole("button", { name: "Close rating" }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    rerender(prompt(2));
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+  });
+
+  it("does not appear by itself once the buyer has given feedback", () => {
+    const client = new QueryClient();
+    const prompt = (requests: number) => <QueryClientProvider client={client}><RatingPrompt sessionId="session-1" requests={requests} delayMs={1000} /></QueryClientProvider>;
+    const { rerender } = render(prompt(0));
+    rerender(prompt(1));
+    fireEvent.click(screen.getByRole("button", { name: "Close rating" }));
+    act(() => vi.advanceTimersByTime(5000));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
 });

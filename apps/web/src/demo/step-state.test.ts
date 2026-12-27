@@ -14,7 +14,7 @@ describe("demoStateForStep", () => {
     expect(demoStateForStep(indexOf("schools")).form).toEqual({
       max_budget: 750000,
       main_transport_mode: "BOTH",
-      priorities: ["AFFORDABILITY", "SPACE", "PUBLIC_TRANSPORT"],
+      priorities: ["FAIR_PRICE", "SPACE", "PUBLIC_TRANSPORT"],
       important_location: expect.objectContaining({ label: "Work", formatted_address: "Raffles Place, Singapore" }),
     });
     expect(demoStateForStep(indexOf("schools")).fixtures).toBeNull();
@@ -27,7 +27,7 @@ describe("demoStateForStep", () => {
     expect(saved.profile_saved).toBe(true);
     expect(saved.buyer_profile).toMatchObject({
       max_budget: 750000,
-      priorities: [{ priority_type: "AFFORDABILITY" }, { priority_type: "SPACE" }, { priority_type: "PUBLIC_TRANSPORT" }],
+      priorities: [{ priority_type: "FAIR_PRICE" }, { priority_type: "SPACE" }, { priority_type: "PUBLIC_TRANSPORT" }],
       schools_matter: true,
       named_schools: ["Ang Mo Kio Primary School"],
     });

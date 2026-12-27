@@ -6,6 +6,7 @@ probe. No test here makes a network call or a paid provider call.
 
 from __future__ import annotations
 
+import copy
 import json
 from datetime import datetime
 from pathlib import Path
@@ -19,11 +20,17 @@ from app.adapters.routing.onemap import (
     UnavailableRoutingProvider,
     parse_transit,
     parse_walk_or_drive,
+    transit_ways,
 )
 from app.domain.enums import ComponentStatus
 from app.engines.driving.engine import compute_driving_baseline, compute_driving_paid_evidence
 from app.engines.driving.major_road_access import BASELINE_MEASUREMENT, compute_major_road_access
-from app.engines.location_benchmarks.measurements import MEASUREMENTS_BY_KEY, UNRANKED_FEATURES, extract_measurements
+from app.engines.location_benchmarks.measurements import (
+    MEASUREMENTS_BY_KEY,
+    UNRANKED_FEATURES,
+    block_table_values,
+    extract_measurements,
+)
 from app.engines.time_utils import SINGAPORE_TZ
 from app.tests.routing_helpers import _driving_polyline
 from app.tests.test_driving_engine import (  # noqa: F401  (autouse fixture keeps artifacts synthetic)
@@ -114,6 +121,28 @@ def _provider(handler, monkeypatch: pytest.MonkeyPatch) -> OneMapRoutingProvider
     )
     provider._cache = NoCache()
     return provider
+
+
+def test_transit_ways_list_each_itinerary_quickest_first_and_add_up() -> None:
+    first, second, third = transit_ways(_fixture("feeder_transit")["response"])
+    assert [way["seconds"] for way in (first, second, third)] == [706, 731, 828]
+    assert [step["kind"] for step in first["steps"]] == ["walk", "bus", "walk"]
+    bus = first["steps"][1]
+    assert (bus["line"], bus["from"], bus["to"]) == ("158", "SIMS URBAN OASIS", "MACPHERSON STN EXIT A")
+    assert all(step["path"] for step in first["steps"])
+
+    [mixed] = transit_ways(_fixture("bus_and_rail_transit")["response"])
+    assert [step["kind"] for step in mixed["steps"]] == ["walk", "bus", "walk", "wait", "train"]
+    assert sum(step["seconds"] for step in mixed["steps"]) == mixed["seconds"] == 1367
+    assert (mixed["steps"][-1]["line"], mixed["steps"][-1]["stops"]) == ("EW", 2)
+
+
+def test_the_same_lines_leaving_later_are_not_another_way() -> None:
+    response = _fixture("feeder_transit")["response"]
+    later = copy.deepcopy(response["plan"]["itineraries"][0]) | {"duration": 900}
+    response["plan"]["itineraries"].append(later)
+    assert [way["seconds"] for way in transit_ways(response)] == [706, 731, 828]
+    assert transit_ways({"plan": {"itineraries": []}}) == []
 
 
 def test_transit_request_uses_singapore_date_and_time(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -320,14 +349,17 @@ def test_missing_or_static_google_results_leave_peak_delay_unavailable(google: G
 # Approved rankings only ----------------------------------------------------------------
 
 
-def test_only_the_eight_approved_measurements_are_ranked() -> None:
+def test_only_the_eleven_approved_measurements_are_ranked() -> None:
     assert set(MEASUREMENTS_BY_KEY) == {
         "pt_access_cost_minutes",
         "pt_direct_bus_corridors",
         "pt_one_transfer_bus_corridors",
+        "pt_direct_bus_areas_within_60_min",
+        "pt_bus_areas_within_60_min",
         "pt_mrt_stations_within_30_min",
         "pt_backup_entry_cost_minutes",
         "drive_major_road_baseline_minutes",
+        "drive_next_road_extra_minutes",
         "drive_route_flexibility_extra_minutes",
         "drive_peak_delay_minutes",
     }
@@ -361,3 +393,10 @@ def test_google_am_peak_major_road_results_are_never_comparable() -> None:
     assert (
         extract_measurements("driving_baseline", peak)["drive_major_road_baseline_minutes"]["status"] == "unavailable"
     )
+
+
+def test_a_bus_change_never_reaches_fewer_areas_than_the_direct_buses() -> None:
+    direct = block_table_values("pt_direct_bus_areas_within_60_min")
+    with_change = block_table_values("pt_bus_areas_within_60_min")
+    assert len(direct) > 10_000
+    assert all(with_change[block] >= count for block, count in direct.items())

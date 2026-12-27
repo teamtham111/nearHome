@@ -31,45 +31,43 @@ import { PasteHelpDialog } from "@/components/paste-help-dialog";
 import { PriorityChips } from "@/components/priority-chips";
 import { PRIORITY_WEIGHTS_BY_RANK } from "@/lib/methodology-scoring";
 import { FUTURE_VALUE_NAME } from "@/lib/future-value";
+import { currentPriorities } from "@/lib/priorities";
 import { WorkflowStepper } from "@/components/workflow-stepper";
 
 const PRIORITY_VALUES = [
-  "AFFORDABILITY",
+  "FAIR_PRICE",
   "SPACE",
   "LEASE",
   "PUBLIC_TRANSPORT",
   "DRIVING",
   "SCHOOLS",
-  "FAIR_PRICE",
   "FUTURE_VALUE",
 ] as const;
 
 const PRIORITY_LABELS: Record<(typeof PRIORITY_VALUES)[number], string> = {
-  AFFORDABILITY: "Price vs budget",
+  FAIR_PRICE: "Value for money",
   SPACE: "Space",
-  LEASE: "Lease left",
-  PUBLIC_TRANSPORT: "Public transport",
-  DRIVING: "Driving",
-  SCHOOLS: "Schools",
-  FAIR_PRICE: "Fair price",
+  LEASE: "Remaining lease",
+  PUBLIC_TRANSPORT: "Public transport connectivity",
+  DRIVING: "Driving connectivity",
+  SCHOOLS: "School access",
   FUTURE_VALUE: FUTURE_VALUE_NAME,
 };
 
 const PRIORITY_DEMO_IDS: Partial<Record<(typeof PRIORITY_VALUES)[number], string>> = {
-  AFFORDABILITY: "priority-option-affordability",
+  FAIR_PRICE: "priority-option-value",
   SPACE: "priority-option-space",
   PUBLIC_TRANSPORT: "priority-option-transport",
 };
 
 const PRIORITY_DESCRIPTIONS: Record<(typeof PRIORITY_VALUES)[number], string> = {
-  AFFORDABILITY: "How well the asking price fits your budget.",
+  FAIR_PRICE: "How the asking price compares with what similar flats sell for.",
   SPACE: "How big the flat is.",
   LEASE: "How many years are left on the lease.",
   PUBLIC_TRANSPORT: "How easy it is to get around by train and bus.",
   DRIVING: "How quickly you can drive to a major road.",
   SCHOOLS: "How many schools are within 1 km and 2 km.",
-  FAIR_PRICE: "How fair the asking price is, compared with what similar flats sell for.",
-  FUTURE_VALUE: "How much the flat is likely to gain on its asking price over 10 years.",
+  FUTURE_VALUE: "How much money you might make or lose if you buy the flat and sell it after 10 years.",
 };
 
 type PriorityValue = (typeof PRIORITY_VALUES)[number];
@@ -226,6 +224,7 @@ export default function SessionPage() {
 
   const savedListings = sessionQuery.data?.listings ?? [];
   const listingCount = sessionQuery.data?.listing_count ?? 0;
+  const otherLocations = (sessionQuery.data?.buyer_profile?.important_locations ?? []).slice(1);
   const hasSavedProfile = Boolean(profileSaved || sessionQuery.data?.profile_saved);
 
   const profileForm = useForm<ProfileForm>({
@@ -286,7 +285,7 @@ export default function SessionPage() {
       setDestinationOpen(false);
     }
 
-    const savedPriorities = profile.priorities ?? [];
+    const savedPriorities = currentPriorities(profile.priorities ?? []);
     const validPriorities = savedPriorities.filter(
       (value): value is (typeof PRIORITY_VALUES)[number] =>
         PRIORITY_VALUES.includes(value as (typeof PRIORITY_VALUES)[number]),
@@ -294,7 +293,7 @@ export default function SessionPage() {
     profileForm.reset({
       max_budget: profile.max_budget,
       main_transport_mode: profile.main_transport_mode as ProfileForm["main_transport_mode"],
-      priority_1: validPriorities[0] ?? "AFFORDABILITY",
+      priority_1: validPriorities[0] ?? "FAIR_PRICE",
       priority_2: validPriorities[1] ?? "",
       priority_3: validPriorities[2] ?? "",
     });
@@ -373,13 +372,15 @@ export default function SessionPage() {
             },
           ]
         : [];
+      // This form edits the first saved place. Trips added on the comparison page are saved again as they are.
+      const other_locations = otherLocations.map(({ label, place_id, formatted_address, latitude, longitude, usual_day_type, departure_time_local, transport_mode }) => ({ label, place_id, formatted_address, latitude, longitude, usual_day_type, departure_time_local, transport_mode }));
       return saveBuyerProfile(sessionId, {
         max_budget: values.max_budget,
         main_transport_mode: values.main_transport_mode,
         priorities: [values.priority_1, values.priority_2, values.priority_3]
           .filter(Boolean)
           .map((priority_type) => ({ priority_type })),
-        important_locations,
+        important_locations: [...important_locations, ...other_locations],
         schools_matter: schoolsMatter,
         named_schools: namedSchools,
       });
@@ -796,8 +797,8 @@ export default function SessionPage() {
                 }))}
                 onChange={(next) => setOrderedPriorities(next as PriorityValue[])}
               />
-              {orderedPriorities.includes("FUTURE_VALUE") && (orderedPriorities.includes("LEASE") || orderedPriorities.includes("FAIR_PRICE")) && (
-                <p className="mt-2 text-sm text-slate-600">{FUTURE_VALUE_NAME} already includes the lease and the fair price, so picking it with either one counts that part twice.</p>
+              {orderedPriorities.includes("FUTURE_VALUE") && orderedPriorities.includes("LEASE") && (
+                <p className="mt-2 text-sm text-slate-600">{FUTURE_VALUE_NAME} already includes the lease, so picking both counts it twice.</p>
               )}
             </div>
           </section>
@@ -833,6 +834,7 @@ export default function SessionPage() {
               <span className="text-sm text-slate-500">· optional</span>
             </div>
             <p className="mt-1 text-sm text-slate-600">Work, school or family. We&apos;ll time the trip from each flat.</p>
+            {otherLocations.length > 0 && <p className="mt-1 text-sm text-slate-600">Your other trips ({otherLocations.map((location) => location.label).join(", ")}) are kept. Change them on the comparison page.</p>}
             {!destinationOpen && !selectedPlace && (
               <button type="button" data-demo-id="destination-add" className="mt-4 nh-secondary" onClick={() => setDestinationOpen(true)} aria-expanded="false">+ Add a place</button>
             )}

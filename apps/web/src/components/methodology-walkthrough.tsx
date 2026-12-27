@@ -8,11 +8,11 @@ export const WALKTHROUGH_SECTIONS = [
   { id: "best-match", label: "Best match" },
   { id: "top-bottom", label: "Top and Bottom" },
   { id: "price-space", label: "Price and space" },
-  { id: "fair-price-estimate", label: "Fair price" },
+  { id: "fair-price-estimate", label: "Value for money" },
   { id: "investment-potential", label: FUTURE_VALUE_NAME },
-  { id: "bus-train", label: "Public transport" },
-  { id: "driving", label: "Driving" },
-  { id: "schools-rings", label: "Schools" },
+  { id: "bus-train", label: "Public transport connectivity" },
+  { id: "driving", label: "Driving connectivity" },
+  { id: "schools-rings", label: "School access" },
   { id: "your-trips", label: "Your trips" },
   { id: "data-sources", label: "Where the data comes from" },
 ];
@@ -42,14 +42,14 @@ export function MethodologyWalkthrough() {
         <p className="nh-method-question">You pick up to three priorities. Your first counts {pct(PRIORITY_WEIGHTS_BY_RANK[0])}, the second {pct(PRIORITY_WEIGHTS_BY_RANK[1])} and the third {pct(PRIORITY_WEIGHTS_BY_RANK[2])}. Each flat gets a score from 0 to 100 on each priority, and the weighted total picks the best match.</p>
         <p>If two flats are within {TIE_THRESHOLD} points, we say &ldquo;Too close to call&rdquo; instead of naming one. Otherwise the ticks under the best match show which of your priorities it wins outright. On the comparison page you can tap the priority chips to add or remove one, and the best match updates straight away.</p>
         <div className="nh-mw-example" aria-label="Example: three priorities and their weights">
-          {[["Price vs budget", 63, 100], ["Space", 87, 7], ["Public transport", 68, 56]].map(([label, a, b], index) => (
+          {[["Value for money", 46.8, 32], ["Space", 86.7, 7], ["Public transport connectivity", 75, 84]].map(([label, a, b], index) => (
             <div key={String(label)} className="nh-mw-weight">
               <span className="nh-mw-chip"><b>{index + 1}</b>{label}</span>
               <span className="nh-mw-weight-pct">{pct(PRIORITY_WEIGHTS_BY_RANK[index])}</span>
               <span className="nh-mw-weight-scores">Bishan {a} · Serangoon {b}</span>
             </div>
           ))}
-          <p className="nh-mw-total">Weighted total: <b>Bishan 72</b> · Serangoon 59</p>
+          <p className="nh-mw-total">Weighted total: <b>Bishan 66.4</b> · Serangoon 33.7</p>
         </div>
       </section>
 
@@ -61,7 +61,7 @@ export function MethodologyWalkthrough() {
           <div className="nh-rc-better"><b>{topBottomLabel(68)}</b><BlockIcons betterThanPct={68} tone="better" size="lg" /><small>beats 68%</small></div>
           <div className="nh-rc-worse"><b>{topBottomLabel(41)}</b><BlockIcons betterThanPct={41} tone="worse" size="lg" /><small>beats 41%</small></div>
         </div>
-        <p className="nh-method-note">Green is the better flat on a line and red the weaker. Equal values get no colour.</p>
+        <p className="nh-method-note">Green is the better flat on a line and red the weaker. With three or more flats, amber is in between. Equal values get no colour.</p>
       </section>
 
       <section id="price-space" className="nh-method-section nh-mw" aria-labelledby="price-space-heading">
@@ -70,7 +70,7 @@ export function MethodologyWalkthrough() {
         <MeasureTable rows={[
           ["Asking price", "with how far over or under your budget", "$", "Lower is better"],
           ["Price per sqm", "", "$", "Lower is better"],
-          ["Gain after 10 years", "what you could gain or lose on the asking price", "%", "More is better"],
+          ["Net gain", "what you could make or lose if you pay the asking price and sell after 10 years", "$", "More is better"],
           ["Floor area", "", "sqm", "More is better"],
           ["Remaining lease", "", "years", "More is better"],
         ]} />
@@ -93,42 +93,43 @@ export function MethodologyWalkthrough() {
 
       <section id="investment-potential" className="nh-method-section nh-mw" aria-labelledby="investment-potential-heading">
         <h2 id="investment-potential-heading">{FUTURE_VALUE_NAME}</h2>
-        <p className="nh-method-question">We take the fair price estimate, grow it with the market, and lower it for the years of lease used up. The gain is that figure against the price you pay, so a cheaper asking price means a bigger gain.</p>
-        <p>The three market speeds come from HDB&apos;s Resale Price Index: 1.0% a year is the weakest 10 years since 2000, 2.4% is the average since the 1996 peak, and 4.2% is the last 10 years. What a shorter lease costs comes from about 237,000 resale sales between 2017 and 2026.</p>
-        <p>It&apos;s a projection, not a promise. It leaves out loan interest, fees, renovation and inflation. We don&apos;t project a flat once its lease would fall below 40 years, because too few flats that old have sold.</p>
+        <p className="nh-method-question">We work out how much money you might make or lose if you pay the asking price, live in the flat for 10 years, then sell it. We call this the net gain, and the ranking uses it.</p>
+        <p>You put in the down payment, the loan payments and buyer&apos;s stamp duty. You get back the sale price, less the agent fee and the loan still owed. The sale price is our market estimate, grown with the market and lowered for the years of lease used up. The break-even price is the most you could pay and still get back what you put in. You can change the price, how long you stay, the market growth, the loan and the fee, but the ranking always uses the listed price and the choices the card starts from: 10 years, 2.4% market growth, a 25-year HDB loan at 2.6% and a 2% agent fee.</p>
+        <p>The three market speeds come from HDB&apos;s Resale Price Index: 1.0% a year is the weakest 10 years since 2000, 2.4% is the average since the 1996 peak, and 4.2% is the last 10 years. The same speed is used for every town, because a block&apos;s past growth said little about its later growth. What a shorter lease costs comes from about 237,000 resale sales between 2017 and 2026.</p>
+        <p>It&apos;s a projection, not a promise. The card leaves out renovation, legal fees, property tax, repairs, inflation and the rent you save. We don&apos;t project a flat once its lease would fall below 40 years, because too few flats that old have sold.</p>
       </section>
 
       <section id="bus-train" className="nh-method-section nh-mw" aria-labelledby="bus-train-heading">
-        <h2 id="bus-train-heading">Public transport</h2>
+        <h2 id="bus-train-heading">Public transport connectivity</h2>
         <p className="nh-method-question">Each line is measured for every HDB block in Singapore and ranked on its own. The headline &ldquo;Top X%&rdquo; for public transport is the average of the five.</p>
         <MeasureTable rows={[
-          ["Time to your first train or bus", "walk plus typical wait", "min", "Shorter is better"],
-          ["Areas you can reach by direct bus", "different bus corridors", "count", "More is better"],
-          ["Areas reachable with one bus change", "extra corridors with one change at the same stop", "count", "More is better"],
+          ["Walking and waiting time to your quickest bus or train", "walk plus typical wait", "min", "Shorter is better"],
+          ["Towns within 60 min by direct bus", "out of 37 towns, with walking and waiting", "count", "More is better"],
+          ["Towns within 60 min by bus, changing once at most", "the same 37 towns, so never fewer than by direct bus", "count", "More is better"],
           ["Stations within 30 min by train", "", "count", "More is better"],
-          ["Backup route if your usual stop is down", "best route that doesn't share your usual stop or line", "min", "Shorter is better"],
+          ["Walking and waiting time if your usual stop is down", "best route that doesn't share your usual stop or line", "min", "Shorter is better"],
         ]} />
       </section>
 
       <section id="driving" className="nh-method-section nh-mw" aria-labelledby="driving-heading">
-        <h2 id="driving-heading">Driving and road access</h2>
+        <h2 id="driving-heading">Driving connectivity</h2>
         <p className="nh-method-question">The same Singapore-wide ranking for three driving lines. The green sign shows the expressway you reach first.</p>
         <MeasureTable rows={[
           ["Drive to the nearest major road", "expressway or major road, at a normal hour", "min", "Shorter is better"],
-          ["Extra time at peak", "weekday 8 am compared with 11 am", "min", "Less is better"],
-          ["Backup route if your usual road is blocked", "extra time on the best route that avoids it", "min", "Less is better"],
+          ["Extra time at the morning peak", "weekday 8 am compared with 11 am", "min", "Less is better"],
+          ["Extra time to the next nearest major road", "the quickest drive to a major road that avoids at least a third of the usual one", "min", "Less is better"],
         ]} />
       </section>
 
       <section id="schools-rings" className="nh-method-section nh-mw" aria-labelledby="schools-rings-heading">
         <h2 id="schools-rings-heading">Schools near each flat</h2>
-        <p className="nh-method-question">Each flat sits in the middle of two rings, 1 km and 2 km. The dots are schools from the MOE school list, placed by direction and distance. Your school is the orange dot.</p>
+        <p className="nh-method-question">Each flat sits in the middle of two rings, 1 km and 2 km. The dots are schools from the MOE school list, placed by direction and distance. Your school is the yellow star.</p>
         <p>Distances are straight-line. Living within 1 or 2 km doesn&apos;t guarantee a place, so check MOE&apos;s registration rules. Schools are not ranked across Singapore.</p>
       </section>
 
       <section id="your-trips" className="nh-method-section nh-mw" aria-labelledby="your-trips-heading">
         <h2 id="your-trips-heading">Your trips</h2>
-        <p className="nh-method-question">If you add a place you go often, we time the trip from each flat by public transport at the day and time you chose. It shows under &ldquo;At a glance&rdquo; and is compared between your flats only.</p>
+        <p className="nh-method-question">If you add a place you go often, we time the trip from each flat by public transport or by car, whichever you choose, at the day and time you leave. You also see the route on a map. The time shows under &ldquo;At a glance&rdquo; and is compared between your flats only.</p>
       </section>
 
       <section id="data-sources" className="nh-method-section nh-mw" aria-labelledby="data-sources-heading">

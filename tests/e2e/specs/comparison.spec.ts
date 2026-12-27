@@ -108,8 +108,8 @@ test.describe("NearHome manual comparison (no external API)", () => {
   test("ticks the priorities the best match wins and re-ranks on investment potential", async ({ page }) => {
     const sessionId = "best-match-test";
     const flats = [
-      { id: "flat-1", name: "1 Long Lease Road", asking: 960000, estimate: 924505, months: 972, scores: { SPACE: 60, LEASE: 100, FUTURE_VALUE: 74.6 } },
-      { id: "flat-2", name: "2 Short Lease Road", asking: 680000, estimate: 691794, months: 696, scores: { SPACE: 80, LEASE: 45, FUTURE_VALUE: 39.2 } },
+      { id: "flat-1", name: "1 Long Lease Road", asking: 960000, estimate: 924505, months: 972, scores: { SPACE: 60, LEASE: 100, FUTURE_VALUE: 100 } },
+      { id: "flat-2", name: "2 Short Lease Road", asking: 680000, estimate: 691794, months: 696, scores: { SPACE: 80, LEASE: 45, FUTURE_VALUE: 9.6 } },
     ];
     await page.route(`**/api/v1/sessions/${sessionId}**`, async (route) => {
       const path = new URL(route.request().url()).pathname;
@@ -137,7 +137,7 @@ test.describe("NearHome manual comparison (no external API)", () => {
     const bestMatch = page.locator('[data-demo-id="comparison-results"]');
     await expect(bestMatch.getByRole("heading", { name: "2 Short Lease Road" })).toBeVisible();
     await expect(bestMatch.getByRole("listitem")).toHaveText(["✓ Space"]);
-    await expect(page.getByRole("row", { name: /Gain after 10 years/ })).toContainText("+16.1%");
+    await expect(page.getByRole("row", { name: /Net gain/ })).toContainText(/[+−]\$[\d,]+/);
 
     const chips = page.locator('[data-demo-id="comparison-priorities"]');
     await chips.getByRole("button", { name: "Space" }).click();
@@ -148,9 +148,9 @@ test.describe("NearHome manual comparison (no external API)", () => {
 
     // Moving the card's controls changes the projection, never the best match.
     const card = page.getByRole("region", { name: "Investment potential" });
-    await expect(card).toContainText("+16.1%");
+    await expect(card).toContainText("+20.6%");
     await card.getByRole("button", { name: /Slow/ }).click();
-    await expect(card).not.toContainText("+16.1%");
+    await expect(card).not.toContainText("+20.6%");
     await expect(bestMatch.getByRole("heading", { name: "1 Long Lease Road" })).toBeVisible();
 
     await page.setViewportSize({ width: 390, height: 844 });
@@ -265,11 +265,11 @@ test.describe("NearHome manual comparison (no external API)", () => {
     const transport = page.getByRole("group", { name: "Main transport mode" });
     await transport.getByRole("button", { name: "Driving" }).click();
     await expect(transport.getByRole("button", { name: /Driving/ })).toHaveAttribute("aria-pressed", "true");
-    await expect(page.getByLabel("Priority 1 factor")).toHaveValue("AFFORDABILITY");
+    await expect(page.getByLabel("Priority 1 factor")).toHaveValue("FAIR_PRICE");
 
     await page.getByRole("button", { name: /Add a priority/ }).click();
     await page.getByRole("button", { name: "Choose a priority to add" }).click();
-    await page.getByRole("listbox", { name: "Available priorities" }).getByRole("option", { name: "Public transport" }).click();
+    await page.getByRole("listbox", { name: "Available priorities" }).getByRole("option", { name: "Public transport connectivity" }).click();
     await expect(page.getByRole("list", { name: "Decision priorities" }).getByRole("listitem")).toHaveCount(2);
     const transportDragHandle = page.getByRole("button", { name: "Drag to reorder Public transport" });
     await transportDragHandle.focus();
@@ -280,7 +280,7 @@ test.describe("NearHome manual comparison (no external API)", () => {
     await transportDragHandle.press("Space");
     await expect(page.getByLabel("Priority 1 factor")).toHaveValue("PUBLIC_TRANSPORT");
     await page.getByRole("button", { name: /Remove Public transport/ }).click();
-    await expect(page.getByLabel("Priority 1 factor")).toHaveValue("AFFORDABILITY");
+    await expect(page.getByLabel("Priority 1 factor")).toHaveValue("FAIR_PRICE");
   });
 
   test("collapses, edits and removes a confirmed regular destination", async ({ page }) => {
@@ -537,13 +537,6 @@ test.describe("NearHome manual comparison (no external API)", () => {
     await expect(page.getByText("weighted_comparables_v3")).toHaveCount(0);
     await expect(page.getByText(/effective weighted|similarity 0\.07692|View raw evidence/i)).toHaveCount(0);
 
-    await page.getByText("See valuation evidence").first().click();
-    await expect(page.getByText("Why this estimate?").first()).toBeVisible();
-    await expect(page.getByText("Similar recent transactions").first()).toBeVisible();
-    await expect(page.getByText(/6 closest matches shown from 209 eligible records/).first()).toBeVisible();
-    await expect(page.getByText("Very similar").first()).toBeVisible();
-    await expect(page.getByText(/View all comparable transactions|View all transactions/i)).toHaveCount(0);
-
     await expect(page.getByText("Transport breakdown").first()).toBeVisible();
     await expect(page.getByText("View transport details")).toHaveCount(0);
     const accessButton = page.getByRole("button", { name: "Access details" }).first();
@@ -599,21 +592,14 @@ test.describe("NearHome manual comparison (no external API)", () => {
     });
 
     await page.goto("/session/schools-ui/comparison");
-    await expect(page.getByText("Better for nearby schools: 217 Bishan Street 23")).toBeVisible();
-    await expect(page.getByText("Strong school access")).toBeVisible();
-    await expect(page.getByText("No nearby schools found")).toBeVisible();
-    await expect(page.getByText("Not assessed", { exact: true })).toBeVisible();
-    await expect(page.getByText("2 total", { exact: true })).toBeVisible();
-    await expect(page.getByText("570 m", { exact: true })).toBeVisible();
-    await expect(page.getByText("0.569615893154275 km")).toHaveCount(0);
-    await expect(page.getByText(/We could not match 1 selected school/)).toHaveCount(1);
-
-    const expand = page.getByRole("button", { name: "View 2 nearby schools" });
-    await expect(expand).toHaveAttribute("aria-expanded", "false");
-    await expand.click();
-    await expect(page.getByRole("button", { name: "Hide 2 nearby schools" })).toHaveAttribute("aria-expanded", "true");
-    await expect(page.getByText("Catholic High School")).toBeVisible();
-    await expect(page.getByText("Kuo Chuan Presbyterian Primary School")).toBeVisible();
+    const schools = page.locator("#sec-schools");
+    await expect(schools.getByText("within 1 km. 2 within 2 km")).toBeVisible();
+    await expect(schools.getByText("Not assessed", { exact: true })).toBeVisible();
+    await expect(schools.getByText("We couldn't find Made Up School.")).toBeVisible();
+    await expect(schools.getByText("How the flats compare for schools")).toHaveCount(0);
+    await schools.getByRole("button", { name: /217 Bishan Street 23/ }).click();
+    await expect(schools.getByText("Catholic High School")).toBeVisible();
+    await expect(schools.getByText("570 m", { exact: true })).toBeVisible();
   });
 
   test("two-listing comparison flow", async ({ page }) => {

@@ -1,5 +1,7 @@
-import { futureValueScore } from "@/lib/methodology-scoring";
-import { standardGain, valueInputs } from "@/lib/future-value";
+import { SAMPLE_ROUTES } from "@/demo/trip-routes";
+import { fairPriceScore, futureValueScore } from "@/lib/methodology-scoring";
+import { valueInputs } from "@/lib/future-value";
+import { standardNetGain } from "@/lib/purchase";
 
 type DemoListing = {
   listing_id: string;
@@ -95,8 +97,8 @@ function demoFairPrice(listing: DemoListing, index: number) {
 }
 
 const illustrativeFactors = [
-  { publicTransport: 82, driving: 74, schools: 76 },
-  { publicTransport: 74, driving: 84, schools: 88 },
+  { publicTransport: 71, driving: 74, schools: 82 },
+  { publicTransport: 88, driving: 84, schools: 88 },
 ];
 
 function scoreComponent(name: string, score: number, value: Record<string, unknown>, explanation: string, evidence: Array<Record<string, unknown>> = []) {
@@ -121,66 +123,80 @@ function illustrativeTransport(index: number) {
   const bishops = index === 0;
   return buildRollup([
     scoreComponent("access", bishops ? 79 : 86, { selected_access_path: { access_mode: "direct_walk", station_name: bishops ? "Bishan MRT" : "Serangoon MRT", walk_to_boarding_stop_minutes: bishops ? 8 : 5, station_entry_minutes: 3, total_expected_minutes: bishops ? 11 : 8 } }, "The sample route has a short walk to the rail network."),
-    scoreComponent("bus_coverage", bishops ? 86 : 68, { direct_corridors: bishops ? 8 : 5, one_transfer_new_corridors: bishops ? 14 : 10 }, "The sample bus network offers several direct services and transfer options."),
+    scoreComponent("bus_coverage", bishops ? 86 : 68, { direct_corridors: bishops ? 9 : 14, one_transfer_new_corridors: bishops ? 99 : 110 }, "The sample bus network offers several direct services and transfer options."),
     scoreComponent("mrt_reach", bishops ? 84 : 80, {}, "The sample rail network reaches key destinations with limited transfers.", [{ primary_station_name: bishops ? "Bishan MRT" : "Serangoon MRT", primary_station_lines: bishops ? ["NSL", "CCL"] : ["NEL", "CCL"], zero_transfer_30: bishops ? 8 : 7, one_transfer_30_incremental: bishops ? 13 : 12, multi_transfer_30_incremental: 4, reachable_station_summaries: {} }]),
     scoreComponent("route_resilience", bishops ? 79 : 63, { fallback_examples: [{ label: "Alternative route option" }, { label: "Second route option" }] }, "The sample route set includes alternatives if a usual route is disrupted."),
   ]);
 }
 
+// The usual drive to a major road and its backup, as measured for these two real blocks. The peak delays are illustrative.
+const sampleRoads = [
+  [
+    { name: "ANG MO KIO AVENUE 1", latitude: 1.3641975, longitude: 103.8433625, minutes: 4.4, line: "gdhGo{yxRu@dAl@h@`Av@c@f@KRC`@FPDFFHpDvCaDvDYRq@P_CGc@Ca@@k@LYPUZe@j@uAbBc@f@U`@Od@m@nCq@xC[fAqBo@sAc@iBw@aE}@i@KmCm@MC?QN}Ca@QAI" },
+    { name: "BRADDELL ROAD", latitude: 1.3447412, longitude: 103.8408395, minutes: 5.8, line: "gdhGo{yxRu@dAl@h@`Av@n@w@RMRGV@PDh@XhAj@t@h@\\d@DFfAvBb@M^O`CeBt@}@b@gA\\gANc@ZDnAPvANzARtSrCp@FRBPBt@HnIhA`Ft@h@Fz@NfCApA?J?AtBA|CAx@Av@ObAU`A]fAiBnEWn@Qr@Iv@?|@Hx@BTLV" },
+  ],
+  [
+    { name: "YIO CHU KANG LINK", latitude: 1.3568322, longitude: 103.8738483, minutes: 2.6, line: "eigGqw~xRJeB}@Gg@bFgAS]Gq@MqBm@oAk@MGMGuBy@a@KuAMObBI?eAGIA" },
+    { name: "UPPER SERANGOON ROAD", latitude: 1.350103, longitude: 103.8738231, minutes: 3.5, line: "eigGqw~xRJeBhCRbAFK`FZB|@?X?d@MNI\\OJIlDiCx@o@l@g@h@f@vB`BfBnA|@h@]z@w@e@gByAcBqAOM" },
+  ],
+];
+const samplePeaks: Array<Array<[string, number, number]>> = [
+  [["Selected entry: Ang Mo Kio Avenue 1", 4.4, 0.4], ["CBD (Raffles Place)", 17.6, 5.1], ["Jurong East", 20.6, 3.9], ["Tampines", 21.8, 2.6]],
+  [["Selected entry: Yio Chu Kang Link", 2.6, 0.3], ["CBD (Raffles Place)", 18.8, 3.6], ["Jurong East", 25.5, 2.5], ["Tampines", 18.5, 1.6]],
+];
+
 function illustrativeDriving(index: number) {
   const bishops = index === 0;
   return buildRollup([
-    scoreComponent("major_road_access", bishops ? 72 : 86, {}, "The sample drive reaches a major road in a short time.", [{ selected: true, expressway: bishops ? "PIE" : "CTE", name: "Sample road entry", peak_duration_minutes: bishops ? 8 : 6, off_peak_duration_minutes: bishops ? 5 : 4 }]),
+    scoreComponent("major_road_access", bishops ? 72 : 86, {}, "The sample drive reaches a major road in a short time.", (sampleRoads[index] ?? sampleRoads[0]).map((road, order) => ({ selected: order === 0, sla_major_road_name: road.name, catalogue_target_latitude: road.latitude, catalogue_target_longitude: road.longitude, baseline_driving_duration_minutes: road.minutes, encoded_polyline: road.line }))),
     scoreComponent("route_connectivity", bishops ? 80 : 84, { distinct_expressways_reached: bishops ? 3 : 4, independent_alternatives: bishops ? 2 : 3, partially_independent_alternatives: 1 }, "Several alternative road corridors are available in this sample assessment."),
-    scoreComponent("peak_access_penalty", bishops ? 66 : 78, { penalty_minutes: bishops ? 3 : 2 }, "The sample has a modest peak-hour increase in road access time.", [{ selected: true, peak_duration_minutes: bishops ? 8 : 6, off_peak_duration_minutes: bishops ? 5 : 4, penalty_minutes: bishops ? 3 : 2 }]),
+    scoreComponent("peak_access_penalty", bishops ? 66 : 78, { penalty_minutes: bishops ? 3 : 2 }, "The sample has a modest peak-hour increase in road access time.", (samplePeaks[index] ?? samplePeaks[0]).map(([destination, off, delay]) => ({ destination, off_peak_minutes: off, peak_minutes: off + delay, delay_minutes: delay }))),
   ]);
 }
 
+// Real MOE schools and straight-line distances, in kilometres.
+const sampleSchools: Array<Array<[string, string, number]>> = [
+  [["Catholic High School", "MIXED LEVEL", 0.5], ["Townsville Primary School", "PRIMARY", 0.68], ["Whitley Secondary School", "SECONDARY", 0.7], ["Eunoia Junior College", "JUNIOR COLLEGE", 0.93], ["Teck Ghee Primary School", "PRIMARY", 0.95], ["Deyi Secondary School", "SECONDARY", 1.06], ["Kuo Chuan Presbyterian Secondary School", "SECONDARY", 1.1], ["Kuo Chuan Presbyterian Primary School", "PRIMARY", 1.17], ["Ang Mo Kio Secondary School", "SECONDARY", 1.29], ["Raffles Institution", "MIXED LEVEL", 1.35], ["Guangyang Secondary School", "SECONDARY", 1.47], ["Ang Mo Kio Primary School", "PRIMARY", 1.63], ["Jing Shan Primary School", "PRIMARY", 1.69], ["Ai Tong School", "PRIMARY", 1.73], ["CHIJ Our Lady of Good Counsel", "PRIMARY", 1.75], ["Raffles Girls' School (Secondary)", "SECONDARY", 1.8], ["Beatty Secondary School", "SECONDARY", 1.8], ["St. Gabriel's Primary School", "PRIMARY", 1.82], ["Mayflower Secondary School", "SECONDARY", 1.87], ["Anderson Secondary School", "SECONDARY", 1.91]],
+  [["Zhonghua Secondary School", "SECONDARY", 0.72], ["Yangzheng Primary School", "PRIMARY", 0.76], ["Peicai Secondary School", "SECONDARY", 0.77], ["St. Gabriel's Secondary School", "SECONDARY", 0.83], ["Nanyang Junior College", "JUNIOR COLLEGE", 0.85], ["Zhonghua Primary School", "PRIMARY", 0.85], ["CHIJ Our Lady of Good Counsel", "PRIMARY", 1.13], ["St. Gabriel's Primary School", "PRIMARY", 1.28], ["Paya Lebar Methodist Girls' School (Secondary)", "SECONDARY", 1.33], ["Paya Lebar Methodist Girls' School (Primary)", "PRIMARY", 1.36], ["Maris Stella High School", "MIXED LEVEL", 1.43], ["Serangoon Garden Secondary School", "SECONDARY", 1.82], ["Bartley Secondary School", "SECONDARY", 1.83], ["Yuying Secondary School", "SECONDARY", 1.91], ["Bowen Secondary School", "SECONDARY", 1.94], ["Xinghua Primary School", "PRIMARY", 1.96], ["Anderson Serangoon Junior College", "JUNIOR COLLEGE", 1.99]],
+];
+const sampleSchoolsFurther: Array<Record<string, number>> = [{}, { "Ai Tong School": 4.56, "Ang Mo Kio Primary School": 4.15 }];
+
 function illustrativeSchools(index: number, namedSchools: string[] = []) {
-  const closer = index === 1;
-  const nearestDistance = closer ? 0.42 : 0.68;
+  const schools = sampleSchools[index] ?? sampleSchools[0];
+  const distanceTo = (name: string) => schools.find(([school]) => school === name)?.[2] ?? sampleSchoolsFurther[index]?.[name] ?? null;
+  const known = namedSchools.filter((name) => distanceTo(name) !== null);
   return {
-    score: closer ? 88 : 74, score_status: "calculated" as const, status: "available",
-    schools_within_1km: closer ? 3 : 1, schools_within_2km: closer ? 7 : 5,
-    nearest_school_distance_km: nearestDistance,
-    nearby_schools: [
-      { school_name: "Example Primary School", level: "PRIMARY", distance_km: nearestDistance, address: "Illustrative location", bearing_deg: 40 },
-      ...(closer ? [
-        { school_name: "Example North Primary School", level: "PRIMARY", distance_km: 0.8, address: "Illustrative location", bearing_deg: 330 },
-        { school_name: "Example South Secondary School", level: "SECONDARY", distance_km: 0.95, address: "Illustrative location", bearing_deg: 200 },
-      ] : []),
-      { school_name: "Example Secondary School", level: "SECONDARY", distance_km: closer ? 1.1 : 1.4, address: "Illustrative location", bearing_deg: 120 },
-      { school_name: "Example East Primary School", level: "PRIMARY", distance_km: closer ? 1.5 : 1.6, address: "Illustrative location", bearing_deg: 80 },
-      { school_name: "Example West Primary School", level: "PRIMARY", distance_km: closer ? 1.7 : 1.8, address: "Illustrative location", bearing_deg: 260 },
-      { school_name: "Example Hill Secondary School", level: "SECONDARY", distance_km: 1.9, address: "Illustrative location", bearing_deg: 160 },
-    ],
-    // The first flat sits inside 2 km of a chosen school; the second does not, so the walkthrough shows both outcomes.
-    named_school_distances_km: Object.fromEntries(namedSchools.map((name) => [name, closer ? 2.6 : 1.3])),
-    matched_named_schools: Object.fromEntries(namedSchools.map((name) => [name, name])),
-    explanation: "Illustrative school counts and distances used to demonstrate how the results compare.",
-    warnings: ["School locations and distances are illustrative, not live data."],
+    score: index === 1 ? 88 : 82, score_status: "calculated" as const, status: "available",
+    schools_within_1km: schools.filter(([, , distance]) => distance <= 1).length, schools_within_2km: schools.length,
+    nearest_school_distance_km: schools[0][2],
+    nearby_schools: schools.map(([school_name, level, distance_km]) => ({ school_name, level, distance_km, address: "" })),
+    named_school_distances_km: Object.fromEntries(namedSchools.map((name) => [name, distanceTo(name)])),
+    matched_named_schools: Object.fromEntries(namedSchools.map((name) => [name, known.includes(name) ? name : null])),
+    explanation: "Real school counts and straight-line distances for the two sample flats.",
+    warnings: [],
   };
 }
 
-// Illustrative block comparisons for the walkthrough: [value, better-than %] per measure.
+// Block comparisons for the walkthrough: [value, better-than %] per measure. The values are what the maps on the
+// comparison page work out for these two blocks, so both agree; the percentages are illustrative.
 const illustrativeBenchmarks: Array<Record<string, [number, number]>> = [
-  { pt_access_cost_minutes: [11, 62], pt_direct_bus_corridors: [8, 74], pt_one_transfer_bus_corridors: [14, 69], pt_mrt_stations_within_30_min: [25, 77], pt_backup_entry_cost_minutes: [14, 58], drive_major_road_baseline_minutes: [5, 55], drive_peak_delay_minutes: [3, 48], drive_route_flexibility_extra_minutes: [4, 52] },
-  { pt_access_cost_minutes: [8, 81], pt_direct_bus_corridors: [5, 41], pt_one_transfer_bus_corridors: [10, 47], pt_mrt_stations_within_30_min: [23, 71], pt_backup_entry_cost_minutes: [17, 39], drive_major_road_baseline_minutes: [4, 72], drive_peak_delay_minutes: [2, 63], drive_route_flexibility_extra_minutes: [2, 70] },
+  { pt_access_cost_minutes: [4, 71], pt_direct_bus_areas_within_60_min: [12, 67], pt_bus_areas_within_60_min: [19, 77], pt_mrt_stations_within_30_min: [142, 90], pt_backup_entry_cost_minutes: [5, 86], drive_major_road_baseline_minutes: [4.4, 55], drive_peak_delay_minutes: [3, 48], drive_next_road_extra_minutes: [1.4, 49] },
+  { pt_access_cost_minutes: [1, 93], pt_direct_bus_areas_within_60_min: [17, 90], pt_bus_areas_within_60_min: [22, 97], pt_mrt_stations_within_30_min: [141, 89], pt_backup_entry_cost_minutes: [6, 64], drive_major_road_baseline_minutes: [2.6, 72], drive_peak_delay_minutes: [2, 63], drive_next_road_extra_minutes: [0.9, 59] },
 ];
 const benchmarkUnits: Record<string, [string, "lower" | "higher"]> = {
-  pt_access_cost_minutes: ["minutes", "lower"], pt_direct_bus_corridors: ["areas", "higher"], pt_one_transfer_bus_corridors: ["areas", "higher"], pt_mrt_stations_within_30_min: ["stations", "higher"], pt_backup_entry_cost_minutes: ["minutes", "lower"],
-  drive_major_road_baseline_minutes: ["minutes", "lower"], drive_peak_delay_minutes: ["minutes", "lower"], drive_route_flexibility_extra_minutes: ["minutes", "lower"],
+  pt_access_cost_minutes: ["minutes", "lower"], pt_direct_bus_areas_within_60_min: ["towns", "higher"], pt_bus_areas_within_60_min: ["towns", "higher"], pt_mrt_stations_within_30_min: ["stations", "higher"], pt_backup_entry_cost_minutes: ["minutes", "lower"],
+  drive_major_road_baseline_minutes: ["minutes", "lower"], drive_peak_delay_minutes: ["minutes", "lower"], drive_next_road_extra_minutes: ["minutes", "lower"],
 };
 
 const benchmarkLabels: Record<string, string> = {
   pt_access_cost_minutes: "Time to board a useful bus or train",
-  pt_direct_bus_corridors: "Areas reachable by direct bus",
-  pt_one_transfer_bus_corridors: "Areas reachable with one bus transfer",
+  pt_direct_bus_areas_within_60_min: "Towns within 60 min by direct bus",
+  pt_bus_areas_within_60_min: "Towns within 60 min by bus, changing once at most",
   pt_mrt_stations_within_30_min: "MRT stations within 30 minutes",
   pt_backup_entry_cost_minutes: "Backup entry time (best independent route)",
   drive_major_road_baseline_minutes: "Baseline estimated drive to a major road",
   drive_peak_delay_minutes: "Typical weekday peak-hour delay",
-  drive_route_flexibility_extra_minutes: "Extra minutes of the best independent alternative route",
+  drive_next_road_extra_minutes: "Extra minutes to the next nearest major road",
 };
 
 function illustrativeLocationBenchmarks(index: number) {
@@ -202,11 +218,12 @@ const mockComparison = (state: DemoState) => {
   const namedSchools = Array.isArray(state.buyer_profile?.named_schools) ? state.buyer_profile.named_schools.map(String) : [];
   const profilePriorities = Array.isArray(state.buyer_profile?.priorities) ? state.buyer_profile.priorities : [];
   const priorityNames = profilePriorities.map((priority) => typeof priority === "string" ? priority : String((priority as Record<string, unknown>).priority_type ?? ""));
-  const priorities = priorityNames.length ? priorityNames.slice(0, 3) : ["AFFORDABILITY", "SPACE", "PUBLIC_TRANSPORT"];
+  const priorities = priorityNames.length ? priorityNames.slice(0, 3) : ["FAIR_PRICE", "SPACE", "PUBLIC_TRANSPORT"];
+  const valueScore = (listing: DemoState["listings"][number], index: number) => Math.round(fairPriceScore(listing.asking_price, demoFairPrice(listing, index).central_estimate, 1));
   const perListingFit = state.listings.map((listing, index) => {
     const factor = illustrativeFactors[index];
     const scores: Record<string, number> = {
-      AFFORDABILITY: Math.max(20, Math.min(100, Math.round((budget / listing.asking_price) * 100))),
+      FAIR_PRICE: valueScore(listing, index),
       SPACE: Math.max(20, Math.min(100, Math.round((listing.floor_area_sqm / Math.max(...state.listings.map((item) => item.floor_area_sqm))) * 100))),
       PUBLIC_TRANSPORT: factor.publicTransport,
       DRIVING_ACCESS: factor.driving,
@@ -219,15 +236,14 @@ const mockComparison = (state: DemoState) => {
   });
   const allPriorityScores = state.listings.map((listing, index) => {
     const factor = illustrativeFactors[index];
-    const gain = standardGain(valueInputs(listing, demoFairPrice(listing, index)));
+    const gain = standardNetGain({ ...valueInputs(listing, demoFairPrice(listing, index)), asking: listing.asking_price });
     return {
-      AFFORDABILITY: Math.max(20, Math.min(100, Math.round((budget / listing.asking_price) * 100))),
+      FAIR_PRICE: valueScore(listing, index),
       SPACE: Math.max(20, Math.min(100, Math.round((listing.floor_area_sqm / Math.max(...state.listings.map((item) => item.floor_area_sqm))) * 100))),
       LEASE: Math.min(100, Math.round((listing.remaining_lease_years / 75) * 100)),
       PUBLIC_TRANSPORT: factor.publicTransport,
       DRIVING: factor.driving,
       SCHOOLS: factor.schools,
-      FAIR_PRICE: index === 0 ? 62 : 41,
       FUTURE_VALUE: gain === null ? 0 : Math.round(futureValueScore(gain)),
     };
   });
@@ -251,7 +267,7 @@ const mockComparison = (state: DemoState) => {
     schools_by_listing: Object.fromEntries(ids.map((id, index) => [id, illustrativeSchools(index, namedSchools)])),
     location_benchmark_display: "on" as const,
     location_benchmarks_by_listing: Object.fromEntries(ids.map((id, index) => [id, illustrativeLocationBenchmarks(index)])),
-    journey_results: ids.map((id, index) => ({ listing_id: id, important_location_id: "demo-location-0", mode: "PUBLIC_TRANSPORT", duration_minutes: index === 0 ? 31 : 25, difference_from_fastest_seconds: index === 0 ? 360 : 0, is_fastest: index === 1, status: "AVAILABLE", provider: "ILLUSTRATIVE", requested_day_type: "WEEKDAY", requested_time_local: "08:00:00" })),
+    journey_results: ids.map((id, index) => ({ listing_id: id, important_location_id: "demo-location-0", mode: "PUBLIC_TRANSPORT", duration_minutes: index === 0 ? 31 : 25, difference_from_fastest_seconds: index === 0 ? 360 : 0, is_fastest: index === 1, status: "AVAILABLE", provider: "ILLUSTRATIVE", route: SAMPLE_ROUTES[index] ?? null, requested_day_type: "WEEKDAY", requested_time_local: "08:00:00" })),
     regular_destination_journeys: ids.map((id, index) => ({ journey_estimate_id: `demo-drive-${index + 1}`, listing_id: id, important_location_id: "demo-location-0", destination_label: "Raffles Place", destination_address: "Raffles Place, Singapore", selected_day_type: "WEEKDAY", selected_time_local: "08:00:00", duration_minutes: index === 0 ? 24 : 19, difference_from_fastest_seconds: index === 0 ? 300 : 0, is_fastest: index === 1, status: "AVAILABLE", provider: "ILLUSTRATIVE", source: "ILLUSTRATIVE", confidence: "LOW" })),
     observations: [],
     enrichment_summary: ids.flatMap((listing_id) => ["PROPERTY_DATA", "LEASE", "TRANSACTION_DATA", "SCHOOLS", "PUBLIC_TRANSPORT", "DRIVING_ACCESS"].map((enrichment_type) => ({ listing_id, enrichment_type, status: "SUCCEEDED" }))), demo_mode: true,
@@ -380,14 +396,14 @@ export function buildResultsPreview(transportMode: "MAINLY_PUBLIC_TRANSPORT" | "
   const state: DemoState = {
     ...emptyState(),
     profile_saved: true,
-    buyer_profile: { max_budget: 750000, main_transport_mode: transportMode, schools_matter: true, named_schools: namedSchools, priorities: ["AFFORDABILITY", "SPACE", "PUBLIC_TRANSPORT"] },
+    buyer_profile: { max_budget: 750000, main_transport_mode: transportMode, schools_matter: true, named_schools: namedSchools, priorities: ["FAIR_PRICE", "SPACE", "PUBLIC_TRANSPORT"] },
     listings: listings.map(({ image: _image, ...listing }, index) => ({ ...listing, listing_id: `demo-flat-${index + 1}` })),
   };
   return {
     comparison: mockComparison(state),
     session: {
       listings: state.listings,
-      buyer_profile: { main_transport_mode: transportMode, max_budget: 750000, priorities: ["AFFORDABILITY", "SPACE", "PUBLIC_TRANSPORT"], schools_matter: true, named_schools: namedSchools, named_school: null, important_locations: importantLocations },
+      buyer_profile: { main_transport_mode: transportMode, max_budget: 750000, priorities: ["FAIR_PRICE", "SPACE", "PUBLIC_TRANSPORT"], schools_matter: true, named_schools: namedSchools, named_school: null, important_locations: importantLocations },
     },
   };
 }

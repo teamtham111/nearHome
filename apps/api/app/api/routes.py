@@ -1,15 +1,16 @@
 """API route handlers."""
 
 from datetime import UTC, datetime, timedelta
+from secrets import compare_digest
 from uuid import UUID, uuid4
 
 import httpx
-from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request, status
+from fastapi import APIRouter, Depends, Header, HTTPException, Path, Query, Request, Response, status
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse
 from redis import Redis
 from redis.exceptions import RedisError
-from sqlalchemy import func
+from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -27,11 +28,12 @@ from app.domain.models import (
     ImportantLocation,
     build_priorities,
 )
-from app.models.orm import SessionFeedbackORM
+from app.models.orm import AmenityDatasetORM, SessionFeedbackORM
 from app.repositories.enrichment_job_repository import EnrichmentJobRepository
 from app.repositories.enrichment_repository import EnrichmentRepository
 from app.repositories.session_repository import ListingLimitError, SessionRepository
 from app.schemas.comparison import (
+    MAX_TRIPS,
     BuyerProfileInput,
     ComparisonResponse,
     ConfirmListingFromInput,
@@ -44,6 +46,8 @@ from app.schemas.comparison import (
     SessionCreateResponse,
     SessionFeedbackInput,
     SmartPasteInput,
+    TripInput,
+    TripPlanInput,
 )
 from app.schemas.enrichment_jobs import EnrichmentJobStartResponse, EnrichmentJobStatusResponse
 from app.services.comparison_service import ComparisonService
@@ -395,6 +399,44 @@ def create_manual_listing(
     }
 
 
+def _check_trip_change(request: Request, session_id: UUID, db: Session) -> None:
+    """Refuse a trip change for a comparison without priorities, or past the day's limit."""
+    if SessionRepository(db).get_buyer_profile(session_id) is None:
+        raise HTTPException(status_code=404, detail="Comparison not found")
+    if not within_daily_client_cap(request, "trips", settings.trip_changes_daily_cap_per_client):
+        raise HTTPException(status_code=429, detail="Daily limit for trip changes reached. Try again tomorrow.")
+
+
+@router.post("/sessions/{session_id}/trips", status_code=status.HTTP_201_CREATED)
+def add_trip(session_id: UUID, body: TripInput, request: Request, db: Session = Depends(get_db)) -> dict:
+    """Add a place the buyer goes often, and time only that trip from each flat."""
+    _check_trip_change(request, session_id, db)
+    trip = SessionRepository(db).add_trip(session_id, body)
+    if trip is None:
+        raise HTTPException(status_code=409, detail=f"You can compare up to {MAX_TRIPS} trips. Remove one first.")
+    EnrichmentService(db).time_trip(session_id, trip)
+    return {"important_location_id": str(trip.important_location_id)}
+
+
+@router.put("/sessions/{session_id}/trips/{trip_id}")
+def change_trip(
+    session_id: UUID, trip_id: UUID, body: TripPlanInput, request: Request, db: Session = Depends(get_db)
+) -> dict:
+    """Change the day, the time or the way of travel of one trip, and time it again."""
+    _check_trip_change(request, session_id, db)
+    trip = SessionRepository(db).set_trip_plan(session_id, trip_id, body)
+    if trip is None:
+        raise HTTPException(status_code=404, detail="Trip not found")
+    EnrichmentService(db).time_trip(session_id, trip)
+    return {"important_location_id": str(trip.important_location_id)}
+
+
+@router.delete("/sessions/{session_id}/trips/{trip_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_trip(session_id: UUID, trip_id: UUID, db: Session = Depends(get_db)) -> None:
+    if not SessionRepository(db).delete_trip(session_id, trip_id):
+        raise HTTPException(status_code=404, detail="Trip not found")
+
+
 @router.get("/sessions/{session_id}/comparison", response_model=ComparisonResponse)
 def get_comparison(session_id: UUID, db: Session = Depends(get_db)) -> ComparisonResponse:
     service = ComparisonService(db)
@@ -548,6 +590,19 @@ def _place_search_service(request: Request, db: Session = Depends(get_db)) -> Pl
         get_places_adapter(),
         allow_request=lambda: within_daily_client_cap(request, "places", settings.places_daily_cap_per_client),
     )
+
+
+@router.get("/amenity-data")
+def amenity_data(x_amenity_token: str = Header(default=""), db: Session = Depends(get_db)) -> Response:
+    """The newest nearby amenities data, for the web server only."""
+    token = settings.amenity_data_token
+    if not token or not compare_digest(x_amenity_token.encode(), token.encode()):
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Not found")
+    payload = db.scalar(select(AmenityDatasetORM.payload_gz).order_by(AmenityDatasetORM.id.desc()).limit(1))
+    if payload is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Not found")
+    headers = {"Content-Encoding": "gzip", "Cache-Control": "no-store"}
+    return Response(payload, media_type="application/json", headers=headers)
 
 
 @router.get("/provider-usage")

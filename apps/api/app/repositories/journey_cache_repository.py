@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import UTC, datetime, time, timedelta
+from typing import Any
 
 from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
@@ -60,6 +61,7 @@ class JourneyCacheRepository:
         provider: str,
         provider_status: str | None,
         retrieved_at: datetime,
+        route: dict[str, Any] | None = None,
     ) -> None:
         values = {
             "origin_key": origin_key,
@@ -70,6 +72,7 @@ class JourneyCacheRepository:
             "duration_seconds": duration_seconds,
             "provider": provider,
             "provider_status": provider_status,
+            "route_json": route,
             "retrieved_at": retrieved_at,
         }
         statement = insert(JourneyRouteCacheORM).values(**values)
@@ -79,6 +82,7 @@ class JourneyCacheRepository:
                 "duration_seconds": statement.excluded.duration_seconds,
                 "provider": statement.excluded.provider,
                 "provider_status": statement.excluded.provider_status,
+                "route_json": statement.excluded.route_json,
                 "retrieved_at": statement.excluded.retrieved_at,
             },
         )

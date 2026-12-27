@@ -42,6 +42,7 @@ function formatNumber(value: number): string {
 export function formatMeasurementValue(measurement: BenchmarkMeasurement): string {
   if (measurement.value_status === "worst") {
     if (measurement.key === "pt_access_cost_minutes") return "No practical bus or rail entry confirmed";
+    if (["pt_backup_entry_cost_minutes", "drive_next_road_extra_minutes"].includes(measurement.key)) return "No backup available";
     return "No practical option confirmed";
   }
   if (measurement.value_status !== "measured" || measurement.value == null) return "Not available";

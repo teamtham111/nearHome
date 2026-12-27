@@ -30,6 +30,7 @@ from app.engines.location_benchmarks.measurements import (
     MEASUREMENTS,
     MEASUREMENTS_BY_KEY,
     UNRANKED_FEATURES,
+    block_table_values,
     extract_measurements,
 )
 from app.models.orm import BlockLocationFeatureORM
@@ -65,7 +66,7 @@ class BenchmarkPublishError(RuntimeError):
 def _measurements_for_row(db: Session, feature_set: str, row: Any) -> dict[str, dict[str, Any]]:
     """Stored measurements, re-extracted from the saved payload if extraction changed."""
     measurements = dict(row.measurements_json or {})
-    expected = {d.key for d in MEASUREMENTS if d.feature_set == feature_set}
+    expected = {d.key for d in MEASUREMENTS if d.feature_set == feature_set and d.extract is not None}
     if expected <= set(measurements):
         return measurements
     blob = (
@@ -133,6 +134,14 @@ def build_and_publish(
                         row.computed_at,
                     )
         sources[feature_set].update({"blocks_used": used, "blocks_stale_excluded": stale})
+        for definition in MEASUREMENTS:
+            if definition.feature_set == feature_set and definition.extract is None:
+                now = datetime.now(UTC)
+                values[definition.key] = {
+                    block: (value, "measured", now)
+                    for block, value in block_table_values(definition.key).items()
+                    if block in town_of
+                }
 
     meta = repo.registry_metadata()
     version_row = repo.create_version(

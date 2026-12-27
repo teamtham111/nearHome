@@ -11,11 +11,6 @@ const clamp = (score: number) => Math.max(0, Math.min(100, score));
 export const round1 = (value: number) => Math.round(value * 10) / 10;
 export const round2 = (value: number) => Math.round(value * 100) / 100;
 
-export function affordabilityScore(askingPrice: number, maxBudget: number) {
-  const ratio = maxBudget > 0 ? askingPrice / maxBudget : Number.POSITIVE_INFINITY;
-  return clamp(100 - Math.max(0, ratio - 0.75) * 200);
-}
-
 export function spaceScore(floorAreaSqm: number) {
   return clamp(((floorAreaSqm - 60) / 60) * 100);
 }
@@ -33,9 +28,9 @@ export function fairPriceScore(askingPrice: number, estimate: number, factor: nu
   return clamp(50 + gap * factor * 500);
 }
 
-/** Projected gain on the asking price after 10 years, in percent: a 10% loss scores 0 and a 25% gain 100. */
-export function futureValueScore(gainPercent: number) {
-  return clamp(((gainPercent + 10) / 35) * 100);
+/** Net gain after 10 years, in dollars: losing $200,000 scores 0, breaking even 50 and making $200,000 100. */
+export function futureValueScore(netGain: number) {
+  return clamp(50 + netGain / 4_000);
 }
 
 /** Weighted average of the assessed parts; weights are rescaled over the parts that have a score. */

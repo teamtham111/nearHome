@@ -27,7 +27,7 @@ describe("deriveEnrichmentProgress", () => {
 
     // (8 + 8 + 22) of 2 listings x 100 weight; only geocoding is settled for both listings.
     expect(progress).toMatchObject({ percent: 19, completedCount: 1 });
-    expect(progress.message).toBe("Calculating fair-price estimates and public transport…");
+    expect(progress.message).toBe("Calculating market estimates and public transport…");
   });
 
   it("only reaches 100 percent after a completed job", () => {
@@ -56,7 +56,7 @@ describe("deriveEnrichmentProgress", () => {
     expect(progress.percent).toBe(32);
     expect(progress.completedCount).toBe(2);
     expect(progress.unavailableCount).toBe(1);
-    expect(progress.errorMessage).toBe("Fair price information is unavailable.");
+    expect(progress.errorMessage).toBe("Value for money information is unavailable.");
   });
 
   it("never moves backwards as listings are enriched one after another", () => {
@@ -74,7 +74,7 @@ describe("deriveEnrichmentProgress", () => {
       for (const enrichment_type of order) {
         runs.push({ listing_id, enrichment_type, status: "RUNNING" });
         record();
-        // Listing two's fair price is unavailable, as for a listing without nearby sales.
+        // Listing two's market estimate is unavailable, as for a listing without nearby sales.
         const status = listing_id === "two" && enrichment_type === "FAIR_PRICE" ? "UNAVAILABLE" : "SUCCEEDED";
         runs[runs.length - 1] = { listing_id, enrichment_type, status };
         record();

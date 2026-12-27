@@ -73,7 +73,10 @@ class BuyerProfileORM(Base):
 
     session: Mapped[ComparisonSessionORM] = relationship(back_populates="buyer_profile")
     hard_requirements: Mapped[list[HardRequirementORM]] = relationship(back_populates="buyer_profile")
-    important_locations: Mapped[list[ImportantLocationORM]] = relationship(back_populates="buyer_profile")
+    # In the order they were saved. Rows saved before 2026-12-27 have no time, and come first.
+    important_locations: Mapped[list[ImportantLocationORM]] = relationship(
+        back_populates="buyer_profile", order_by="ImportantLocationORM.confirmed_at.asc().nulls_first()"
+    )
 
 
 class HardRequirementORM(Base):
@@ -355,6 +358,7 @@ class JourneyEstimateORM(Base):
     status: Mapped[str] = mapped_column(String(50), nullable=False)
     provider: Mapped[str] = mapped_column(String(50))
     provider_status: Mapped[str | None] = mapped_column(String(100))
+    route_json: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))
     retrieved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     listing: Mapped[ConfirmedListingORM] = relationship(back_populates="journey_estimates")
@@ -664,6 +668,7 @@ class JourneyRouteCacheORM(Base):
     duration_seconds: Mapped[int | None] = mapped_column(Integer)
     provider: Mapped[str] = mapped_column(String(50), nullable=False)
     provider_status: Mapped[str | None] = mapped_column(String(100))
+    route_json: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))
     retrieved_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
 
     __table_args__ = (
@@ -676,6 +681,18 @@ class JourneyRouteCacheORM(Base):
             name="uq_journey_route_cache_trip",
         ),
     )
+
+
+class AmenityDatasetORM(Base):
+    """One build of the nearby amenities data. The newest is served; delete it to go back to the one before."""
+
+    __tablename__ = "amenity_datasets"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    payload_gz: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
+    place_count: Mapped[int] = mapped_column(Integer, nullable=False)
+    block_count: Mapped[int] = mapped_column(Integer, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
 
 
 class PlaceSearchORM(Base):

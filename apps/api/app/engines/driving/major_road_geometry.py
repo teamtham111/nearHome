@@ -18,6 +18,15 @@ from app.networks.route_overlap import decode_google_polyline
 _METRES_PER_DEGREE_LATITUDE = 111_320.0
 NEAR_ROAD_REASON = "sustained_aligned_sla_overlap_hugging_road"
 
+# A backup drive to a major road may use at most this share of the usual drive,
+# as the first streets out of an estate are often shared. Points this close to the other
+# drive count as the same road. The web page picks the same backup with the same numbers (lib/map-evidence.ts).
+# Kept out of DrivingConfig on purpose: that is hashed into the baseline version, so a change would discard
+# every saved drive, and this only reads them.
+BACKUP_MAX_SHARED_FRACTION = 2 / 3
+BACKUP_SAME_ROAD_METRES = 25.0
+BACKUP_SAMPLE_METRES = 10.0
+
 
 @dataclass(frozen=True)
 class SustainedEntryValidation:
@@ -121,6 +130,28 @@ def validate_sustained_major_road_entry(
     return SustainedEntryValidation(
         False, "no_sustained_sla_major_road_overlap", sustained, **diagnostics()  # type: ignore[arg-type]
     )
+
+
+def shared_drive_fraction(usual_polyline: str, other_polyline: str) -> float | None:
+    """How much of the usual drive the other drive also uses, from 0 to 1; None without geometry for both."""
+    usual, other = decode_google_polyline(usual_polyline), decode_google_polyline(other_polyline)
+    if len(usual) < 2 or len(other) < 2:
+        return None
+    total = shared = 0.0
+    for start, end in zip(usual, usual[1:], strict=False):
+        length = _distance_metres(start, end)
+        if length <= 0:
+            continue
+        total += length
+        parts = max(1, math.ceil(length / BACKUP_SAMPLE_METRES))
+        for index in range(parts):
+            point = _interpolate(start, end, (index + 0.5) / parts)
+            if any(
+                _point_segment_distance(point, left, right) <= BACKUP_SAME_ROAD_METRES
+                for left, right in zip(other, other[1:], strict=False)
+            ):
+                shared += length / parts
+    return shared / total if total else None
 
 
 def _distance_to_road_metres(point: tuple[float, float], road: SlaMajorRoad) -> float | None:

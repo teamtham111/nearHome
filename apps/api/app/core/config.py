@@ -161,6 +161,9 @@ class Settings(BaseSettings):
     enrichment_daily_cap_per_client: int = 40
     # New Google Places requests a day per network address. Stored answers do not count.
     places_daily_cap_per_client: int = 200
+    # Trips added or changed on the comparison page a day per network address.
+    # Each one can send a OneMap and a Mapbox request for every flat.
+    trip_changes_daily_cap_per_client: int = 100
 
     # Hard usage counters for metered providers (app/services/provider_usage.py).
     # Each request is counted in the database *before* it is sent, and once a
@@ -188,6 +191,9 @@ class Settings(BaseSettings):
     # Google Places search for a buyer's saved places. Answers are stored and
     # reused. While this is off, the web app searches OneMap instead.
     places_endpoints_enabled: bool = False
+    # Shared with the web server, which reads the stored nearby amenities with
+    # it. While empty, the endpoint is off and the web app uses its own file.
+    amenity_data_token: str = ""
 
     # Saved-place journeys: "free" routes transit through OneMap and driving
     # through Mapbox typical traffic; "google" uses the Google route matrix.

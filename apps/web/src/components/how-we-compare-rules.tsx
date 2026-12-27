@@ -5,7 +5,7 @@ import { topBottomLabel } from "@/lib/percentile-labels";
 import {
   PRIORITY_WEIGHTS_BY_RANK,
   TIE_THRESHOLD,
-  affordabilityScore,
+  fairPriceScore,
   futureValueScore,
   leaseScore,
   rescaledWeights,
@@ -26,11 +26,11 @@ const pct = (weight: number) => `${Math.round(weight * 100)}%`;
 const money = (value: number) => `$${value.toLocaleString("en-SG")}`;
 
 // Worked example: the same Bishan and Serangoon flats the walkthrough uses.
-const SAMPLE = { askingPrice: 838_000, budget: 900_000, floorAreaSqm: 112, leaseYears: 63 };
-const BISHAN_TRANSPORT_BEATS = [62, 74, 69, 77, 58];
+const SAMPLE = { askingPrice: 838_000, estimate: 832_600, floorAreaSqm: 112, leaseYears: 63 };
+const BISHAN_TRANSPORT_BEATS = [71, 62, 66, 90, 86];
 const BISHAN_TRANSPORT = BISHAN_TRANSPORT_BEATS.reduce((sum, value) => sum + value, 0) / BISHAN_TRANSPORT_BEATS.length;
-const SAMPLE_GAIN = 16.1;
-const SERANGOON_SCORES = [100, 7, 56];
+const SAMPLE_LOSS = 100_000;
+const SERANGOON_SCORES = [32, 7, 84];
 
 function Curve({ path, ticks }: { path: string; ticks: Array<[number, string]> }) {
   return (
@@ -76,7 +76,7 @@ function SchoolRings() {
 
 function CorridorDiagram() {
   return (
-    <svg className="nh-hw-diagram" viewBox="0 0 520 200" role="img" aria-label="Buses 52, 88 and 162 run along the same road to Toa Payoh and count as one corridor. Bus 410 goes to Ang Mo Kio and is a second corridor. The flat reaches 2 areas by direct bus, not 4.">
+    <svg className="nh-hw-diagram" viewBox="0 0 520 200" role="img" aria-label="Buses 52, 88 and 162 run along the same road to Toa Payoh and count as one corridor. Bus 410 goes to Ang Mo Kio and is a second corridor. The stop has 2 corridors, not 4.">
       <rect x="20" y="88" width="18" height="26" rx="2" fill="#182e2b" />
       <text x="29" y="132" fontSize="12" fill="#182e2b" textAnchor="middle">Home</text>
       <path d="M40 100H82" stroke="#8f948c" strokeDasharray="3 3" />
@@ -94,7 +94,7 @@ function CorridorDiagram() {
       <text x="200" y="142" fontSize="11" fill="#0f342e">Bus 410</text>
       <text x="200" y="166" fontSize="11" fill="#0f342e" fontWeight="600">Corridor 2</text>
       <text x="410" y="154" fontSize="12" fill="#182e2b">To Ang Mo Kio</text>
-      <text x="20" y="194" fontSize="12" fill="#586761">This flat reaches 2 areas by direct bus, not 4.</text>
+      <text x="20" y="194" fontSize="12" fill="#586761">This stop has 2 bus corridors, not 4.</text>
     </svg>
   );
 }
@@ -120,15 +120,14 @@ function DriveNotDistanceDiagram() {
 
 export function HowWeCompareRules() {
   const two = rescaledWeights([true, true, false]);
-  const budgetPct = (SAMPLE.askingPrice / SAMPLE.budget) * 100;
-  const price = round1(affordabilityScore(SAMPLE.askingPrice, SAMPLE.budget));
+  const price = round1(fairPriceScore(SAMPLE.askingPrice, SAMPLE.estimate, 1));
   const space = round1(spaceScore(SAMPLE.floorAreaSqm));
   const lease = round1(leaseScore(SAMPLE.leaseYears));
   const bishanScores = [price, space, BISHAN_TRANSPORT];
   const parts = bishanScores.map((score, index) => round1(score * PRIORITY_WEIGHTS_BY_RANK[index]));
   const bishanTotal = round1(parts.reduce((sum, value) => sum + value, 0));
   const serangoonTotal = round1(SERANGOON_SCORES.reduce((sum, score, index) => sum + score * PRIORITY_WEIGHTS_BY_RANK[index], 0));
-  const labels = ["Price vs budget", "Space", "Public transport"];
+  const labels = ["Value for money", "Space", "Public transport connectivity"];
 
   return (
     <>
@@ -142,9 +141,9 @@ export function HowWeCompareRules() {
             <thead><tr><th scope="col">Priority</th><th scope="col">How the 0 to 100 score is set</th><th scope="col">Shape</th></tr></thead>
             <tbody>
               <tr>
-                <th scope="row">Price vs budget</th>
-                <td>100 if the asking price is 75% of your budget or less. Each 1% above that takes off 2 points, so it reaches 0 at 125% of your budget.<small>{money(SAMPLE.askingPrice)} on a {money(SAMPLE.budget)} budget is {budgetPct.toFixed(1)}%, so 100 − {(budgetPct - 75).toFixed(1)} × 2 = {price.toFixed(1)}</small></td>
-                <td><Curve path="M4 6H48L122 42H156" ticks={[[48, "75%"], [122, "125%"]]} /></td>
+                <th scope="row">Value for money</th>
+                <td>50 when the asking price matches our estimate. Each 1% below the estimate adds 5 points and each 1% above takes 5 off. When we&apos;re less sure of the estimate, the effect is smaller.<small>{money(SAMPLE.askingPrice)} against our estimate of {money(SAMPLE.estimate)} is 0.6% above, so it scores {price.toFixed(1)}</small></td>
+                <td><FairPriceCurve /></td>
               </tr>
               <tr>
                 <th scope="row">Space</th>
@@ -152,34 +151,29 @@ export function HowWeCompareRules() {
                 <td><Curve path="M4 42H34L120 6H156" ticks={[[34, "60"], [120, "120 sqm"]]} /></td>
               </tr>
               <tr>
-                <th scope="row">Lease left</th>
+                <th scope="row">Remaining lease</th>
                 <td>0 at 40 years, rising evenly to 100 at 80 years.<small>{SAMPLE.leaseYears} years scores {lease.toFixed(1)}</small></td>
                 <td><Curve path="M4 42H34L120 6H156" ticks={[[34, "40 yrs"], [120, "80 yrs"]]} /></td>
               </tr>
               <tr>
-                <th scope="row">Public transport</th>
+                <th scope="row">Public transport connectivity</th>
                 <td>The average of the flat&apos;s five Singapore rankings, as a &ldquo;beats&rdquo; figure. &ldquo;{topBottomLabel(BISHAN_TRANSPORT)}&rdquo; means it beats {BISHAN_TRANSPORT}% of HDB blocks, so it scores {BISHAN_TRANSPORT}.<small>Bishan beats {BISHAN_TRANSPORT_BEATS.join(", ")}%: average {BISHAN_TRANSPORT}</small></td>
                 <td><BlockIcons betterThanPct={BISHAN_TRANSPORT} tone="better" /></td>
               </tr>
               <tr>
-                <th scope="row">Driving</th>
+                <th scope="row">Driving connectivity</th>
                 <td>The flat&apos;s Singapore ranking for the drive to the nearest major road, as a &ldquo;beats&rdquo; figure. &ldquo;{topBottomLabel(55)}&rdquo; means it beats 55% of HDB blocks, so it scores 55.<small>Bishan beats 55%: scores 55</small></td>
                 <td className="nh-hw-shape-text">Ranked the same way as public transport, using one line</td>
               </tr>
               <tr>
-                <th scope="row">Schools</th>
+                <th scope="row">School access</th>
                 <td>15 points for each school within 1 km and 5 for each school 1 to 2 km away, up to 100.<small>1 within 1 km and 4 more within 2 km: 15 + 20 = 35</small></td>
                 <td><SchoolRings /></td>
               </tr>
               <tr>
-                <th scope="row">Fair price</th>
-                <td>50 when the asking price matches our estimate. Each 1% below the estimate adds 5 points and each 1% above takes 5 off. When we&apos;re less sure of the estimate, the effect is smaller.<small>0.6% above the estimate scores about 47</small></td>
-                <td><FairPriceCurve /></td>
-              </tr>
-              <tr>
                 <th scope="row">{FUTURE_VALUE_NAME}</th>
-                <td>0 for a loss of 10% or more on the asking price after 10 years, rising evenly to 100 for a gain of 25%. The market always grows 2.4% a year here, whatever you set on the card. A flat with under 50 years of lease left scores 0.<small>A gain of {SAMPLE_GAIN}% scores about {Math.round(futureValueScore(SAMPLE_GAIN))}</small></td>
-                <td><Curve path="M4 42H34L120 6H156" ticks={[[34, "−10%"], [120, "+25%"]]} /></td>
+                <td>This uses the net gain: what you might make or lose if you buy at the asking price and sell after 10 years. Breaking even scores 50, losing $200,000 or more scores 0, and making $200,000 or more scores 100. It always uses the choices the card starts from, whatever you set there. A flat with under 50 years of lease left scores 0.<small>Losing ${SAMPLE_LOSS.toLocaleString("en-SG")} scores {Math.round(futureValueScore(-SAMPLE_LOSS))}</small></td>
+                <td><Curve path="M4 42H34L120 6H156" ticks={[[34, "−$200k"], [120, "+$200k"]]} /></td>
               </tr>
             </tbody>
           </table>
@@ -189,7 +183,7 @@ export function HowWeCompareRules() {
 
       <section id="one-flat" className="nh-method-section nh-hw" aria-labelledby="one-flat-heading">
         <h2 id="one-flat-heading">One flat, start to finish</h2>
-        <p className="nh-method-question">Blk 214 Bishan Street 23: {money(SAMPLE.askingPrice)}, {SAMPLE.floorAreaSqm} sqm, {SAMPLE.leaseYears} years of lease. The buyer&apos;s budget is {money(SAMPLE.budget)} and their priorities are price vs budget, space, then public transport.</p>
+        <p className="nh-method-question">Blk 214 Bishan Street 23: {money(SAMPLE.askingPrice)}, {SAMPLE.floorAreaSqm} sqm, {SAMPLE.leaseYears} years of lease. Our estimate is {money(SAMPLE.estimate)}. The buyer&apos;s priorities are value for money, space, then public transport connectivity.</p>
         <div className="nh-hw-calc">
           {labels.map((label, index) => (
             <div key={label}>
@@ -210,17 +204,17 @@ export function HowWeCompareRules() {
       <section id="singapore-ranking" className="nh-method-section nh-hw" aria-labelledby="singapore-ranking-heading">
         <h2 id="singapore-ranking-heading">How the Singapore ranking works</h2>
         <p className="nh-method-question">Every HDB block in Singapore is measured once on each public transport and driving line, and then lined up from worst to best. A flat&apos;s place in that line is what &ldquo;Top&rdquo; and &ldquo;Bottom&rdquo; describe.</p>
-        <div className="nh-hw-strip" aria-label="Bishan beats 68% of blocks, so it is Top 32%">
-          <i style={{ left: "68%" }} />
+        <div className="nh-hw-strip" aria-label={`Bishan beats ${BISHAN_TRANSPORT}% of blocks, so it is ${topBottomLabel(BISHAN_TRANSPORT)}`}>
+          <i style={{ left: `${BISHAN_TRANSPORT}%` }} />
           <span className="nh-hw-strip-l">Worst block</span>
-          <span className="nh-hw-strip-m" style={{ left: "68%" }}>Bishan: beats 68%, so {topBottomLabel(68)}</span>
+          <span className="nh-hw-strip-m" style={{ left: `${BISHAN_TRANSPORT}%` }}>Bishan: beats {BISHAN_TRANSPORT}%, so {topBottomLabel(BISHAN_TRANSPORT)}</span>
           <span className="nh-hw-strip-r">Best block</span>
         </div>
         <div className="nh-method-grid">
-          <div className="nh-method-card"><h3>Ties count as not beaten</h3><p>&ldquo;Beats 68%&rdquo; means 68% of blocks did strictly worse. Blocks with the same result aren&apos;t counted as beaten.</p></div>
+          <div className="nh-method-card"><h3>Ties count as not beaten</h3><p>&ldquo;Beats 75%&rdquo; means 75% of blocks did strictly worse. Blocks with the same result aren&apos;t counted as beaten.</p></div>
           <div className="nh-method-card"><h3>Your list doesn&apos;t change it</h3><p>A block is always compared with every HDB block, never with the other flats you paste.</p></div>
           <div className="nh-method-card"><h3>Worst isn&apos;t the same as unavailable</h3><p>If the routes worked but there&apos;s nothing practical (no frequent bus, no station within reach), the block ranks last on that line. If our data or routing failed, the line shows as unavailable and is left out.</p></div>
-          <div className="nh-method-card"><h3>Real minutes on screen</h3><p>Time to your first train or bus, and the backup route, are ranked on an effort figure where walking and waiting weigh more. What you see is the real time: walk plus typical wait.</p></div>
+          <div className="nh-method-card"><h3>Real minutes on screen</h3><p>The walk and wait for your quickest bus or train, and for your backup, are ranked on an effort figure where walking and waiting weigh more. What you see is the real time: walk plus typical wait.</p></div>
         </div>
       </section>
 
@@ -228,13 +222,13 @@ export function HowWeCompareRules() {
         <h2 id="what-each-line-measures-heading">What each line measures</h2>
         <p className="nh-method-question">The definitions behind each row of the public transport and driving cards.</p>
 
-        <h3 className="nh-hw-sub">Public transport</h3>
+        <h3 className="nh-hw-sub">Public transport connectivity</h3>
         <dl className="nh-method-terms nh-hw-terms">
-          <dt>Time to your first train or bus</dt><dd>The easiest of three ways in: walk to a bus corridor, walk to a station, or take a feeder bus to a station. Typical wait is half the gap between buses at the morning peak.</dd>
-          <dt>Areas you can reach by direct bus</dt><dd>Different bus corridors you can ride without changing. A corridor only counts if its buses come at least every 15 minutes at the morning peak.</dd>
-          <dt>Areas reachable with one bus change</dt><dd>Extra corridors you reach by changing once at the same stop.</dd>
+          <dt>Walking and waiting time to your quickest bus or train</dt><dd>The easiest of three ways in: walk to a bus corridor, walk to a station, or take a feeder bus to a station. Typical wait is half the gap between buses at the morning peak.</dd>
+          <dt>Towns within 60 min by direct bus</dt><dd>How many of 37 towns (every HDB town, plus busy places such as Orchard and Changi Airport) one bus takes you to, counting the walk and the wait. You start from any stop within a 10 min walk, and each town counts once however many buses go there. Towns within a 15 min walk count too.</dd>
+          <dt>Towns within 60 min by bus, changing once at most</dt><dd>The same towns, stops and time limit, but you may change once, at the stop where you get off. So this is never fewer than the towns by direct bus.</dd>
           <dt>Stations within 30 min by train</dt><dd>MRT and LRT stations you can reach within 30 minutes on the train.</dd>
-          <dt>Backup route if your usual stop is down</dt><dd>The best way in that uses a different stop or station and a different bus corridor or rail line.</dd>
+          <dt>Walking and waiting time if your usual stop is down</dt><dd>The best way in that uses a different stop or station and a different bus corridor or rail line.</dd>
         </dl>
         <details className="nh-method-more">
           <summary>Diagram: what a bus corridor is <span aria-hidden="true">＋</span></summary>
@@ -249,8 +243,8 @@ export function HowWeCompareRules() {
         <h3 className="nh-hw-sub">Driving and road access</h3>
         <dl className="nh-method-terms nh-hw-terms">
           <dt>Drive to the nearest major road</dt><dd>A confirmed drive to a real place where a car can join an expressway or major road, at a normal hour. A road that&apos;s close on the map but can&apos;t be joined doesn&apos;t count.</dd>
-          <dt>Extra time at peak</dt><dd>The same drives at 8 am on a weekday compared with 11 am, using typical traffic.</dd>
-          <dt>Backup route if your usual road is blocked</dt><dd>The extra minutes on the best route that avoids your usual way out.</dd>
+          <dt>Extra time at the morning peak</dt><dd>The same drives at 8 am on a weekday compared with 11 am, using typical traffic.</dd>
+          <dt>Extra time to the next nearest major road</dt><dd>How much longer the backup drive takes when the usual one is jammed. The backup must avoid at least a third of the usual drive. It can join a different major road, or the same one by another path. A block with no such drive shows no backup available and ranks lowest.</dd>
         </dl>
         <details className="nh-method-more">
           <summary>Diagram: why we time the drive, not the distance <span aria-hidden="true">＋</span></summary>
@@ -259,7 +253,7 @@ export function HowWeCompareRules() {
           <DriveNotDistanceDiagram />
         </details>
 
-        <h3 className="nh-hw-sub">Schools</h3>
+        <h3 className="nh-hw-sub">School access</h3>
         <p className="nh-hw-plain">Straight-line distance from the flat to each school on the MOE list. Living within 1 or 2 km doesn&apos;t guarantee a place.</p>
       </section>
 

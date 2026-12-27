@@ -14,7 +14,7 @@ export const evaluationGuides: EvaluationGuide[] = [
   {
     id: "transport",
     icon: "◎",
-    label: "Public transport",
+    label: "Public transport connectivity",
     manualChecks: [
       "Find nearby bus stops and stations. Check the walking routes.",
       "Look up the buses at each stop and trace where they go.",
@@ -33,7 +33,7 @@ export const evaluationGuides: EvaluationGuide[] = [
   {
     id: "driving",
     icon: "▱",
-    label: "Driving",
+    label: "Driving connectivity",
     manualChecks: [
       "Locate the roads and expressway entrances near each flat.",
       "Compare likely routes to the places you visit regularly.",
@@ -52,26 +52,26 @@ export const evaluationGuides: EvaluationGuide[] = [
   {
     id: "fair-price",
     icon: "⌁",
-    label: "Fair price",
+    label: "Value for money",
     manualChecks: [
       "Search recent resale transactions in the same town.",
       "Compare flat type, floor area, lease and transaction timing.",
       "Check how the asking price sits against relevant evidence.",
     ],
     title: "Put the asking price in context.",
-    description: "NearHome measures a fair-price reference from historical resale patterns, with comparable transactions to show the local evidence.",
-    metrics: [["Fair price", "Comparable transactions"], ["Confidence", "Strength of the evidence"]],
+    description: "NearHome makes a market estimate from historical resale patterns, with comparable transactions to show the local evidence.",
+    metrics: [["Market estimate", "Comparable transactions"], ["Confidence", "Strength of the evidence"]],
     takeaway: "An estimate helps you ask better questions; it is not an official HDB valuation.",
     disclosures: [
-      { title: "What we measure", items: ["Estimated market value — a reference value based on historical HDB resale patterns and the confirmed listing details. It is not a recommended offer price.", "Asking-price difference — the listing’s asking price minus the estimated value, shown in dollars and as a percentage. A positive difference means the asking price is above the estimate.", "Comparable transactions — similar resale records that give local market context. They are selected for factors such as recency, area, remaining lease, location and, where available, storey.", "Confidence — how strong the comparable evidence is: its effective amount, similarity, recency, spread, missing optional fields and any relaxed filters. It is not a guarantee that the estimate is correct.", "Budget and affordability — considered elsewhere in your comparison. They do not change the fair-price estimate."] },
-      { title: "How it’s calculated", items: ["Primary method — the app’s CatBoost valuation model estimates value from historical transactions and listing details. The visible comparable rows provide evidence and context; they are not a small average used on their own to produce the primary estimate.", "Fallback method — if the CatBoost model cannot produce a prediction, NearHome uses weighted comparable transactions instead. More relevant and more recent records carry more weight.", "Likely range — shown alongside the central estimate using the saved residual interval from the valuation model. It is a range of uncertainty, not a promised selling price.", "Price labels — within 2% is ‘close to estimated market value’; >2–5% is ‘slightly’ above/below; >5–10% is above/below; and >10% is significantly above/below. These are interpretation labels, not confidence levels.", "If neither the model nor defensible comparable evidence can produce an estimate, NearHome marks fair price unavailable rather than guessing."] },
+      { title: "What we measure", items: ["Estimated market value — a reference value based on historical HDB resale patterns and the confirmed listing details. It is not a recommended offer price.", "Asking-price difference — the listing’s asking price minus the estimated value, shown in dollars and as a percentage. A positive difference means the asking price is above the estimate.", "Comparable transactions — similar resale records that give local market context. They are selected for factors such as recency, area, remaining lease, location and, where available, storey.", "Confidence — how strong the comparable evidence is: its effective amount, similarity, recency, spread, missing optional fields and any relaxed filters. It is not a guarantee that the estimate is correct.", "Budget and affordability — considered elsewhere in your comparison. They do not change the market estimate."] },
+      { title: "How it’s calculated", items: ["Primary method — the app’s CatBoost valuation model estimates value from historical transactions and listing details. The visible comparable rows provide evidence and context; they are not a small average used on their own to produce the primary estimate.", "Fallback method — if the CatBoost model cannot produce a prediction, NearHome uses weighted comparable transactions instead. More relevant and more recent records carry more weight.", "Likely range — shown alongside the central estimate using the saved residual interval from the valuation model. It is a range of uncertainty, not a promised selling price.", "Price labels — within 2% is ‘close to estimated market value’; >2–5% is ‘slightly’ above/below; >5–10% is above/below; and >10% is significantly above/below. These are interpretation labels, not confidence levels.", "If neither the model nor defensible comparable evidence can produce an estimate, NearHome marks the market estimate unavailable rather than guessing."] },
       { title: "Data and limits", items: ["The model is trained on historical HDB resale transactions. It cannot account for future market changes, seller circumstances or details that are not in the available listing evidence.", "The remaining lease and floor area are required. If either is missing or invalid, no valuation is produced. When neither past sales nor the listing gives the lease, it is estimated from the year HDB completed the block and marked as an estimate.", "A CatBoost estimate can still be shown when no defensible comparable rows are available, but NearHome warns that the local comparable evidence is unavailable and lowers confidence accordingly.", "This is decision support only — not an official HDB valuation, loan valuation or offer-price recommendation."] },
     ],
   },
   {
     id: "schools",
     icon: "◇",
-    label: "Schools",
+    label: "School access",
     manualChecks: [
       "Find nearby schools and the routes from each flat.",
       "Check the schools that matter to your household.",
@@ -144,7 +144,7 @@ export type Methodology = {
 export const methodology: Methodology[] = [
   {
     id: "transport",
-    label: "Public transport",
+    label: "Public transport connectivity",
     question: "How practical is it to get around without a car?",
     selectorTitle: "How the score is weighted",
     components: [
@@ -291,7 +291,7 @@ export const methodology: Methodology[] = [
   },
   {
     id: "driving",
-    label: "Driving",
+    label: "Driving connectivity",
     question: "How practical is it to get around by car?",
     selectorTitle: "How the score is weighted",
     components: [
@@ -413,7 +413,7 @@ export const methodology: Methodology[] = [
   },
   {
     id: "fair-price",
-    label: "Fair price",
+    label: "Value for money",
     question: "Is the asking price in line with recent sales?",
     selectorTitle: "How the price check works",
     components: [
@@ -424,7 +424,7 @@ export const methodology: Methodology[] = [
         oneLine: "A reference value for the flat",
         why: "A model trained on past resale transactions can weigh the flat’s details together, which a plain average of nearby sales cannot.",
         groups: [],
-        facts: ["Primary method: a valuation model trained on historical HDB resale transactions.", "Fallback: if the model cannot produce a prediction, weighted comparable transactions are used. More relevant and more recent sales count more.", "The remaining lease and floor area are required. Without them, no estimate is produced. When neither past sales nor the listing gives the lease, it is estimated from the year HDB completed the block and marked as an estimate.", "Fair price is an estimate, a likely range and a label. It becomes a 0 to 100 score only if you rank it as one of your priorities."],
+        facts: ["Primary method: a valuation model trained on historical HDB resale transactions.", "Fallback: if the model cannot produce a prediction, weighted comparable transactions are used. More relevant and more recent sales count more.", "The remaining lease and floor area are required. Without them, no estimate is produced. When neither past sales nor the listing gives the lease, it is estimated from the year HDB completed the block and marked as an estimate.", "The market estimate is a price, a likely range and a label. It becomes a 0 to 100 score only if you rank it as one of your priorities."],
         diagrams: ["price-range"],
         terms: [
           { term: "Valuation model", meaning: "A statistical model that learns price patterns from past resale transactions and applies them to this flat’s details." },
@@ -487,7 +487,7 @@ export const methodology: Methodology[] = [
       { ok: false, text: "Cannot see future market changes or seller circumstances" },
     ],
     missing: [
-      "If neither the valuation model nor the comparable sales can produce an estimate, fair price is unavailable and has no effect on your ranking.",
+      "If neither the valuation model nor the comparable sales can produce one, the market estimate is unavailable and has no effect on your ranking.",
       "If the remaining lease or floor area is missing, no estimate is produced. When neither past sales nor the listing gives the lease, it is estimated from the year HDB completed the block and marked as an estimate.",
       "Missing optional listing fields do not block the estimate, but they lower its confidence.",
     ],
@@ -495,7 +495,7 @@ export const methodology: Methodology[] = [
   },
   {
     id: "schools",
-    label: "Schools",
+    label: "School access",
     question: "How close are the schools that matter to you?",
     selectorTitle: "How the score is built",
     components: [
@@ -574,7 +574,6 @@ export const sampleFlat = {
   estimate: 832600,
   floorAreaSqm: 112,
   remainingLeaseYears: 63,
-  buyerBudget: 900000,
   // Public transport total is computed from the components above (see page.tsx).
 };
 
@@ -590,7 +589,7 @@ export const pipelineSteps: Array<{ title: string; detail: string }> = [
 export type RuleRow = { when: string; score: string; tone: "good" | "bad" | "neutral" };
 
 export type PriorityScoreInfo = {
-  id: "affordability" | "space" | "lease" | "journey" | "fair-price" | "category";
+  id: "space" | "lease" | "journey" | "fair-price" | "category";
   label: string;
   input: string;
   // Column heading for the left side of the rule rows.
@@ -602,14 +601,6 @@ export type PriorityScoreInfo = {
 // Source: `_absolute_score` and `_collect_raw_values` in apps/api/app/engines/preference_scoring.py.
 // Every result is clamped to stay between 0 and 100.
 export const priorityScoreInfo: PriorityScoreInfo[] = [
-  {
-    id: "affordability", label: "Affordability", input: "Asking price against your maximum budget", column: "Asking price",
-    rows: [
-      { when: "75% of your budget or less", score: "100", tone: "good" },
-      { when: "Each extra 1% of your budget above that", score: "−2 points", tone: "bad" },
-      { when: "125% of your budget or more", score: "0", tone: "bad" },
-    ],
-  },
   {
     id: "space", label: "Space", input: "Floor area in square metres", column: "Floor area",
     rows: [
@@ -635,7 +626,7 @@ export const priorityScoreInfo: PriorityScoreInfo[] = [
     ],
   },
   {
-    id: "fair-price", label: "Fair price", input: "How far the asking price is from the estimate", column: "Asking price vs estimate",
+    id: "fair-price", label: "Value for money", input: "How far the asking price is from the estimate", column: "Asking price vs estimate",
     rows: [
       { when: "Equal to the estimate", score: "50", tone: "neutral" },
       { when: "Each 1% below the estimate", score: "+5 points", tone: "good" },
@@ -646,9 +637,9 @@ export const priorityScoreInfo: PriorityScoreInfo[] = [
   {
     id: "category", label: "Public transport, driving, schools", input: "The category score from this page", column: "Priority",
     rows: [
-      { when: "Public transport", score: "Its category score", tone: "neutral" },
-      { when: "Driving", score: "Its category score", tone: "neutral" },
-      { when: "Schools", score: "Its school score", tone: "neutral" },
+      { when: "Public transport connectivity", score: "Its category score", tone: "neutral" },
+      { when: "Driving connectivity", score: "Its category score", tone: "neutral" },
+      { when: "School access", score: "Its school score", tone: "neutral" },
     ],
     detail: "Public transport and driving count only when at least 60% of their weight was assessed.",
   },
