@@ -3,6 +3,19 @@
 Project changes are recorded newest first. Each entry uses the local timestamp
 and briefly describes the files or behavior changed.
 
+## 2026-12-27 14:35:00 +08:00 (Asia/Singapore)
+
+- Every comparison now measures both public transport and driving. "Mostly public transport" had skipped
+  driving, so the Driving section said "We haven't measured this drive yet", and "Mostly driving" had
+  skipped public transport. Deploy the enrichment worker as well as the API. An older comparison needs
+  its measuring run again.
+
+## 2026-12-27 14:05:00 +08:00 (Asia/Singapore)
+
+- The Driving connectivity priority now averages all three driving rankings (nearest major road, peak
+  hour, next nearest major road), as the comparison table already did. It had counted only the nearest
+  major road, so the best match could disagree with the table. API first, then the web. No `publish`.
+
 ## 2026-12-27 15:00:00 +08:00 (Asia/Singapore)
 
 - Nearest stop: choosing a stop in the list, or its number on the map, draws the line from the flat

@@ -162,8 +162,8 @@ export function HowWeCompareRules() {
               </tr>
               <tr>
                 <th scope="row">Driving connectivity</th>
-                <td>The flat&apos;s Singapore ranking for the drive to the nearest major road, as a &ldquo;beats&rdquo; figure. &ldquo;{topBottomLabel(55)}&rdquo; means it beats 55% of HDB blocks, so it scores 55.<small>Bishan beats 55%: scores 55</small></td>
-                <td className="nh-hw-shape-text">Ranked the same way as public transport, using one line</td>
+                <td>The average of the flat&apos;s three Singapore rankings: the nearest major road, peak hour and the next nearest major road.<small>Bishan beats 55, 48 and 49%: average 51</small></td>
+                <td className="nh-hw-shape-text">Ranked the same way as public transport, using three lines</td>
               </tr>
               <tr>
                 <th scope="row">School access</th>

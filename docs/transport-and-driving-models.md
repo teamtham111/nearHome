@@ -657,7 +657,10 @@ calculates normally. If routing fails after a destination is supplied, the
 failure is shown locally in the journey section while general driving remains
 valid.
 
-Driving priority uses only `driving_access.overall_score`. The existing
+Driving priority is the average of three Singapore rankings: the drive to the
+nearest major road, the extra time at peak hour and the extra time to the next
+nearest major road. If any flat on the list has none of them, every flat uses
+`driving_access.overall_score` instead. The existing
 `IMPORTANT_LOCATION_JOURNEY` priority uses the separate stored journey
 duration. Selecting both represents two distinct preferences and does not
 reuse the destination journey as a driving-connectivity component.

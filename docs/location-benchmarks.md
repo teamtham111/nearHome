@@ -290,7 +290,7 @@ Two further ranked driving measurements, both derived from each block's stored b
   drives ranks last and shows "No backup available"; it is unavailable if a request failed or the usual drive has no
   saved path. The baseline stops routing once two entries pass, so a block can have a backup that was never tried.
   It needs no new requests: `publish` extracts it from the saved payloads. It is shown on the comparison page in
-  place of route flexibility and is not counted in a buyer's driving score. Deploy the API and run `publish` before
+  place of route flexibility. Deploy the API and run `publish` before
   the web. The limits live in `major_road_geometry.py`, not `DrivingConfig`, whose hash names the saved baseline, and
   are repeated in the web's `lib/map-evidence.ts`.
 - `drive_route_flexibility_extra_minutes` (feature set `driving_route_flexibility`, lower is better): a self-hosted

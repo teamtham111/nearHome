@@ -27,7 +27,6 @@ from app.domain.enums import (
     EnrichmentStatus,
     EnrichmentType,
     JourneyMode,
-    MainTransportMode,
     Provenance,
 )
 from app.domain.models import BuyerProfile, ConfirmedListing, ImportantLocation, JourneyEstimate
@@ -357,13 +356,8 @@ class EnrichmentService:
             EnrichmentType.FAIR_PRICE.value,
         ]
         if profile:
-            if profile.main_transport_mode in (
-                MainTransportMode.MAINLY_PUBLIC_TRANSPORT,
-                MainTransportMode.BOTH,
-            ):
-                types.append(EnrichmentType.PUBLIC_TRANSPORT.value)
-            if profile.main_transport_mode in (MainTransportMode.MAINLY_DRIVING, MainTransportMode.BOTH):
-                types.append(EnrichmentType.DRIVING_ACCESS.value)
+            # The comparison always shows both; the buyer's usual way only decides which comes first.
+            types += [EnrichmentType.PUBLIC_TRANSPORT.value, EnrichmentType.DRIVING_ACCESS.value]
             if profile.schools_matter:
                 types.append(EnrichmentType.SCHOOLS.value)
             for loc in profile.important_locations:
@@ -721,10 +715,7 @@ class EnrichmentService:
         if progress_callback is not None:
             progress_callback("calculating_transport")
         # Public transport
-        if profile and profile.main_transport_mode in (
-            MainTransportMode.MAINLY_PUBLIC_TRANSPORT,
-            MainTransportMode.BOTH,
-        ):
+        if profile:
             self.repo.upsert_run(lid, EnrichmentType.PUBLIC_TRANSPORT.value, EnrichmentStatus.RUNNING.value)
             if lat is None or lng is None:
                 self.repo.upsert_run(
@@ -762,7 +753,7 @@ class EnrichmentService:
         if progress_callback is not None:
             progress_callback("calculating_driving")
         # Driving
-        if profile and profile.main_transport_mode in (MainTransportMode.MAINLY_DRIVING, MainTransportMode.BOTH):
+        if profile:
             self.repo.upsert_run(lid, EnrichmentType.DRIVING_ACCESS.value, EnrichmentStatus.RUNNING.value)
             if lat is None or lng is None:
                 self.repo.upsert_run(

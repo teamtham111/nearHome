@@ -127,7 +127,7 @@ def test_the_counts_of_areas_replace_the_older_bus_corridor_counts() -> None:
     assert {s.listing_id: s.overall_fit_score for s in scores} == {a.listing_id: 65, b.listing_id: 35}
 
 
-def test_driving_uses_its_own_percentile_and_ignores_transport_measurements() -> None:
+def test_driving_averages_its_three_percentiles_and_ignores_other_measurements() -> None:
     a = _listing()
     profile = _profile(PriorityType.DRIVING)
     bench = {
@@ -136,6 +136,8 @@ def test_driving_uses_its_own_percentile_and_ignores_transport_measurements() ->
             *_bench(
                 "driving_baseline", {"drive_major_road_baseline_minutes": 40, "drive_next_road_extra_minutes": 90}
             )["measurements"],
+            *_bench("driving_peak_delay", {"drive_peak_delay_minutes": 20})["measurements"],
+            *_bench("driving_route_flexibility", {"drive_route_flexibility_extra_minutes": 100})["measurements"],
         ]
     }
     (score,) = PreferenceScoringEngine.score(
@@ -146,7 +148,7 @@ def test_driving_uses_its_own_percentile_and_ignores_transport_measurements() ->
         enriched_fields_by_listing={},
         benchmarks_by_listing={str(a.listing_id): bench},
     )
-    assert score.overall_fit_score == 40
+    assert score.overall_fit_score == 50
 
 
 def test_mixed_availability_uses_the_composite_for_every_listing_in_that_priority() -> None:

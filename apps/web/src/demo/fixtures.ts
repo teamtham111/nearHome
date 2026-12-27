@@ -99,8 +99,8 @@ function demoFairPrice(listing: DemoListing, index: number) {
 }
 
 const illustrativeFactors = [
-  { publicTransport: 15, driving: 7, schools: 85 },
-  { publicTransport: 86, driving: 48, schools: 100 },
+  { publicTransport: 15, driving: 14, schools: 85 },
+  { publicTransport: 86, driving: 58, schools: 100 },
 ];
 
 function scoreComponent(name: string, score: number, value: Record<string, unknown>, explanation: string, evidence: Array<Record<string, unknown>> = []) {

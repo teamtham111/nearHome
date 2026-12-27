@@ -316,6 +316,15 @@ def test_enrichment_calculates_once_per_block_and_keeps_unit_fields_separate(db,
         .all()
     )
     assert sorted(f.value_json["block_feature"]["reused"] for f in fields) == [False, True]
+    # Driving is measured too, although this buyer mostly takes public transport: the page shows both.
+    driving = (
+        db.query(EnrichedFieldORM)
+        .filter(
+            EnrichedFieldORM.listing_id.in_([l.id for l in listings]), EnrichedFieldORM.field_name == "driving_access"
+        )
+        .count()
+    )
+    assert driving == 2
     # Fair price stays unit-specific: one row per listing, not shared.
     fair = (
         db.query(EnrichedFieldORM)

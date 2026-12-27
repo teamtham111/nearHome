@@ -59,11 +59,10 @@ export type EnrichmentProgressOptions = {
 };
 
 /** Stage types the API plans for a buyer profile; see EnrichmentService.plan_enrichments. */
-export function expectedStageTypes(profile: { main_transport_mode: string; schools_matter: boolean } | null | undefined): string[] {
+export function expectedStageTypes(profile: { schools_matter: boolean } | null | undefined): string[] {
   const types = ["GEOCODING", "PROPERTY_DATA", "TRANSACTION_DATA", "LEASE", "FAIR_PRICE"];
   if (!profile) return types;
-  if (profile.main_transport_mode === "MAINLY_PUBLIC_TRANSPORT" || profile.main_transport_mode === "BOTH") types.push("PUBLIC_TRANSPORT");
-  if (profile.main_transport_mode === "MAINLY_DRIVING" || profile.main_transport_mode === "BOTH") types.push("DRIVING_ACCESS");
+  types.push("PUBLIC_TRANSPORT", "DRIVING_ACCESS");
   if (profile.schools_matter) types.push("SCHOOLS");
   return types;
 }
