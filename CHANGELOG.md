@@ -3,6 +3,16 @@
 Project changes are recorded newest first. Each entry uses the local timestamp
 and briefly describes the files or behavior changed.
 
+## 2026-12-27 12:45:00 +08:00 (Asia/Singapore)
+
+- "Backup bus stop / MRT station" no longer counts the same buses at the next stop as a backup. Two
+  stops served by one bus had looked independent, because a corridor's id includes its stop. The
+  ranking and the comparison page now also compare bus numbers with every bus at the usual stop, on
+  bus trips and on the bus to a station (`measurements-v7`). No new routing requests.
+- `python -m app.jobs.location_benchmarks reextract` works out stored measurements again from the
+  saved payloads. Rankings are hidden until a version is published with the new rule, so run
+  `reextract --write` and `publish` just before moving traffic to the new API.
+
 ## 2026-12-27 09:15:00 +08:00 (Asia/Singapore)
 
 - The Investment potential priority now ranks by net gain in dollars, the same figure as the table,

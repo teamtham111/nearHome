@@ -34,7 +34,7 @@ FeatureSet = Literal["public_transport", "driving_baseline", "driving_route_flex
 
 # Bump when an extraction below changes meaning. Stored measurements carry the
 # feature-set calculation version; this version covers the extraction layer.
-MEASUREMENT_VERSION = "measurements-v6"
+MEASUREMENT_VERSION = "measurements-v7"
 
 # Written by apps/web/scripts/rank-bus-areas.mjs, which uses the same code as the results page's map.
 BUS_AREA_COUNTS = Path(__file__).resolve().parents[5] / "data_pipeline" / "fixtures" / "bus_area_counts.json"
@@ -171,24 +171,31 @@ def _boarding_key(path: dict[str, Any]) -> str | None:
 
 
 def _line_keys(path: dict[str, Any]) -> set[str]:
-    """Everything a path depends on: its bus corridor and/or the rail lines it reaches.
+    """Everything a path depends on: its buses and/or the rail lines it reaches.
 
     A feeder bus path depends on its bus corridor AND the rail lines of the
     station it ends at, so a bus to another station on the same line is not
-    independent of walking into a station on that line.
+    independent of walking into a station on that line. Corridor ids include the
+    boarding stop, so the bus numbers are what tie two stops of one bus together.
     """
     keys = {f"line:{line}" for line in path.get("direct_lines") or []}
     corridor = path.get("corridor_id")
     if corridor and path.get("access_mode") != "direct_walk":
         keys.add(f"corridor:{corridor}")
-    return keys
+    return keys | _bus_keys(path)
+
+
+def _bus_keys(path: dict[str, Any]) -> set[str]:
+    services = [*(path.get("services") or []), *(path.get("feeder_services") or [])]
+    return {f"bus:{item['service']}" for item in services if item.get("service")}
 
 
 def _backup_entry_cost(rollup: dict[str, Any]) -> MeasuredValue:
     """Cost of the best Access path independent of the selected one.
 
-    Independent means a different boarding stop or station AND a different bus
-    corridor or rail line. It uses only the paths Access already found. Access
+    Independent means a different boarding stop or station AND none of the
+    buses or rail lines of the selected one, counting every bus at that stop.
+    It uses only the paths Access already found. Access
     failed -> unavailable; Access succeeded but nothing independent -> worst.
     """
     component = _component(rollup, "access")
@@ -199,12 +206,11 @@ def _backup_entry_cost(rollup: dict[str, Any]) -> MeasuredValue:
     if not selected:
         return MeasuredValue(None, "worst", "no practical entry path, so no backup")
     chosen_boarding = _boarding_key(selected)
+    evidence = [p for p in component.get("evidence") or [] if isinstance(p, dict)]
     chosen_lines = _line_keys(selected)
-    paths = [
-        p
-        for p in component.get("evidence") or []
-        if isinstance(p, dict) and _number(p.get("generalised_access_cost")) is not None
-    ]
+    if chosen_boarding is not None:
+        chosen_lines = chosen_lines.union(*(_bus_keys(p) for p in evidence if _boarding_key(p) == chosen_boarding))
+    paths = [p for p in evidence if _number(p.get("generalised_access_cost")) is not None]
     best: dict[str, Any] | None = None
     for path in paths:
         if path == selected:

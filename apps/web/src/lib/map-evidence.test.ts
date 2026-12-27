@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { backupDrive, backupWay, floorsIn, majorRoads, peakTimes } from "@/lib/map-evidence";
+import { backupDrive, backupWay, floorsIn, majorRoads, measuredWays, peakTimes } from "@/lib/map-evidence";
 import type { ModelRollupData } from "@/lib/api";
 import { encodeLine } from "@/lib/polyline";
 import type { EntryWay } from "@/lib/flat-maps-types";
@@ -13,6 +13,14 @@ describe("map evidence", () => {
   it("skips a backup that shares the stop or a bus with the usual way", () => {
     expect(backupWay([way("1", 1, ["bus:50"]), way("1", 2, ["bus:9"]), way("2", 3, ["bus:50", "bus:7"]), way("3", 4, ["bus:7"])])?.id).toBe("3");
     expect(backupWay([way("1", 1, ["bus:50"]), way("2", 3, ["bus:50"])])).toBeNull();
+  });
+
+  it("doesn't count the same bus at the next stop as a backup, on its own or on the way to a train", () => {
+    const stop = (code: string, cost: number, more: object) => ({ bus_stop_code: code, corridor_id: `CORRIDOR:TRUNK:${code}`, generalised_access_cost: cost, total_expected_minutes: cost, ...more });
+    const usual = stop("53241", 5, { services: [{ service: "54", direction: 1 }] });
+    const evidence = [{ bus_stop_code: "53241", services: [{ service: "54" }, { service: "156" }] }, usual, stop("54539", 5.5, { services: [{ service: "156", direction: 1 }] }), stop("54531", 6, { services: [{ service: "54", direction: 2 }] }), stop("54009", 7, { direct_lines: ["NSL"], feeder_services: [{ service: "54", direction: 1 }] }), stop("54321", 8, { services: [{ service: "13", direction: 1 }] })];
+    const ways = measuredWays({ components: [{ name: "access", value: { selected_access_path: usual }, evidence }] } as unknown as ModelRollupData);
+    expect(ways && backupWay(ways)?.id).toBe("54321");
   });
 
   it("reads the major roads and peak times, with the chosen road first", () => {

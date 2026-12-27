@@ -341,6 +341,28 @@ class TestBackupEntryTime:
         result = extract_measurements("public_transport", _access(chosen, paths))["pt_backup_entry_cost_minutes"]
         assert (result["status"], result["value"], result["display_value"]) == ("measured", 9.0, 8.0)
 
+    def test_the_same_bus_at_another_stop_is_not_a_backup(self) -> None:
+        def with_buses(stop: str, cost: float, field: str, *buses: str) -> dict:
+            path = _bus(stop, f"CORRIDOR:TRUNK:{stop}", cost, cost)
+            return {**path, field: [{"service": bus, "direction": 1} for bus in buses]}
+
+        chosen = with_buses("53241", 5.0, "services", "54", "410")
+        every_bus_there = {
+            "path_type": "walk_to_bus_stop",
+            "bus_stop_code": "53241",
+            "services": [{"service": bus, "direction": 1} for bus in ("54", "410", "156")],
+        }
+        paths = [
+            every_bus_there,
+            chosen,
+            with_buses("54539", 5.5, "services", "156"),
+            with_buses("54531", 6.0, "services", "54", "13"),
+            with_buses("54009", 7.0, "feeder_services", "410"),
+            with_buses("54321", 9.0, "services", "13"),
+        ]
+        result = extract_measurements("public_transport", _access(chosen, paths))["pt_backup_entry_cost_minutes"]
+        assert (result["status"], result["value"]) == ("measured", 9.0)
+
     def test_rail_line_independence(self) -> None:
         chosen = _rail("Bishan", ["NSL", "CCL"], 6.0, 5.0)
         paths = [chosen, _rail("Marymount", ["CCL"], 7.0, 6.0), _rail("Toa Payoh", ["NSL"], 8.0, 7.0)]
