@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 
-import { areasWithin, busesWithin, oncePerStop } from "@/components/transport-section";
+import { areasWithin, busesWithin, oncePerStop, transportPicture } from "@/components/transport-section";
 import type { BusTrip, EntryWay, TransportFlat } from "@/lib/flat-maps-types";
 
 const way = (id: string, minutes: number, buses: string[]): EntryWay => ({ kind: "stop", id, walk: 1, wait: minutes - 1, minutes, cost: minutes, buses, lines: buses });
@@ -24,4 +24,12 @@ it("takes the direct bus to an area when it fits the time, and a quicker change 
   expect(summary(45)).toEqual([1, 2, 0, 1]);
   expect(summary(60)).toEqual([2, 3, 1, 1]);
   expect([51, 57, 60].map((limit) => busesWithin(trips[1], limit).map((bus) => bus.number))).toEqual([["50"], ["50"], ["50", "88"]]);
+});
+
+it("draws the walk to the stop picked in the list, or to the usual stop", () => {
+  const spots = { "66379": { name: "Blk 206", at: [103.87, 1.35] }, "66371": { name: "Opp Blk 206", at: [103.88, 1.36] } };
+  const flat = { at: [103.8, 1.3], ways: [way("66379", 1, ["22"]), way("66999", 2, ["9"]), way("66371", 3, ["70"])], spots } as unknown as TransportFlat;
+  const drawn = (picked: string | null) => { const { walks, pins } = transportPicture("first", flat, undefined, picked, 60); return [walks?.map(({ line }) => line[1]), pins?.map(({ text, on }) => [text, on])]; };
+  expect(drawn(null)).toEqual([[[103.87, 1.35]], [["1", false], ["3", false]]]);
+  expect(drawn("66371")).toEqual([[[103.88, 1.36]], [["1", false], ["3", true]]]);
 });
