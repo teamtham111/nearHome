@@ -63,7 +63,7 @@ it("makes about nothing at the break-even price", () => {
   const { container } = render(<FutureValueCard flats={[BISHAN]} />);
   const price = container.querySelector(".nh-vc-even > b")!.textContent!;
   fireEvent.change(screen.getByRole("textbox", { name: "Asking price" }), { target: { value: price } });
-  expect(screen.getByText("The same as the price above")).toBeTruthy();
+  expect(screen.getByText("The same as the asking price")).toBeTruthy();
   const result = Number(container.querySelector(".nh-vc-gain")!.textContent!.replace(/[^\d]/g, ""));
   expect(result).toBeLessThanOrEqual(300);
 });

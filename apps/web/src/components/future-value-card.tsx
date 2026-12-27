@@ -8,7 +8,7 @@ import { BANK_LOAN_RATE, HDB_LOAN_RATE, HDB_MAX_LENGTH, MAX_LENGTH, MAX_PRICE, M
 
 const RESULT_INFO = (
   <div>
-    <p>What you would make or lose if you pay the price above, live in the flat and then sell it. We take what you put in away from what you get back.</p>
+    <p>What you would make or lose if you pay the asking price above, live in the flat and then sell it. We take what you put in away from what you get back.</p>
     <p>The sale price starts from our own market estimate, not the asking price. So if you pay more than our estimate, you start behind.</p>
     <p>Permanent residents, and anyone who already owns a home, may pay extra stamp duty that isn&apos;t counted here. It also leaves out renovation, legal fees, an agent when you buy, town council fees, property tax, repairs and the rent you save by living there.</p>
   </div>
@@ -157,6 +157,12 @@ export function FutureValueCard({ flats }: { flats: ValueFlat[] }) {
             <div className="nh-vc-top">
               <span className="nh-rc-flat">{flat.name}</span>
               {flat.estimate !== null && flat.leaseYears !== null && <PriceField id={`vc-price-${flat.id}`} listed={flat.asking ?? null} value={price ?? flat.asking ?? null} onChange={(value) => setTyped((now) => ({ ...now, [flat.id]: value }))} />}
+              {breakEven && price !== null && (
+                <div className="nh-vc-even">
+                  <InfoTitle title="Break-even price" info={BREAK_EVEN_INFO} /><b>{money(breakEven)}</b>
+                  <small>{breakEven === price ? "The same as the asking price" : `${money(Math.abs(price - breakEven))} ${breakEven < price ? "less" : "more"} than the asking price`}</small>
+                </div>
+              )}
             </div>
           );
           if (!sum || price === null) return <div key={flat.id} className="nh-vc-flat">{head}<p className="nh-rc-fp-facts">{missing}</p></div>;
@@ -171,12 +177,6 @@ export function FutureValueCard({ flats }: { flats: ValueFlat[] }) {
                   <strong className={`nh-vc-gain ${tone(sum.result)}`}>{change(sum.result)}</strong>
                   {sum.result === top && <span className="nh-vc-tag">{top < 0 ? "Smallest loss" : "Best result"}</span>}
                 </div>
-                {breakEven && (
-                  <div className="nh-vc-even">
-                    <InfoTitle title="Break-even price" info={BREAK_EVEN_INFO} /><b>{money(breakEven)}</b>
-                    <small>{breakEven === price ? "The same as the price above" : `${money(Math.abs(price - breakEven))} ${breakEven < price ? "less" : "more"} than the price above`}</small>
-                  </div>
-                )}
               </div>
               <Side
                 title="You put in" total={-sum.putIn} keyed

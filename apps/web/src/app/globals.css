@@ -2319,7 +2319,7 @@ a.nh-prev:focus-visible { outline: 3px solid var(--pine); outline-offset: 3px; }
 .nh-vc-price input:focus-visible { outline: 3px solid var(--warn-mid); outline-offset: 1px; }
 .nh-vc-price small { grid-column: 1 / -1; min-height: 20px; color: var(--muted); font-size: 13px; line-height: 20px; text-align: right; }
 .nh-vc-price button { margin: -12px -6px; padding: 12px 6px; border: 0; background: none; color: var(--pine); font-weight: 600; text-decoration: underline; }
-.nh-vc-even { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; margin-top: 8px; }
+.nh-vc-even { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
 .nh-vc-even > b { color: var(--ink); font-size: 18px; }
 .nh-vc-even small { grid-column: 1 / -1; color: var(--muted); font-size: 13px; text-align: right; }
 .nh-vc-flow { display: grid; align-content: start; gap: 8px; padding-top: 14px; border-top: 1px solid var(--line); }
