@@ -24,7 +24,9 @@ it("keeps the sale price working closed until it is opened, and open while a sli
   expect(within(made).getByText("100% + 26.8% − 19.3% = 107.5%")).toBeTruthy();
   expect(within(made).getByText("$895,000")).toBeTruthy();
   made.open = true;
+  expect(screen.getByText("Loan for the remaining 15 years")).toBeTruthy();
   slide(/How long/, "5");
+  expect(screen.getByText("Loan for the remaining 20 years")).toBeTruthy();
   expect(container.querySelector("details")!.open).toBe(true);
   expect(within(made).getAllByRole("term").map((term) => term.textContent)).toContain("Lease decay:63to58 years");
 });

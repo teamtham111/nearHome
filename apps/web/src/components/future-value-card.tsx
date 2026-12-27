@@ -196,7 +196,7 @@ export function FutureValueCard({ flats }: { flats: ValueFlat[] }) {
                 parts={[
                   { key: "sale", name: "Sale price", note: `Our estimate after ${inYears(years)}, worked out below`, value: sum.sale },
                   { key: "fee", name: "Agent fee", note: `${fee.toFixed(1)}% of the sale price`, value: -sum.fee },
-                  { key: "owed", name: "Loan still owed", note: sum.owed ? `After ${inYears(sum.paidYears)} of payments` : "Paid off by then", value: -sum.owed },
+                  { key: "owed", name: sum.owed ? `Loan for the remaining ${inYears(length - years)}` : "Loan still owed", note: sum.owed ? "You pay this off when you sell" : "Paid off by then", value: -sum.owed },
                 ]}
               />
               <div className="nh-vc-sum">
