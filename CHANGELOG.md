@@ -20,6 +20,12 @@ and briefly describes the files or behavior changed.
   peak delays and schools are real; the asking price is made up. The sample school is now Yangzheng Primary.
 - The homepage card shows the net gain.
 
+## 2026-12-27 13:30:00 +08:00 (Asia/Singapore)
+
+- A bus that the usual trip only changes to later can now be the backup (`measurements-v8`). It had
+  been counted as one of the usual stop's buses, which gave some blocks a slower backup. Needs
+  `reextract --write` and `publish`, as below.
+
 ## 2026-12-27 13:15:00 +08:00 (Asia/Singapore)
 
 - The comparison page lists only buses that call at a stop. A trip to a station that changes bus had

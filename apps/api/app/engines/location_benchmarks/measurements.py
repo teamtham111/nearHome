@@ -34,7 +34,7 @@ FeatureSet = Literal["public_transport", "driving_baseline", "driving_route_flex
 
 # Bump when an extraction below changes meaning. Stored measurements carry the
 # feature-set calculation version; this version covers the extraction layer.
-MEASUREMENT_VERSION = "measurements-v7"
+MEASUREMENT_VERSION = "measurements-v8"
 
 # Written by apps/web/scripts/rank-bus-areas.mjs, which uses the same code as the results page's map.
 BUS_AREA_COUNTS = Path(__file__).resolve().parents[5] / "data_pipeline" / "fixtures" / "bus_area_counts.json"
@@ -190,13 +190,26 @@ def _bus_keys(path: dict[str, Any]) -> set[str]:
     return {f"bus:{item['service']}" for item in services if item.get("service")}
 
 
+def _usual_keys(selected: dict[str, Any], evidence: list[dict[str, Any]]) -> set[str]:
+    """What is out of use when the selected path's stop or station is down.
+
+    That is every bus calling at the stop. Buses the selected path only changes
+    to later still run, so they do not rule out a backup.
+    """
+    boarding = _boarding_key(selected)
+    here = [p for p in evidence if boarding is not None and _boarding_key(p) == boarding]
+    calling = set().union(*(_bus_keys({"services": p.get("services")}) for p in [selected, *here]))
+    keys = _line_keys(selected)
+    return {key for key in keys if not key.startswith("bus:")} | calling if calling else keys
+
+
 def _backup_entry_cost(rollup: dict[str, Any]) -> MeasuredValue:
     """Cost of the best Access path independent of the selected one.
 
     Independent means a different boarding stop or station AND none of the
-    buses or rail lines of the selected one, counting every bus at that stop.
-    It uses only the paths Access already found. Access
-    failed -> unavailable; Access succeeded but nothing independent -> worst.
+    buses at that stop or rail lines of the selected one. It uses only the paths
+    Access already found. Access failed -> unavailable; Access succeeded but
+    nothing independent -> worst.
     """
     component = _component(rollup, "access")
     value, reason = _assessed_value(rollup, "access")
@@ -207,9 +220,7 @@ def _backup_entry_cost(rollup: dict[str, Any]) -> MeasuredValue:
         return MeasuredValue(None, "worst", "no practical entry path, so no backup")
     chosen_boarding = _boarding_key(selected)
     evidence = [p for p in component.get("evidence") or [] if isinstance(p, dict)]
-    chosen_lines = _line_keys(selected)
-    if chosen_boarding is not None:
-        chosen_lines = chosen_lines.union(*(_bus_keys(p) for p in evidence if _boarding_key(p) == chosen_boarding))
+    chosen_lines = _usual_keys(selected, evidence)
     paths = [p for p in evidence if _number(p.get("generalised_access_cost")) is not None]
     best: dict[str, Any] | None = None
     for path in paths:

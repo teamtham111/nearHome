@@ -46,9 +46,10 @@ export function measuredWays(rollup: ModelRollupData | undefined): EntryWay[] | 
   const ways = evidence.flatMap((path) => entryWay(path, atStops) ?? []).sort((a, b) => a.cost - b.cost);
   if (!chosen || !ways.length) return null;
   const same = (way: EntryWay) => way.id === chosen.id && way.cost === chosen.cost && way.lines.join() === chosen.lines.join();
-  // The usual stop is down for every bus there, not only for the quickest group of buses.
-  const down = evidence.filter((path) => chosen.kind === "stop" && path.access_mode !== "direct_walk" && text(path.bus_stop_code) === chosen.id).flatMap(busesOn);
-  return [{ ...chosen, lines: [...new Set([...chosen.lines, ...down.map((bus) => `bus:${bus}`)])] }, ...ways.filter((way) => !same(way))];
+  // With the usual stop down, every bus calling there is out, but not one the usual trip only changes to later.
+  const calling = [row(value.selected_access_path), ...evidence.filter((path) => chosen.kind === "stop" && path.access_mode !== "direct_walk" && text(path.bus_stop_code) === chosen.id)].flatMap((path) => busesOn({ services: path.services }));
+  const lines = calling.length ? [...chosen.lines.filter((line) => !line.startsWith("bus:")), ...calling.map((bus) => `bus:${bus}`)] : chosen.lines;
+  return [{ ...chosen, lines: [...new Set(lines)] }, ...ways.filter((way) => !same(way))];
 }
 
 /** The best way that uses another stop or station and none of the same buses or lines, which is how the backup is ranked. */
