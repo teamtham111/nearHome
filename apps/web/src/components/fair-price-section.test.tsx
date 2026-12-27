@@ -19,10 +19,10 @@ it("sorts similar sales by price, or by date with the newest first and this flat
   );
   const rows = () => screen.getAllByRole("listitem").map((row) => row.querySelector("b")?.textContent);
   const months = () => screen.getAllByRole("listitem").map((row) => row.querySelector("small")?.textContent);
-  expect(rows()).toEqual(["$915,000", "$875,000", "$838,000", "$808,000", "$790,000", "$775,000"]);
-  expect(screen.getAllByRole("listitem")[4].textContent).toContain("Floors 4 to 6, 102 sqm");
-  expect(screen.getAllByRole("listitem")[2].textContent).toContain("112 sqm");
+  expect(rows()).toEqual(["$520,000", "$520,000", "$508,000", "$502,000", "$488,000", "$480,000"]);
+  expect(screen.getAllByRole("listitem")[3].textContent).toContain("Floors 7 to 9, 91 sqm");
+  expect(screen.getAllByRole("listitem")[5].textContent).toContain("90 sqm");
   fireEvent.click(screen.getByRole("button", { name: "Most recent" }));
-  expect(rows()).toEqual(["$838,000", "$790,000", "$875,000", "$808,000", "$775,000", "$915,000"]);
-  expect(months()).toEqual(["This flat", "Jun 2026", "May 2026", "May 2026", "May 2026", "Apr 2026"]);
+  expect(rows()).toEqual(["$480,000", "$508,000", "$502,000", "$520,000", "$520,000", "$488,000"]);
+  expect(months()).toEqual(["This flat", "Dec 2026", "Dec 2026", "Nov 2026", "Oct 2026", expect.stringMatching(/^Sept? 2026$/)]);
 });

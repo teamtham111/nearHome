@@ -42,9 +42,10 @@ describe("map evidence", () => {
   it("reads the major roads and peak times, with the chosen road first", () => {
     const { comparison } = buildResultsPreview("BOTH");
     const rollup = Object.values(comparison.driving_by_listing)[0];
-    expect(majorRoads(rollup).map((road) => road.name)).toEqual(["Ang Mo Kio Avenue 1", "Braddell Road"]);
-    expect(backupDrive(rollup)?.name).toBe("Braddell Road");
-    expect(peakTimes(rollup).map((time) => time.key)).toEqual(["road", "CBD (Raffles Place)", "Jurong East", "Tampines"]);
+    expect(majorRoads(rollup).map((road) => road.name)).toEqual(["Bukit Panjang Road"]);
+    expect(backupDrive(rollup)).toMatchObject({ name: "Bukit Panjang Road", minutes: 7 });
+    expect(majorRoads(Object.values(comparison.driving_by_listing)[1]).map((road) => road.name)).toEqual(["Yio Chu Kang Link", "Upper Serangoon Road"]);
+    expect(peakTimes(rollup).map((time) => time.key)).toEqual(["road", "CBD (Raffles Place)"]);
   });
 
   it("takes the quickest drive that avoids at least a third of the usual one as the backup road", () => {

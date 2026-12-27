@@ -25,7 +25,7 @@ export const RULES_SECTIONS = [
 const pct = (weight: number) => `${Math.round(weight * 100)}%`;
 const money = (value: number) => `$${value.toLocaleString("en-SG")}`;
 
-// Worked example: the same Bishan and Serangoon flats the walkthrough uses.
+// Worked example on two flats in Bishan and Serangoon.
 const SAMPLE = { askingPrice: 838_000, estimate: 832_600, floorAreaSqm: 112, leaseYears: 63 };
 const BISHAN_TRANSPORT_BEATS = [71, 62, 66, 90, 86];
 const BISHAN_TRANSPORT = BISHAN_TRANSPORT_BEATS.reduce((sum, value) => sum + value, 0) / BISHAN_TRANSPORT_BEATS.length;
