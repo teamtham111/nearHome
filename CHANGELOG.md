@@ -3,6 +3,11 @@
 Project changes are recorded newest first. Each entry uses the local timestamp
 and briefly describes the files or behavior changed.
 
+## 2026-12-27 14:30:00 +08:00 (Asia/Singapore)
+
+- The pop-up for "Towns reachable with one bus change" is one plain paragraph, without the yellow
+  highlight, which had broken onto its own line.
+
 ## 2026-12-27 13:55:00 +08:00 (Asia/Singapore)
 
 - The homepage's "What the listing doesn't tell you" is now six short cards. Nearby amenities and
