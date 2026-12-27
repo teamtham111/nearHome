@@ -200,6 +200,8 @@ export interface FairPriceData {
 
 export interface SessionListing {
   listing_id: string;
+  /** "new" has no results yet. "incomplete" can be compared, but a check is missing. */
+  check_state?: "new" | "incomplete" | "checked";
   display_name: string;
   address: string;
   asking_price: number;
@@ -258,6 +260,8 @@ export interface TripRoute {
 
 export interface ComparisonResponse {
   session_id: string;
+  /** Saved trips a compared flat has no time for yet. */
+  trips_to_time?: string[];
   listing_count: number;
   can_compare: boolean;
   immediate_metrics: Array<{
@@ -439,6 +443,11 @@ export function deleteTrip(sessionId: string, tripId: string) {
   return apiFetch<void>(`/api/v1/sessions/${sessionId}/trips/${tripId}`, { method: "DELETE" });
 }
 
+/** Times the saved trips that have no answer yet. */
+export function timeMissingTrips(sessionId: string) {
+  return apiFetch<{ timed: number }>(`/api/v1/sessions/${sessionId}/trips/time-missing`, { method: "POST", timeoutMs: TRIP_TIMEOUT_MS });
+}
+
 export function addManualListing(sessionId: string, body: unknown) {
   return apiFetch(`/api/v1/sessions/${sessionId}/listings/manual`, {
     method: "POST",
@@ -478,6 +487,8 @@ export function getSession(sessionId: string) {
     } | null;
     listings: SessionListing[];
     listing_count: number;
+    /** The check that is running now, and the flats it is for. */
+    active_job?: { job_id: string; listing_ids: string[] } | null;
     demo_mode: boolean;
   }>(`/api/v1/sessions/${sessionId}`);
 }

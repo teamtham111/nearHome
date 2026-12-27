@@ -1,7 +1,6 @@
 "use client";
 
 import { MessageSquare } from "lucide-react";
-import Link from "next/link";
 import { useState } from "react";
 
 function BookmarkIcon() {
@@ -46,7 +45,7 @@ export function comparisonLink(sessionId: string) {
  * link that reopens this comparison on any device; there are no accounts.
  * "Feedback" sits beside it.
  */
-export function ResultsTopBar({ sessionId, backLabel, showSave, onFeedback }: { sessionId: string; backLabel: string; showSave: boolean; onFeedback?: () => void }) {
+export function ResultsTopBar({ sessionId, onBack, showSave, onFeedback }: { sessionId: string; onBack: () => void; showSave: boolean; onFeedback?: () => void }) {
   const [state, setState] = useState<"idle" | "copied" | "failed">("idle");
 
   async function save() {
@@ -56,7 +55,7 @@ export function ResultsTopBar({ sessionId, backLabel, showSave, onFeedback }: { 
   return (
     <div className="nh-results-top">
       <div className="nh-results-top-row">
-        <Link href={`/session/${sessionId}`} className="nh-back">{backLabel}</Link>
+        <button type="button" className="nh-back" onClick={onBack}>← Back to your flats</button>
         {showSave && (
           <div className="nh-save">
             {onFeedback && <button type="button" className="nh-give-feedback" onClick={onFeedback}><MessageSquare size={16} aria-hidden="true" /> Feedback</button>}

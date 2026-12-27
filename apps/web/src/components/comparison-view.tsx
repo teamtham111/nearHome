@@ -1,7 +1,6 @@
 "use client";
 
 import { findMissingResults, missingResultSentence } from "@/lib/missing-results";
-import Link from "next/link";
 import { useMemo, useState, type CSSProperties, type ReactNode } from "react";
 
 import type { ComparisonResponse, SessionListing } from "@/lib/api";
@@ -27,8 +26,8 @@ import { toneClass } from "@/lib/percentile-labels";
 
 interface Props {
   data: ComparisonResponse;
-  /** Where "Change them" goes: the session page, which has the priorities. */
-  editHref?: string;
+  /** Called when the buyer picks other priorities here. Left out for samples. */
+  onPriorities?: (priorities: string[]) => void;
   /** The comparison whose trips can be added to and changed. Left out for samples and the demo. */
   tripsSessionId?: string;
   session?: {
@@ -136,7 +135,7 @@ function ResultSection({
   );
 }
 
-export function ComparisonView({ data, session, editHref, tripsSessionId }: Props) {
+export function ComparisonView({ data, session, onPriorities, tripsSessionId }: Props) {
   const listingIds = [...new Set(data.immediate_metrics.map((m) => m.listing_id))];
   const listingNames = Object.fromEntries(
     (session?.listings ?? []).map((l) => [l.listing_id, l.display_name]),
@@ -197,13 +196,16 @@ export function ComparisonView({ data, session, editHref, tripsSessionId }: Prop
 
   const WEIGHTS = [0.45, 0.35, 0.2];
   const [chosen, setChosen] = useState<string[]>(priorities);
+  const [atFirst] = useState(priorities);
+  // The API's own ranking is for the priorities saved when it was asked, so once the buyer picks here, rank here.
+  const [picked, setPicked] = useState(false);
   const scoreSet = (id: string): Record<string, number> => {
     const entry = data.preference_scores.find((score) => score.listing_id === id);
     return entry?.all_priority_scores ?? entry?.sub_scores ?? {};
   };
   const canRerank = data.preference_scores.some((score) => Object.keys(score.all_priority_scores ?? {}).length > 0);
   // The API ranked the flats on the saved priorities, which may hold one we have since replaced.
-  const changed = chosen.join("|") !== savedPriorities.filter((value) => PRIORITY_NAMES[value] || currentPriorities([value])[0] !== value).join("|");
+  const changed = picked || chosen.join("|") !== savedPriorities.filter((value) => PRIORITY_NAMES[value] || currentPriorities([value])[0] !== value).join("|");
   const liveFit = (id: string) => {
     const scores = scoreSet(id);
     let total = 0;
@@ -237,7 +239,8 @@ export function ComparisonView({ data, session, editHref, tripsSessionId }: Prop
   });
   // An API that doesn't score this priority yet would make the chip do nothing.
   const isOffered = (priority: string) => priority !== "FUTURE_VALUE" || priorities.includes(priority) || listingIds.some((id) => typeof scoreSet(id)[priority] === "number");
-  const toggle = (priority: string) => setChosen((current) => current.includes(priority) ? current.filter((item) => item !== priority) : current.length >= 3 ? current : [...current, priority]);
+  const pick = (next: string[]) => { setChosen(next); setPicked(true); onPriorities?.(next); };
+  const toggle = (priority: string) => { if (chosen.includes(priority)) pick(chosen.filter((item) => item !== priority)); else if (chosen.length < 3) pick([...chosen, priority]); };
 
   const bench = useBenchmarks ? locationBenchmarks : {};
   const flats = useMemo(() => {
@@ -382,7 +385,7 @@ export function ComparisonView({ data, session, editHref, tripsSessionId }: Prop
                 </button>
               );
             })}
-            {chosen.join("|") !== priorities.join("|") && <button type="button" className="text-sm font-semibold text-teal-700 hover:underline" onClick={() => setChosen(priorities)}>Reset</button>}
+            {chosen.join("|") !== atFirst.join("|") && <button type="button" className="text-sm font-semibold text-teal-700 hover:underline" onClick={() => pick(atFirst)}>Reset</button>}
           </div>
         </div>
       ) : priorities.length > 0 && (
@@ -394,9 +397,6 @@ export function ComparisonView({ data, session, editHref, tripsSessionId }: Prop
               {PRIORITY_NAMES[value]}
             </span>
           ))}
-          {editHref && (
-            <Link href={editHref} className="font-semibold text-teal-700 hover:underline">Change them</Link>
-          )}
         </div>
       )}
 

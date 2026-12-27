@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { deriveEnrichmentProgress, expectedStageTypes } from "./enrichment-progress";
+import { deriveEnrichmentProgress, expectedStageTypes, flatStages } from "./enrichment-progress";
 import type { EnrichmentRunStatus } from "@/lib/api";
 
 describe("deriveEnrichmentProgress", () => {
@@ -97,5 +97,19 @@ describe("deriveEnrichmentProgress", () => {
     );
 
     expect(progress).toMatchObject({ percent: 99, completedCount: expectedTypes.length, totalChecks: expectedTypes.length });
+  });
+});
+
+describe("flatStages", () => {
+  const run = (enrichment_type: string, status: string, listing_id = "a") => ({ listing_id, enrichment_type, status }) as EnrichmentRunStatus;
+
+  it("shows one flat's own checks, and leaves out schools nobody asked for", () => {
+    const types = expectedStageTypes({ schools_matter: false });
+    const priceDone = ["GEOCODING", "PROPERTY_DATA", "TRANSACTION_DATA", "LEASE", "FAIR_PRICE"].map((type) => run(type, "SUCCEEDED"));
+    expect(flatStages("a", [...priceDone, run("PUBLIC_TRANSPORT", "RUNNING"), run("DRIVING_ACCESS", "SUCCEEDED", "b")], types)).toEqual([
+      { label: "Price and lease", state: "done" },
+      { label: "Public transport", state: "running" },
+      { label: "Driving", state: "waiting" },
+    ]);
   });
 });

@@ -2,9 +2,9 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
-import { useParams, useSearchParams } from "next/navigation";
+import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { CircleHelp } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { startTransition, useEffect, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -14,15 +14,12 @@ import {
   discardListingInput,
   deleteListing,
   geocodeAddress,
-  isGoogleOption,
-  resolvePlace,
-  searchPlaces,
   getSession,
   isClientApiError,
   saveBuyerProfile,
   smartPaste,
 } from "@/lib/api";
-import type { GeocodeSuggestion, PlaceOption, SessionListing } from "@/lib/api";
+import type { GeocodeSuggestion, SessionListing } from "@/lib/api";
 import { canonicalFloorAreaSqm, convertFloorArea, type FloorAreaUnit } from "@/lib/floor-area";
 import { isOnlyLink } from "@/lib/smart-paste";
 import { SmartPasteProgress } from "@/components/smart-paste-progress";
@@ -31,8 +28,10 @@ import { PasteHelpDialog } from "@/components/paste-help-dialog";
 import { PriorityChips } from "@/components/priority-chips";
 import { PRIORITY_WEIGHTS_BY_RANK } from "@/lib/methodology-scoring";
 import { FUTURE_VALUE_NAME } from "@/lib/future-value";
-import { currentPriorities } from "@/lib/priorities";
-import { WorkflowStepper } from "@/components/workflow-stepper";
+import { needsCheck, newFlats, readyFlats } from "@/lib/flat-checks";
+import { profileBody, sameChoices, savedChoices, type ProfileTrip } from "@/lib/profile";
+import { TripsStep, type TripsStepHandle } from "@/components/trips-step";
+import { WorkflowStepper, stepperState, type WorkflowStep } from "@/components/workflow-stepper";
 
 const PRIORITY_VALUES = [
   "FAIR_PRICE",
@@ -71,22 +70,13 @@ const PRIORITY_DESCRIPTIONS: Record<(typeof PRIORITY_VALUES)[number], string> = 
 };
 
 type PriorityValue = (typeof PRIORITY_VALUES)[number];
+const isPriority = (value: string): value is PriorityValue => (PRIORITY_VALUES as readonly string[]).includes(value);
 
 const SCHOOL_NAME_PATTERN = /\b(school|college|institution|institute|academy|madrasah|polytechnic)\b/i;
-const priorityValueSchema = z.enum(PRIORITY_VALUES);
-const optionalPrioritySchema = z.union([priorityValueSchema, z.literal("")]);
 const optionalPositiveNumber = z.preprocess(
   (value) => (value === "" || value == null ? undefined : value),
   z.coerce.number().positive().optional(),
 );
-
-const profileSchema = z.object({
-  max_budget: z.coerce.number().positive(),
-  main_transport_mode: z.enum(["MAINLY_PUBLIC_TRANSPORT", "MAINLY_DRIVING", "BOTH"]),
-  priority_1: priorityValueSchema,
-  priority_2: optionalPrioritySchema,
-  priority_3: optionalPrioritySchema,
-});
 
 const listingSchema = z.object({
   display_name: z.string().optional(),
@@ -101,7 +91,7 @@ const listingSchema = z.object({
   remaining_lease_years: optionalPositiveNumber,
 });
 
-type ProfileForm = z.infer<typeof profileSchema>;
+type TravelHabit = "MAINLY_PUBLIC_TRANSPORT" | "MAINLY_DRIVING" | "BOTH";
 type ListingForm = z.infer<typeof listingSchema>;
 type SegmentOption<T extends string> = { value: T; label: string };
 function SegmentedControl<T extends string>({
@@ -141,13 +131,6 @@ function SegmentedControl<T extends string>({
   );
 }
 
-function displayTime(value: string) {
-  const [hours, minutes] = value.split(":").map(Number);
-  if (!Number.isFinite(hours) || !Number.isFinite(minutes)) return value;
-  const suffix = hours >= 12 ? "PM" : "AM";
-  return `${hours % 12 || 12}:${String(minutes).padStart(2, "0")} ${suffix}`;
-}
-
 function isSchoolSuggestion(suggestion: GeocodeSuggestion) {
   return SCHOOL_NAME_PATTERN.test(`${suggestion.main_text} ${suggestion.description}`);
 }
@@ -155,7 +138,9 @@ function isSchoolSuggestion(suggestion: GeocodeSuggestion) {
 export default function SessionPage() {
   const params = useParams<{ sessionId: string }>();
   const searchParams = useSearchParams();
+  const router = useRouter();
   const sessionId = params.sessionId;
+  const isDemo = searchParams.get("demo") === "1";
   const qc = useQueryClient();
   const [inputMode, setInputMode] = useState<"manual" | "paste">("paste");
   const [pasteText, setPasteText] = useState("");
@@ -169,19 +154,14 @@ export default function SessionPage() {
   const smartPasteTabRef = useRef<HTMLButtonElement>(null);
   const pasteGenerationRef = useRef(0);
 
-  const [locLabel, setLocLabel] = useState("Work");
-  const [locQuery, setLocQuery] = useState("");
-  const [locSuggestions, setLocSuggestions] = useState<PlaceOption[]>([]);
-  const [selectedPlace, setSelectedPlace] = useState<GeocodeSuggestion | null>(null);
-  const [locSearchError, setLocSearchError] = useState<string | null>(null);
-  const [locSearchPending, setLocSearchPending] = useState(false);
-  const [locSearchAttempt, setLocSearchAttempt] = useState(0);
-  const locSearchAbortRef = useRef<AbortController | null>(null);
-  const [locDay, setLocDay] = useState<"WEEKDAY" | "WEEKEND">("WEEKDAY");
-  const [locTime, setLocTime] = useState("08:00");
-  const [locMode, setLocMode] = useState<"PUBLIC_TRANSPORT" | "DRIVING" | "BOTH">("PUBLIC_TRANSPORT");
-  const [destinationOpen, setDestinationOpen] = useState(false);
-  const [destinationRemovalPending, setDestinationRemovalPending] = useState(false);
+  const [budget, setBudget] = useState("730000");
+  const [travelHabit, setTravelHabit] = useState<TravelHabit>("MAINLY_PUBLIC_TRANSPORT");
+  // Nothing is picked until the buyer taps a priority.
+  const [priorities, setPriorities] = useState<PriorityValue[]>([]);
+  const [trips, setTrips] = useState<ProfileTrip[]>([]);
+  const tripsStepRef = useRef<TripsStepHandle>(null);
+  const [leaving, setLeaving] = useState(false);
+  const [leaveError, setLeaveError] = useState<string | null>(null);
   const [schoolsMatter, setSchoolsMatter] = useState(false);
   const [namedSchools, setNamedSchools] = useState<string[]>([]);
   const [schoolQuery, setSchoolQuery] = useState("");
@@ -189,20 +169,20 @@ export default function SessionPage() {
   const [schoolSearchError, setSchoolSearchError] = useState<string | null>(null);
   const [schoolSearchPending, setSchoolSearchPending] = useState(false);
   const schoolSearchAbortRef = useRef<AbortController | null>(null);
-  const [profileSaved, setProfileSaved] = useState(false);
-  const [editingProfile, setEditingProfile] = useState(false);
   const [listingSavedMsg, setListingSavedMsg] = useState<string | null>(null);
   const [pasteWarnings, setPasteWarnings] = useState<string[]>([]);
   const [pasteFieldSources, setPasteFieldSources] = useState<Record<string, string>>({});
   const [pasteInitialCanonical, setPasteInitialCanonical] = useState<{ flat_type?: string; flat_model?: string }>({});
   const [floorAreaUnit, setFloorAreaUnit] = useState<FloorAreaUnit>("sqm");
   const [pendingRemoval, setPendingRemoval] = useState<SessionListing | null>(null);
-  const shortlistHeadingRef = useRef<HTMLHeadingElement>(null);
+  const stepHeadingRef = useRef<HTMLHeadingElement>(null);
   const addFlatHeadingRef = useRef<HTMLHeadingElement>(null);
 
   const sessionQuery = useQuery({
     queryKey: ["session", sessionId],
     queryFn: () => getSession(sessionId),
+    // A check carries on while the buyer is on this page, so keep the flats' tags up to date.
+    refetchInterval: (query) => (query.state.data?.active_job ? 4_000 : false),
   });
 
   useEffect(() => {
@@ -224,178 +204,129 @@ export default function SessionPage() {
 
   const savedListings = sessionQuery.data?.listings ?? [];
   const listingCount = sessionQuery.data?.listing_count ?? 0;
-  const otherLocations = (sessionQuery.data?.buyer_profile?.important_locations ?? []).slice(1);
-  const hasSavedProfile = Boolean(profileSaved || sessionQuery.data?.profile_saved);
-
-  const profileForm = useForm<ProfileForm>({
-    resolver: zodResolver(profileSchema),
-    mode: "onChange",
-    defaultValues: {
-      max_budget: 730000,
-      main_transport_mode: "MAINLY_PUBLIC_TRANSPORT",
-      // Nothing is picked until the buyer taps a priority.
-      priority_1: "" as ProfileForm["priority_1"],
-      priority_2: "",
-      priority_3: "",
-    },
-  });
-
   const listingForm = useForm<ListingForm>({
     resolver: zodResolver(listingSchema),
     mode: "onChange",
     defaultValues: { flat_type: "4 ROOM", storey_range: "" },
   });
 
+  const savedProfile = sessionQuery.data?.buyer_profile;
+  const filledFrom = useRef<string | null>(null);
   useEffect(() => {
-    if (new URLSearchParams(window.location.search).get("demo") === "1" || document.body.dataset.demoActive === "true") return;
-    const profile = sessionQuery.data?.buyer_profile;
-    if (!profile) return;
-
-    setProfileSaved(true);
-    setSchoolsMatter(profile.schools_matter);
-    setNamedSchools(
-      profile.named_schools?.length
-        ? profile.named_schools
-        : profile.named_school
-          ? [profile.named_school]
-        : [],
-    );
-    const savedLocation = profile.important_locations?.[0];
-    if (savedLocation) {
-      setLocLabel(savedLocation.label);
-      setLocQuery(savedLocation.formatted_address ?? "");
-      setLocDay(savedLocation.usual_day_type ?? "WEEKDAY");
-      setLocMode((savedLocation.transport_mode as typeof locMode | null) ?? "PUBLIC_TRANSPORT");
-      setLocTime(savedLocation.departure_time_local?.slice(0, 5) || "08:00");
-      if (
-        savedLocation.place_id &&
-        savedLocation.formatted_address &&
-        savedLocation.latitude != null &&
-        savedLocation.longitude != null
-      ) {
-        setSelectedPlace({
-          place_id: savedLocation.place_id,
-          description: savedLocation.formatted_address,
-          main_text: savedLocation.label,
-          formatted_address: savedLocation.formatted_address,
-          latitude: savedLocation.latitude,
-          longitude: savedLocation.longitude,
-        });
-      }
-      setDestinationOpen(false);
-    }
-
-    const savedPriorities = currentPriorities(profile.priorities ?? []);
-    const validPriorities = savedPriorities.filter(
-      (value): value is (typeof PRIORITY_VALUES)[number] =>
-        PRIORITY_VALUES.includes(value as (typeof PRIORITY_VALUES)[number]),
-    );
-    profileForm.reset({
-      max_budget: profile.max_budget,
-      main_transport_mode: profile.main_transport_mode as ProfileForm["main_transport_mode"],
-      priority_1: validPriorities[0] ?? "FAIR_PRICE",
-      priority_2: validPriorities[1] ?? "",
-      priority_3: validPriorities[2] ?? "",
+    if (isDemo || document.body.dataset.demoActive === "true" || !savedProfile) return;
+    // Fill the form only when the saved choices changed, so that loading the page's data again never undoes an edit.
+    const saved = savedChoices(savedProfile);
+    const key = JSON.stringify(profileBody(saved));
+    if (filledFrom.current === key) return;
+    filledFrom.current = key;
+    startTransition(() => {
+      setBudget(String(saved.max_budget));
+      setTravelHabit(saved.main_transport_mode as TravelHabit);
+      setPriorities(saved.priorities.filter(isPriority).slice(0, 3));
+      setTrips(saved.trips);
+      setSchoolsMatter(saved.schools_matter);
+      setNamedSchools(saved.named_schools);
     });
-  }, [profileForm, sessionQuery.data]);
+  }, [isDemo, savedProfile]);
 
   useEffect(() => {
     if (new URLSearchParams(window.location.search).get("demo") !== "1" && document.body.dataset.demoActive !== "true") return;
     try {
       const saved = JSON.parse(localStorage.getItem("nearhome_interactive_demo_form") ?? "{}") as Record<string, unknown>;
-      const mode = String(saved.main_transport_mode ?? "MAINLY_PUBLIC_TRANSPORT") as ProfileForm["main_transport_mode"];
-      const priorities = Array.isArray(saved.priorities) ? saved.priorities.map(String) : [];
-      profileForm.reset({
-        max_budget: Number(saved.max_budget ?? 730000),
-        main_transport_mode: mode,
-        priority_1: (priorities[0] ?? "") as ProfileForm["priority_1"],
-        priority_2: (priorities[1] ?? "") as ProfileForm["priority_2"],
-        priority_3: (priorities[2] ?? "") as ProfileForm["priority_3"],
+      startTransition(() => {
+        setBudget(String(saved.max_budget ?? 730000));
+        setTravelHabit(String(saved.main_transport_mode ?? "MAINLY_PUBLIC_TRANSPORT") as TravelHabit);
+        setPriorities(Array.isArray(saved.priorities) ? saved.priorities.map(String).filter(isPriority) : []);
+        setTrips(saved.important_location ? [saved.important_location as ProfileTrip] : []);
+        setSchoolsMatter(Boolean(saved.schools_matter));
+        setNamedSchools(Array.isArray(saved.named_schools) ? saved.named_schools.map(String) : []);
       });
-      setProfileSaved(false);
-      setSchoolsMatter(Boolean(saved.schools_matter));
-      setNamedSchools(Array.isArray(saved.named_schools) ? saved.named_schools.map(String) : []);
-      setLocLabel("Work");
-      setLocQuery("");
-      setSelectedPlace(null);
-      setDestinationOpen(false);
-      const place = saved.important_location as Record<string, unknown> | undefined;
-      if (place) {
-        setLocLabel(String(place.label ?? "Work"));
-        setLocQuery(String(place.formatted_address ?? ""));
-        setSelectedPlace({
-          place_id: String(place.place_id ?? "demo-place"),
-          description: String(place.description ?? place.formatted_address ?? "Raffles Place, Singapore"),
-          main_text: String(place.main_text ?? "Raffles Place"),
-          formatted_address: String(place.formatted_address ?? "Raffles Place, Singapore"),
-          latitude: Number(place.latitude ?? 1.284),
-          longitude: Number(place.longitude ?? 103.852),
-        });
-      }
     } catch {
       // Ignore an incomplete local demo snapshot and use the form defaults.
     }
-  }, [profileForm]);
+  }, []);
 
-  const selectedPriorities = profileForm.watch(["priority_1", "priority_2", "priority_3"]);
+  // The step is in the address, so the browser's back button moves between steps too.
+  const stepParam = searchParams.get("step");
+  const step: WorkflowStep = stepParam === "priorities" || stepParam === "flats"
+    ? stepParam === "flats" ? "listings" : "profile"
+    : sessionQuery.data?.profile_saved ? "listings" : "profile";
+  const sessionLoaded = Boolean(sessionQuery.data);
 
-  const orderedPriorities = selectedPriorities.filter(
-    (value): value is (typeof PRIORITY_VALUES)[number] => Boolean(value),
-  );
+  useEffect(() => {
+    if (isDemo || stepParam || !sessionLoaded) return;
+    router.replace(`/session/${sessionId}?step=${step === "profile" ? "priorities" : "flats"}`, { scroll: false });
+  }, [isDemo, router, sessionId, sessionLoaded, step, stepParam]);
+
+  const shownStep = useRef(step);
+  useEffect(() => {
+    if (shownStep.current === step) return;
+    shownStep.current = step;
+    if (isDemo) return;
+    window.scrollTo({ top: 0, behavior: "instant" });
+    stepHeadingRef.current?.focus({ preventScroll: true });
+  }, [isDemo, step]);
+
+  // A check that ends while the buyer is on this page leaves an older comparison in memory.
+  const activeJobId = sessionQuery.data?.active_job?.job_id;
+  useEffect(() => {
+    if (!activeJobId) return;
+    return () => qc.removeQueries({ queryKey: ["comparison", sessionId] });
+  }, [activeJobId, qc, sessionId]);
+
   const pastedOnlyLink = isOnlyLink(pasteText);
 
-  function setOrderedPriorities(priorities: Array<(typeof PRIORITY_VALUES)[number]>) {
-    profileForm.setValue("priority_1", (priorities[0] ?? "") as ProfileForm["priority_1"], { shouldValidate: true });
-    profileForm.setValue("priority_2", priorities[1] ?? "", { shouldValidate: true });
-    profileForm.setValue("priority_3", priorities[2] ?? "", { shouldValidate: true });
+  const profileMissing = !priorities.length || !(Number(budget) > 0);
+
+  /** Saves the choices if they changed. */
+  async function saveChoices(currentTrips: ProfileTrip[]) {
+    const choices = {
+      max_budget: Number(budget), main_transport_mode: travelHabit, priorities, trips: currentTrips,
+      schools_matter: schoolsMatter, named_schools: namedSchools,
+    };
+    if (!isDemo && savedProfile && sameChoices(choices, savedChoices(savedProfile))) return;
+    await saveBuyerProfile(sessionId, profileBody(choices));
+    qc.removeQueries({ queryKey: ["comparison", sessionId] });
+    await qc.invalidateQueries({ queryKey: ["session", sessionId] });
   }
 
-  const saveProfile = useMutation({
-    mutationFn: (values: ProfileForm) => {
-      if (locQuery.trim() && !selectedPlace) {
-        throw new Error("Choose a confirmed location from the address results before saving the profile.");
+  /** Every way out of a step saves it first. Going back and forward never starts a check: only a new flat does. */
+  async function goTo(target: WorkflowStep, check = false) {
+    if (leaving || profileMissing) return;
+    setLeaveError(null);
+    setLeaving(true);
+    try {
+      if (step === "profile" && schoolsMatter && schoolQuery.trim()) {
+        throw new Error("Pick your school from the search results, or clear the search, to go on.");
       }
-      if (schoolQuery.trim()) {
-        throw new Error("Choose each named school from the Singapore address results before saving the profile.");
+      const currentTrips = tripsStepRef.current ? await tripsStepRef.current.finish() : trips;
+      if (!currentTrips) return;
+      await saveChoices(currentTrips);
+      // The walkthrough changes its own address, so read it from the window.
+      const query = new URLSearchParams(isDemo ? window.location.search : "");
+      query.delete("step");
+      if (target === "compare") {
+        if (check) query.set("run", "1");
+        router.push(`/session/${sessionId}/comparison${query.size ? `?${query}` : ""}`);
+        return;
       }
-      const important_locations = selectedPlace
-        ? [
-            {
-              label: locLabel,
-              place_id: selectedPlace.place_id,
-              formatted_address: selectedPlace.formatted_address,
-              latitude: selectedPlace.latitude,
-              longitude: selectedPlace.longitude,
-              usual_day_type: locDay,
-              departure_time_local: locTime + ":00",
-              transport_mode: locMode,
-            },
-          ]
-        : [];
-      // This form edits the first saved place. Trips added on the comparison page are saved again as they are.
-      const other_locations = otherLocations.map(({ label, place_id, formatted_address, latitude, longitude, usual_day_type, departure_time_local, transport_mode }) => ({ label, place_id, formatted_address, latitude, longitude, usual_day_type, departure_time_local, transport_mode }));
-      return saveBuyerProfile(sessionId, {
-        max_budget: values.max_budget,
-        main_transport_mode: values.main_transport_mode,
-        priorities: [values.priority_1, values.priority_2, values.priority_3]
-          .filter(Boolean)
-          .map((priority_type) => ({ priority_type })),
-        important_locations: [...important_locations, ...other_locations],
-        schools_matter: schoolsMatter,
-        named_schools: namedSchools,
-      });
-    },
-    onSuccess: () => {
-      setProfileSaved(true);
-      setEditingProfile(false);
-      qc.invalidateQueries({ queryKey: ["session", sessionId] });
-      qc.invalidateQueries({ queryKey: ["comparison", sessionId] });
-      window.requestAnimationFrame(() => {
-        addFlatHeadingRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
-        addFlatHeadingRef.current?.focus();
-      });
-    },
-  });
+      setListingSavedMsg(null);
+      // The walkthrough goes on to the flats by itself once the priorities are saved.
+      if (isDemo && target === "listings" && !stepParam) return;
+      if (target === "profile" || !isDemo) query.set("step", target === "profile" ? "priorities" : "flats");
+      router.push(`/session/${sessionId}?${query}`, { scroll: false });
+    } catch (error) {
+      setLeaveError(error instanceof Error ? error.message : "Your choices could not be saved. Please try again.");
+    } finally {
+      setLeaving(false);
+    }
+  }
+
+  const flats = sessionQuery.data ?? { listings: [] };
+  const readyIds = new Set(readyFlats(flats).map((flat) => flat.listing_id));
+  const fresh = newFlats(flats);
+  const checkingIds = new Set(sessionQuery.data?.active_job?.listing_ids ?? []);
+  const addedMessage = (address: string) => `${address} added.${readyIds.size ? " Your other flats keep their results." : ""}`;
 
   const addListing = useMutation({
     mutationFn: (values: ListingForm) =>
@@ -404,10 +335,10 @@ export default function SessionPage() {
         // The API and all downstream models use square metres as the canonical unit.
         floor_area_sqm: canonicalFloorAreaSqm(values.floor_area_sqm, floorAreaUnit),
       }),
-    onSuccess: async () => {
+    onSuccess: async (_saved, values) => {
       listingForm.reset({ flat_type: "4 ROOM", storey_range: "" });
       setFloorAreaUnit("sqm");
-      setListingSavedMsg("Listing saved.");
+      setListingSavedMsg(addedMessage(values.address));
       qc.invalidateQueries({ queryKey: ["session", sessionId] });
       qc.invalidateQueries({ queryKey: ["comparison", sessionId] });
     },
@@ -486,9 +417,9 @@ export default function SessionPage() {
         storey_source: values.storey_range ? "user" : undefined,
         ...values,
       }),
-    onSuccess: async () => {
+    onSuccess: async (_saved, values) => {
       resetSmartPaste();
-      setListingSavedMsg("Listing saved.");
+      setListingSavedMsg(addedMessage(values.address));
       qc.invalidateQueries({ queryKey: ["session", sessionId] });
       qc.invalidateQueries({ queryKey: ["comparison", sessionId] });
     },
@@ -555,109 +486,6 @@ export default function SessionPage() {
     setFloorAreaUnit(nextUnit);
   }
 
-  function handleLocationQueryChange(q: string) {
-    setLocQuery(q);
-    setSelectedPlace(null);
-    setLocSearchError(null);
-  }
-
-  async function selectPlace(option: PlaceOption) {
-    // Typing again, or picking another result, cancels this pick.
-    locSearchAbortRef.current?.abort();
-    const pick = new AbortController();
-    locSearchAbortRef.current = pick;
-    setLocSearchError(null);
-    try {
-      setLocSearchPending(true);
-      const place = await resolvePlace(option);
-      if (pick.signal.aborted) return;
-      setSelectedPlace(place);
-      setLocSuggestions([]);
-      setLocQuery(place.formatted_address);
-    } catch {
-      if (pick.signal.aborted) return;
-      // Google could not locate it, so offer OneMap's matches for the same name.
-      const fallback = await geocodeAddress(option.main_text, pick.signal).catch(() => ({ suggestions: [] }));
-      if (pick.signal.aborted) return;
-      setLocSuggestions(fallback.suggestions);
-      setLocSearchError(
-        fallback.suggestions.length > 0
-          ? "We couldn't load that place. Pick the closest match below."
-          : "We couldn't load that place. Try another search.",
-      );
-    } finally {
-      if (!pick.signal.aborted) setLocSearchPending(false);
-    }
-  }
-
-  function clearDestination() {
-    locSearchAbortRef.current?.abort();
-    setLocLabel("Work");
-    setLocQuery("");
-    setLocSuggestions([]);
-    setSelectedPlace(null);
-    setLocSearchError(null);
-    setLocSearchPending(false);
-    setLocDay("WEEKDAY");
-    setLocTime("08:00");
-    setLocMode("PUBLIC_TRANSPORT");
-    setDestinationOpen(false);
-    setProfileSaved(false);
-  }
-
-  useEffect(() => {
-    const query = locQuery.trim();
-    locSearchAbortRef.current?.abort();
-    locSearchAbortRef.current = null;
-
-    if (query.length < 3) {
-      setLocSuggestions([]);
-      setLocSearchPending(false);
-      return;
-    }
-
-    if (selectedPlace?.formatted_address === query) {
-      setLocSuggestions([]);
-      setLocSearchPending(false);
-      return;
-    }
-
-    const controller = new AbortController();
-    locSearchAbortRef.current = controller;
-    const timeout = window.setTimeout(() => {
-      setLocSearchPending(true);
-      searchPlaces(query, controller.signal)
-        .then((result) => {
-          if (controller.signal.aborted) return;
-          setLocSuggestions(result.suggestions);
-          setLocSearchError(
-            result.suggestions.length > 0
-              ? null
-              : "No matching Singapore location found. Check the address and try again.",
-          );
-        })
-        .catch((error: unknown) => {
-          if (controller.signal.aborted) return;
-          setLocSuggestions([]);
-          setLocSearchError(error instanceof Error ? error.message : "Address search failed. Please retry.");
-        })
-        .finally(() => {
-          if (!controller.signal.aborted) setLocSearchPending(false);
-        });
-    }, 350);
-
-    return () => {
-      window.clearTimeout(timeout);
-      controller.abort();
-      if (locSearchAbortRef.current === controller) locSearchAbortRef.current = null;
-    };
-  }, [locQuery, locSearchAttempt, selectedPlace]);
-
-  function retryLocationSearch() {
-    setLocSearchError(null);
-    setLocSearchAttempt((attempt) => attempt + 1);
-  }
-
   function selectSchool(place: GeocodeSuggestion) {
     const schoolName = place.main_text.trim();
     if (!schoolName) return;
@@ -714,17 +542,35 @@ export default function SessionPage() {
     };
   }, [schoolQuery]);
 
-  const workflowStep: "profile" | "listings" | "compare" = !hasSavedProfile
-    ? "profile"
-    : listingCount < 2
-      ? "listings"
-      : "compare";
+  const bar = stepperState({
+    priorities: priorities.length, trips: trips.length, flats: listingCount,
+    fresh: fresh.length, ready: readyIds.size, checking: Boolean(activeJobId),
+  });
+  const flatsShort = 2 - listingCount;
+  const cannotGoOn = profileMissing
+    ? "Add your budget and at least one priority to go on."
+    : step === "listings" && flatsShort > 0 ? `Add ${flatsShort} more flat${flatsShort === 1 ? "" : "s"} to compare.` : null;
 
-  // In the walkthrough, keep the demo parameters on this link so any navigation
-  // through it stays on demo fixtures rather than the real API.
-  const comparisonRunHref = searchParams.get("demo") === "1"
-    ? `/session/${sessionId}/comparison?${new URLSearchParams({ ...Object.fromEntries(searchParams), run: "1" })}`
-    : `/session/${sessionId}/comparison?run=1`;
+  // The one way forward: always "Next", at the bottom. Words appear only when something is missing.
+  const nextButton = (
+    <div className="nh-next">
+      {cannotGoOn ? <p id="next-reason">{cannotGoOn}</p> : leaveError && <p className="is-error" role="alert">{leaveError}</p>}
+      <button
+        type="button"
+        data-demo-id={step === "profile" ? "save-profile" : "run-comparison"}
+        className="nh-primary"
+        disabled={Boolean(cannotGoOn) || leaving}
+        aria-describedby={cannotGoOn ? "next-reason" : undefined}
+        onClick={() => void (step === "profile" ? goTo("listings") : goTo("compare", isDemo || needsCheck(flats)))}
+      >
+        Next →
+      </button>
+    </div>
+  );
+
+  if (sessionQuery.isPending) {
+    return <div className="nh-workflow-grid"><p className="nh-card text-sm text-slate-600" role="status">Loading your comparison…</p></div>;
+  }
 
   if (sessionQuery.isError) {
     const notFound = isClientApiError(sessionQuery.error);
@@ -751,71 +597,56 @@ export default function SessionPage() {
   }
 
   return (
-    <div className="nh-workflow-grid flex flex-col gap-7 py-8 sm:py-10">
-      <div className="order-0 space-y-4">
-        {workflowStep === "profile" || editingProfile ? (
-          <Link href="/" className="nh-back">← Back</Link>
-        ) : (
-          <button type="button" className="nh-back" onClick={() => { setEditingProfile(true); window.requestAnimationFrame(() => document.getElementById("buyer-profile")?.scrollIntoView({ behavior: "smooth", block: "start" })); }}>← Back to your priorities</button>
-        )}
-        <div className="flex flex-wrap items-end justify-between gap-3">
-          <div>
-            <p className="nh-section-kicker">Step {workflowStep === "profile" ? "1" : workflowStep === "listings" ? "2" : "3"} of 3</p>
-            <h2 className="mt-1 text-3xl font-bold tracking-tight text-blue-950">{workflowStep === "profile" ? "What matters most to you?" : workflowStep === "listings" ? "Add the flats you're looking at" : "Your flats are ready to compare"}</h2>
-            <p className="mt-1 max-w-2xl text-slate-600">{workflowStep === "profile" ? "About a minute. You can change all of this later." : workflowStep === "listings" ? "Paste 2 to 5 listings. You'll check each one before it's added." : listingCount < 5 ? `Compare them now, or add up to ${5 - listingCount} more.` : "Compare them now. Five is the most you can add."}</p>
-          </div>
-        </div>
-        <WorkflowStepper current={workflowStep} profileSaved={Boolean(profileSaved || sessionQuery.data?.profile_saved)} listingCount={listingCount} sessionId={sessionId} />
+    <>
+    <WorkflowStepper current={step} {...bar} onGo={isDemo ? undefined : (target) => void goTo(target)} />
+    <div className="nh-workflow-grid flex flex-col gap-5 py-8 sm:py-10">
+      <div className="order-0">
+        {step === "listings" && <button type="button" className="nh-back mb-4" onClick={() => void goTo("profile")}>← Back to your priorities</button>}
+        <p className="nh-section-kicker">Step {step === "profile" ? "1" : "2"} of 3</p>
+        <h2 ref={stepHeadingRef} tabIndex={-1} className="mt-1 text-3xl font-bold tracking-tight text-blue-950 focus:outline-none">{step === "profile" ? "What matters most to you?" : listingCount < 2 ? "Add the flats you're looking at" : "Your flats"}</h2>
+        <p className="mt-1 max-w-2xl text-slate-600">
+          {step === "profile"
+            ? readyIds.size > 1 ? "Change anything you like. Your comparison is kept." : "About a minute. You can change all of this later."
+            : listingCount >= 5 ? "Five is the most you can add." : `Add 2 to 5 flats.${listingCount > 1 ? ` There's room for ${5 - listingCount} more.` : ""}`}
+        </p>
       </div>
 
-      {hasSavedProfile && !editingProfile ? null : (
-      <section id="buyer-profile" className="nh-card order-1 border-blue-100">
-        {hasSavedProfile && (
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <h3 className="text-lg font-semibold text-blue-950">Edit your priorities</h3>
-            <button type="button" className="text-sm font-semibold text-teal-700 hover:underline" onClick={() => setEditingProfile(false)}>Cancel</button>
-          </div>
-        )}
-        <form
-          className={hasSavedProfile ? "mt-6 space-y-7" : "space-y-7"}
-          onSubmit={profileForm.handleSubmit((v) => {
-            setProfileSaved(false);
-            saveProfile.mutate(v);
-          })}
-        >
-          <section aria-labelledby="decision-priorities-heading">
-            <h4 id="decision-priorities-heading" className="text-base font-semibold text-slate-900">Pick up to three, most important first</h4>
-            <p className="mt-1 text-sm text-slate-600">Your first pick counts most ({Math.round(PRIORITY_WEIGHTS_BY_RANK[0] * 100)}%, then {Math.round(PRIORITY_WEIGHTS_BY_RANK[1] * 100)}% and {Math.round(PRIORITY_WEIGHTS_BY_RANK[2] * 100)}%).</p>
-            <div className="mt-3" data-demo-id="priority-ranking">
+      {step === "profile" && (
+        <div id="buyer-profile" className="grid gap-5">
+          <section className="nh-card nh-step-card" aria-labelledby="decision-priorities-heading">
+            <h3 id="decision-priorities-heading">Pick up to three, most important first</h3>
+            <p>Your first pick counts most ({Math.round(PRIORITY_WEIGHTS_BY_RANK[0] * 100)}%, then {Math.round(PRIORITY_WEIGHTS_BY_RANK[1] * 100)}% and {Math.round(PRIORITY_WEIGHTS_BY_RANK[2] * 100)}%).</p>
+            <div data-demo-id="priority-ranking">
               <PriorityChips
-                priorities={orderedPriorities}
+                priorities={priorities}
                 options={PRIORITY_VALUES.map((value) => ({
                   value,
                   label: PRIORITY_LABELS[value],
                   description: PRIORITY_DESCRIPTIONS[value],
                   demoId: PRIORITY_DEMO_IDS[value],
                 }))}
-                onChange={(next) => setOrderedPriorities(next as PriorityValue[])}
+                onChange={(next) => setPriorities(next as PriorityValue[])}
               />
-              {orderedPriorities.includes("FUTURE_VALUE") && orderedPriorities.includes("LEASE") && (
+              {priorities.includes("FUTURE_VALUE") && priorities.includes("LEASE") && (
                 <p className="mt-2 text-sm text-slate-600">{FUTURE_VALUE_NAME} already includes the lease, so picking both counts it twice.</p>
               )}
             </div>
           </section>
-          <section aria-labelledby="budget-heading">
-            <h4 id="budget-heading" className="text-base font-semibold text-slate-900">The most you&apos;d pay</h4>
-            <p className="mt-1 text-sm text-slate-600">We&apos;ll show how far each flat is over or under.</p>
-            <label className="mt-3 flex max-w-xs items-center gap-2">
-              <span className="text-lg font-semibold text-slate-700" aria-hidden="true">$</span>
-              <input type="number" inputMode="numeric" aria-label="The most you'd pay, in Singapore dollars" className="nh-input mt-0" data-demo-id="budget" {...profileForm.register("max_budget")} />
-            </label>
-          </section>
-          <section aria-labelledby="transport-mode-heading">
-            <h4 id="transport-mode-heading" className="text-base font-semibold text-slate-900">How do you usually get around?</h4>
-            <div className="mt-3">
+          <section className="nh-card nh-step-pair" aria-label="Budget and travel">
+            <div className="nh-step-card">
+              <h3 id="budget-heading">The most you&apos;d pay</h3>
+              <p>We&apos;ll show how far each flat is over or under.</p>
+              <label className="flex max-w-xs items-center gap-2">
+                <span className="text-lg font-semibold text-slate-700" aria-hidden="true">$</span>
+                <input type="number" inputMode="numeric" min={1} aria-label="The most you'd pay, in Singapore dollars" className="nh-input mt-0" data-demo-id="budget" value={budget} onChange={(event) => setBudget(event.target.value)} />
+              </label>
+            </div>
+            <div className="nh-step-card">
+              <h3 id="transport-mode-heading">How do you usually get around?</h3>
+              <p>This only changes what we put first.</p>
               <SegmentedControl
                 label="How do you usually get around?"
-                value={profileForm.watch("main_transport_mode")}
+                value={travelHabit}
                 options={[
                   { value: "MAINLY_PUBLIC_TRANSPORT", label: "Mostly public transport" },
                   { value: "MAINLY_DRIVING", label: "Mostly driving" },
@@ -823,57 +654,12 @@ export default function SessionPage() {
                 ]}
                 demoId="transport-both"
                 demoOptionValue="BOTH"
-                onChange={(value) => profileForm.setValue("main_transport_mode", value, { shouldValidate: true })}
+                onChange={setTravelHabit}
               />
             </div>
-            <p className="mt-2 text-sm text-slate-600">This only changes what we put first. You&apos;ll still see public transport, and driving.</p>
           </section>
-          <section className="nh-optional-section" aria-labelledby="regular-destination-heading">
-            <div className="flex flex-wrap items-center gap-2">
-              <h4 id="regular-destination-heading" className="text-base font-semibold text-slate-900">Somewhere you go often</h4>
-              <span className="text-sm text-slate-500">· optional</span>
-            </div>
-            <p className="mt-1 text-sm text-slate-600">Work, school or family. We&apos;ll time the trip from each flat.</p>
-            {otherLocations.length > 0 && <p className="mt-1 text-sm text-slate-600">Your other trips ({otherLocations.map((location) => location.label).join(", ")}) are kept. Change them on the comparison page.</p>}
-            {!destinationOpen && !selectedPlace && (
-              <button type="button" data-demo-id="destination-add" className="mt-4 nh-secondary" onClick={() => setDestinationOpen(true)} aria-expanded="false">+ Add a place</button>
-            )}
-            {!destinationOpen && selectedPlace && (
-              <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4">
-                <div>
-                  <p className="font-medium text-slate-900">{locLabel || "Regular destination"}</p>
-                  <p className="mt-1 text-sm text-slate-700">{selectedPlace.formatted_address}</p>
-                  <p className="mt-1 text-xs text-slate-500">{locDay === "WEEKDAY" ? "Weekdays" : "Weekends"} at {displayTime(locTime)} · {locMode === "PUBLIC_TRANSPORT" ? "Public transport" : locMode === "DRIVING" ? "Driving" : "Both modes"}</p>
-                </div>
-                <div className="flex gap-2">
-                  <button type="button" className="nh-secondary" onClick={() => setDestinationOpen(true)}>Edit</button>
-                  <button type="button" className="rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-700 hover:border-red-300 hover:text-red-700" onClick={() => setDestinationRemovalPending(true)}>Remove</button>
-                </div>
-              </div>
-            )}
-            {destinationOpen && (
-              <div className="mt-4 rounded-xl border border-slate-200 bg-slate-50 p-4">
-                <div className="grid gap-4 md:grid-cols-2">
-                  <label className="nh-label">Label <input className="nh-input" placeholder="e.g. Work" value={locLabel} onChange={(e) => setLocLabel(e.target.value)} /></label>
-                  <label className="nh-label md:col-span-2">Search Singapore address <input data-demo-id="destination-query" className="nh-input" placeholder="Search address…" value={locQuery} onChange={(e) => handleLocationQueryChange(e.target.value)} aria-describedby={locSearchError ? "location-search-error" : undefined} /></label>
-                  {locSearchPending && <p className="text-xs text-slate-500 md:col-span-2">Searching Singapore addresses…</p>}
-                  {locSuggestions.length > 0 && <ul className="rounded-lg border border-slate-200 bg-white text-sm md:col-span-2">{locSuggestions.map((s) => <li key={s.place_id}><button type="button" data-demo-id="destination-suggestion" className="w-full px-3 py-2 text-left hover:bg-slate-50" onClick={() => void selectPlace(s)}>{s.description}</button></li>)}{locSuggestions.some(isGoogleOption) && <li className="px-3 py-2 text-right text-xs text-[#5E5E5E]"><span translate="no">Google Maps</span></li>}</ul>}
-                  {locSearchError && <div className="flex items-center gap-2 text-xs text-red-700 md:col-span-2" role="alert" id="location-search-error"><span>{locSearchError}</span><button type="button" className="font-medium underline" onClick={retryLocationSearch} disabled={locSearchPending}>Retry</button></div>}
-                  <label className="nh-label">Typical day <select className="nh-select" value={locDay} onChange={(e) => setLocDay(e.target.value as "WEEKDAY" | "WEEKEND")}><option value="WEEKDAY">Weekday</option><option value="WEEKEND">Weekend</option></select></label>
-                  <label className="nh-label">Leave home at <input type="time" className="nh-input" value={locTime} onChange={(e) => setLocTime(e.target.value)} /></label>
-                  <div className="md:col-span-2"><p className="text-sm font-medium text-slate-800">Preferred travel mode</p><div className="mt-2"><SegmentedControl label="Preferred destination travel mode" value={locMode} options={[{ value: "PUBLIC_TRANSPORT", label: "Public transport" }, { value: "DRIVING", label: "Driving" }, { value: "BOTH", label: "Both" }]} onChange={setLocMode} /></div></div>
-                </div>
-                {selectedPlace && <p className="mt-3 text-xs text-green-700">Confirmed: {selectedPlace.formatted_address}</p>}
-                <p className="mt-3 text-xs text-slate-500">Area-level driving connectivity is assessed separately, even without a destination.</p>
-                <div className="mt-4 flex flex-wrap justify-end gap-2">
-                  {selectedPlace && <button type="button" className="mr-auto text-sm text-red-700 underline" onClick={() => setDestinationRemovalPending(true)}>Remove destination</button>}
-                  <button type="button" className="nh-secondary" onClick={() => selectedPlace ? setDestinationOpen(false) : clearDestination()}>Cancel</button>
-                  <button type="button" data-demo-id="destination-done" className="nh-primary" disabled={!selectedPlace} onClick={() => setDestinationOpen(false)}>Done</button>
-                </div>
-              </div>
-            )}
-          </section>
-          <section className="rounded-xl border border-slate-200 bg-slate-50/70 p-4" aria-labelledby="schools-preference-heading">
+          <TripsStep trips={trips} onChange={setTrips} ref={tripsStepRef} />
+          <section className="nh-card" aria-labelledby="schools-preference-heading">
             <div className="flex items-start justify-between gap-3">
               <label className="flex cursor-pointer items-start gap-3" id="schools-preference-heading">
                 <input aria-label="Schools you care about" data-demo-id="schools-toggle" className="mt-1 h-4 w-4 rounded border-slate-300 text-teal-700 focus:ring-teal-600" type="checkbox" checked={schoolsMatter} onChange={(e) => setSchoolsMatter(e.target.checked)} />
@@ -929,35 +715,16 @@ export default function SessionPage() {
             </section>
           )}
           </section>
-          <div className="flex flex-wrap items-center gap-3 border-t border-slate-200 pt-6">
-            <button
-              type="submit"
-              data-demo-id="save-profile"
-              className="nh-primary"
-              disabled={saveProfile.isPending || !profileForm.formState.isValid}
-            >
-              {saveProfile.isPending ? "Saving…" : hasSavedProfile ? "Save changes" : "Next: add your flats →"}
-            </button>
-            {!profileForm.formState.isValid && <p className="text-sm font-medium text-red-700" role="status">Add your budget and at least one priority to carry on.</p>}
-            {saveProfile.isError && (
-              <p className="text-sm text-red-600" role="alert">{String(saveProfile.error.message)}</p>
-            )}
-          </div>
-        </form>
-      </section>
+          {nextButton}
+        </div>
       )}
 
-      {hasSavedProfile && (
+      {step === "listings" && (
         <section className="nh-card order-2 border-blue-100" aria-labelledby="saved-listings-heading">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <h3 ref={shortlistHeadingRef} tabIndex={-1} id="saved-listings-heading" className="text-lg font-semibold text-blue-950">
-              Your shortlist · {savedListings.length} of 5
+            <h3 id="saved-listings-heading" className="text-lg font-semibold text-blue-950">
+              Your shortlist, {savedListings.length} of 5
             </h3>
-            <p className="text-sm text-slate-600">
-              {savedListings.length >= 2
-                ? savedListings.length < 5 ? `Ready to compare. You can add up to ${5 - savedListings.length} more.` : "Ready to compare."
-                : `${savedListings.length} of 2 flats needed`}
-            </p>
           </div>
           {savedListings.length === 0 && <p className="mt-3 text-sm text-slate-600">No flats yet. Paste your first listing below.</p>}
           {listingSavedMsg && (
@@ -965,8 +732,13 @@ export default function SessionPage() {
           )}
           {savedListings.length > 0 && <ul className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
             {savedListings.map((l) => (
-              <li key={l.listing_id} className="flex flex-col justify-between rounded-xl border border-slate-200 bg-white p-4 text-sm">
+              <li key={l.listing_id} className={`flex flex-col justify-between rounded-xl border bg-white p-4 text-sm ${readyIds.size && !readyIds.has(l.listing_id) ? "border-[var(--pine)]" : "border-slate-200"}`}>
                 <div>
+                  {checkingIds.has(l.listing_id)
+                    ? <span className="nh-flat-tag is-new">Checking now</span>
+                    : readyIds.has(l.listing_id)
+                      ? <span className="nh-flat-tag">✓ Checked</span>
+                      : readyIds.size > 0 && <span className="nh-flat-tag is-new">New, not checked yet</span>}
                   <p className="font-medium text-slate-900">{l.display_name || l.address}</p>
                   {l.display_name && l.display_name !== l.address && <p className="text-slate-600">{l.address}</p>}
                   <p className="mt-1 text-slate-700">
@@ -988,18 +760,10 @@ export default function SessionPage() {
               </li>
             ))}
           </ul>}
-          {listingCount >= 2 && (
-            <div className="mt-5 flex flex-wrap items-center gap-3 border-t border-slate-200 pt-4">
-              <Link href={comparisonRunHref} data-demo-id="run-comparison" className="nh-primary">
-                Compare {listingCount} flats →
-              </Link>
-              <p className="text-sm text-slate-600">It takes a minute or two to check transport, driving and schools.</p>
-            </div>
-          )}
         </section>
       )}
 
-      {hasSavedProfile && listingCount < 5 && (
+      {step === "listings" && listingCount < 5 && (
         <section className="nh-card order-3 border-blue-100" aria-labelledby="add-flat-heading">
           <h3 ref={addFlatHeadingRef} tabIndex={-1} id="add-flat-heading" className="text-lg font-semibold text-blue-950">
             {listingCount === 0 ? "Add your first flat" : "Add another flat"}
@@ -1187,10 +951,12 @@ export default function SessionPage() {
         </section>
       )}
 
+      {step === "listings" && <div className="order-4">{nextButton}</div>}
+
       <ConfirmDialog
         open={pendingRemoval !== null}
-        title="Remove this flat?"
-        message={pendingRemoval ? `Remove ${pendingRemoval.address} from your shortlist? Any confirmed details, enrichment results and notes saved for this flat will also be removed from this comparison.` : ""}
+        title={pendingRemoval ? `Remove ${pendingRemoval.display_name || pendingRemoval.address}?` : ""}
+        message={pendingRemoval && readyIds.has(pendingRemoval.listing_id) ? "Its results go too. If you add it back later, we'll check it again. Your other flats aren't affected." : "It hasn't been checked yet."}
         pending={removeListing.isPending}
         error={removeListing.isError ? removeListing.error.message : null}
         onCancel={() => {
@@ -1202,22 +968,12 @@ export default function SessionPage() {
         }}
         fallbackFocusRef={addFlatHeadingRef}
       />
-      <ConfirmDialog
-        open={destinationRemovalPending}
-        title="Remove regular destination?"
-        message="Remove this destination from the profile form? Select Update profile afterwards to save the change."
-        confirmLabel="Remove destination"
-        onCancel={() => setDestinationRemovalPending(false)}
-        onConfirm={() => {
-          clearDestination();
-          setDestinationRemovalPending(false);
-        }}
-      />
       <PasteHelpDialog
         open={pasteHelpOpen}
         onClose={() => setPasteHelpOpen(false)}
         returnFocusRef={pasteHelpButtonRef}
       />
     </div>
+    </>
   );
 }

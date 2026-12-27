@@ -1,57 +1,57 @@
-import Link from "next/link";
+"use client";
 
-type WorkflowStep = "profile" | "listings" | "compare";
+export type WorkflowStep = "profile" | "listings" | "compare";
 
-type WorkflowStepperProps = {
+export type WorkflowStepperProps = {
   current: WorkflowStep;
-  profileSaved: boolean;
-  listingCount: number;
-  sessionId: string;
+  /** The line under each step's name. */
+  notes: Record<WorkflowStep, string>;
+  done: Record<WorkflowStep, boolean>;
+  /** Steps that can't be opened yet. */
+  locked?: Partial<Record<WorkflowStep, boolean>>;
+  /** Left out in the walkthrough, which moves between the steps itself. */
+  onGo?: (step: WorkflowStep) => void;
 };
 
-const steps: Array<{ key: WorkflowStep; label: string; shortLabel: string }> = [
-  { key: "profile", label: "Buyer profile", shortLabel: "Profile" },
-  { key: "listings", label: "Add flats", shortLabel: "Flats" },
-  { key: "compare", label: "Compare results", shortLabel: "Compare" },
+const STEPS: Array<{ key: WorkflowStep; label: string }> = [
+  { key: "profile", label: "Your priorities" },
+  { key: "listings", label: "Your flats" },
+  { key: "compare", label: "Comparison" },
 ];
 
-export function WorkflowStepper({ current, profileSaved, listingCount, sessionId }: WorkflowStepperProps) {
-  const currentIndex = steps.findIndex((step) => step.key === current);
-  const completed = (step: WorkflowStep) => {
-    if (step === "profile") return profileSaved;
-    if (step === "listings") return listingCount >= 2;
-    return false;
-  };
-
+/** The three steps in a bar under the logo. Any finished step can be opened from any page. */
+export function WorkflowStepper({ current, notes, done, locked = {}, onGo }: WorkflowStepperProps) {
   return (
-    <nav aria-label="Comparison progress" className="nh-stepper">
-      <ol className="flex items-center">
-        {steps.map((step, index) => {
-          const isCurrent = step.key === current;
-          const isComplete = completed(step.key) && !isCurrent;
-          const canNavigate = index < currentIndex;
-          const target = step.key === "profile" ? `/session/${sessionId}#buyer-profile` : step.key === "listings" ? `/session/${sessionId}#add-flat-heading` : `/session/${sessionId}/comparison`;
-          const content = (
-            <>
-              <span className={`nh-step-dot ${isCurrent ? "nh-step-dot-current" : isComplete ? "nh-step-dot-complete" : ""}`}>
-                {isComplete ? "✓" : index + 1}
-              </span>
-              <span className={`hidden text-xs sm:inline ${isCurrent ? "font-semibold text-slate-900" : "text-slate-500"}`}>
-                {step.label}
-              </span>
-              <span className={`text-xs sm:hidden ${isCurrent ? "font-semibold text-slate-900" : "text-slate-500"}`}>
-                {step.shortLabel}
-              </span>
-            </>
-          );
+    <nav aria-label="Steps" className="nh-steps-bar">
+      <ol>
+        {STEPS.map(({ key, label }, index) => {
+          const isCurrent = key === current;
+          const ticked = done[key] && !isCurrent;
           return (
-            <li key={step.key} className="flex min-w-0 flex-1 items-center last:flex-none">
-              {canNavigate ? <Link href={target} className="flex items-center gap-2 rounded focus:outline-none focus:ring-2 focus:ring-teal-600">{content}</Link> : <div className="flex items-center gap-2" aria-current={isCurrent ? "step" : undefined}>{content}</div>}
-              {index < steps.length - 1 && <span className={`mx-2 h-px flex-1 ${index < currentIndex ? "nh-step-connector-complete" : "bg-slate-200"}`} aria-hidden="true" />}
+            <li key={key}>
+              <button type="button" className={ticked ? "is-done" : undefined} aria-current={isCurrent ? "step" : undefined} disabled={!isCurrent && (!onGo || locked[key])} onClick={() => { if (!isCurrent) onGo?.(key); }}>
+                <i aria-hidden="true">{ticked ? "✓" : index + 1}</i>
+                <span><b>{label}</b><small>{notes[key]}</small></span>
+              </button>
             </li>
           );
         })}
       </ol>
     </nav>
   );
+}
+
+const many = (count: number, word: string) => `${count} ${word}${count === 1 ? "" : "s"}`;
+
+/** The bar's lines, ticks and locks for a comparison. */
+export function stepperState({ priorities, trips, flats, fresh, ready, checking }: { priorities: number; trips: number; flats: number; fresh: number; ready: number; checking: boolean }) {
+  return {
+    notes: {
+      profile: priorities ? `${priorities} picked${trips ? `, ${many(trips, "trip")}` : ""}` : "Pick at least one",
+      listings: `${flats} added`,
+      compare: checking ? "Checking now" : ready < 2 ? "Not yet" : fresh ? `${fresh} new to check` : "Ready",
+    },
+    done: { profile: priorities > 0, listings: flats >= 2, compare: ready >= 2 && !checking },
+    locked: { listings: !priorities, compare: !priorities || (ready < 2 && !checking) },
+  };
 }
