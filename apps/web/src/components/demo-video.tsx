@@ -32,7 +32,7 @@ export function DemoVideo() {
   return (
     <section className="nh-v2-shell nh-demo-video" id="how-it-works-demo" aria-labelledby="demo-video-heading">
       <h2 className="nh-v2-h2" id="demo-video-heading">See how it works</h2>
-      <p className="nh-v2-sub">Two real listings from PropertyGuru and 99.co, pasted in and compared. About a minute and a half, no sound.</p>
+      <p className="nh-v2-sub">Two real listings from PropertyGuru and 99.co, pasted in and compared. About two minutes, no sound.</p>
       <video
         ref={video}
         controls
@@ -42,7 +42,7 @@ export function DemoVideo() {
         poster="/demo-video/poster.jpg"
         width={1920}
         height={1080}
-        aria-label="Silent, captioned demo: set your priorities, paste two flat listings, then compare them on market estimate, investment potential, public transport, driving, your trips and schools."
+        aria-label="Silent, captioned demo: set your priorities and trips, paste two flat listings and correct their details, then compare them on value for money, investment potential, public transport, driving, nearby amenities, schools and your trips, with a map for each place."
       >
         <source src="/demo-video/nearhome-demo.mp4" type="video/mp4" />
       </video>
