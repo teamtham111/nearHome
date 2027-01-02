@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { MeasureTabs, type Measure } from "@/components/how-we-compare-measures";
-import { BlockIcons } from "@/components/result-cards";
+import { Pole } from "@/components/laundry/drawings";
 import { FUTURE_VALUE_NAME, STANDARD_GROWTH, STANDARD_YEARS, projectValue } from "@/lib/future-value";
 import { PRIORITY_WEIGHTS_BY_RANK, TIE_THRESHOLD, fairPriceScore, futureValueScore, leaseScore, spaceScore } from "@/lib/methodology-scoring";
 import { topBottomLabel } from "@/lib/percentile-labels";
@@ -191,10 +191,10 @@ export function HowWeCompare() {
       <Section id="top-bottom" title="What “Top 32%” means">
         <p>For buses, trains and driving, we measure every HDB block in Singapore, about 10,800 of them, and put them in order. “Top 32%” means the block does better than 68% of them. Below the middle we say “Bottom”, so “Bottom 41%” means it does better than only 41%.</p>
         <div className="nh-hc-two">
-          <div className="nh-hc-box nh-hc-up"><strong>{place(68)}</strong><BlockIcons betterThanPct={68} tone="better" size="lg" /><small>Better than 68% of blocks</small></div>
-          <div className="nh-hc-box nh-hc-down"><strong>{place(41)}</strong><BlockIcons betterThanPct={41} tone="worse" size="lg" /><small>Better than 41% of blocks</small></div>
+          <div className="nh-hc-box nh-hc-up"><strong>{place(68)}</strong><Pole score={68} tone="better" /><small>Better than 68% of blocks</small></div>
+          <div className="nh-hc-box nh-hc-down"><strong>{place(41)}</strong><Pole score={41} tone="weaker" /><small>Better than 41% of blocks</small></div>
         </div>
-        <p className="nh-hc-fine">Each icon is a tenth of all HDB blocks. On the comparison page, green is the best flat on a line, red the weakest and grey in between. Blocks with the same result count as a tie, not as beaten.</p>
+        <p className="nh-hc-fine">Each shirt is 1 point out of 10, for beating a tenth of all HDB blocks. On the comparison page, green is the best flat on a line, red the weakest and grey in between. Blocks with the same result count as a tie, not as beaten.</p>
       </Section>
 
       <Section id="value" title="Value for money">

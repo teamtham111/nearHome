@@ -14,6 +14,8 @@ and briefly describes the files or behavior changed.
 - Nearby amenities and trips have no score from the API, so their shirts are display only: 20 places fill
   the line, and a trip uses the same scale as journeyScore. Web only, no migration.
 - The sample flats' space, lease and best match now use the real scoring rules (demo/fixtures.ts).
+- "How we compare flats" explains Top and Bottom with the same shirts. The sample comparison no longer
+  repeats the Start button beside the best match; it stays in the header.
 
 ## 2026-12-27 19:20:00 +08:00 (Asia/Singapore)
 

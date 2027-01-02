@@ -615,7 +615,6 @@
   :root.laundry:has(.nh-results) .nh-save button { width: 46px; padding: 0; justify-content: center; gap: 0; font-size: 0 !important; }
 }
 @media (max-width:560px) {
-  :root.laundry:has(.nh-sample) .ld-verdict>.ld-actions { grid-column: 1/-1; grid-row: 3; margin-top: 12px; }
 }
 @media (max-width:899px) {
   :root.laundry:is(:has(.nh-sample),:has(.nh-results)) .ld-verdict { column-gap: 12px; }
@@ -771,5 +770,12 @@
 }
 
 /* Pages that keep their own layout: How we compare flats, Help, and the guided demo's listings. */
-:root.laundry :is(.nh-hc, .nh-help, .nh-demo-listing-details, .nh-demo-listing-note) :is(h1, h2, h3) { font-weight: var(--head-weight); }
+:root.laundry :is(.nh-hc, .nh-help, .nh-demo-listing-details, .nh-demo-listing-note) :is(h1, h2) { font-weight: var(--head-weight) !important; }
 :root.laundry :is(.nh-hc-share b, .nh-hc-box strong, .nh-hc-row > strong, .nh-hc-sum > p b) { font-weight: 700; }
+:root.laundry .nh-hc-box .ld-pole { max-width: 270px; }
+:root.laundry .nh-hc-box .is-better { --s: #22a95c; }
+:root.laundry .nh-hc-box .is-weaker { --s: #f0503f; }
+@media (max-width: 560px) {
+  :root.laundry .nh-hc-share b { font-size: 26px; }
+  :root.laundry .nh-hc-share li { padding: 18px 9px; }
+}
