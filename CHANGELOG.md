@@ -13,6 +13,7 @@ and briefly describes the files or behavior changed.
   tokens in globals.css and tailwind.config.js. New logo (public/logo.svg) and sun tab icons.
 - Nearby amenities and trips have no score from the API, so their shirts are display only: 20 places fill
   the line, and a trip uses the same scale as journeyScore. Web only, no migration.
+- The sample flats' space, lease and best match now use the real scoring rules (demo/fixtures.ts).
 
 ## 2026-12-27 19:20:00 +08:00 (Asia/Singapore)
 

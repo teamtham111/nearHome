@@ -1,5 +1,5 @@
 import { SAMPLE_ROUTES } from "@/demo/trip-routes";
-import { fairPriceScore, futureValueScore } from "@/lib/methodology-scoring";
+import { PRIORITY_WEIGHTS_BY_RANK, fairPriceScore, futureValueScore, leaseScore, spaceScore, weightedAverage } from "@/lib/methodology-scoring";
 import { valueInputs } from "@/lib/future-value";
 import { standardNetGain } from "@/lib/purchase";
 
@@ -222,33 +222,23 @@ const mockComparison = (state: DemoState) => {
   const priorityNames = profilePriorities.map((priority) => typeof priority === "string" ? priority : String((priority as Record<string, unknown>).priority_type ?? ""));
   const priorities = priorityNames.length ? priorityNames.slice(0, 3) : ["FAIR_PRICE", "SPACE", "PUBLIC_TRANSPORT"];
   const valueScore = (listing: DemoState["listings"][number], index: number) => Math.round(fairPriceScore(listing.asking_price, demoFairPrice(listing, index).central_estimate, 1));
-  const perListingFit = state.listings.map((listing, index) => {
-    const factor = illustrativeFactors[index];
-    const scores: Record<string, number> = {
-      FAIR_PRICE: valueScore(listing, index),
-      SPACE: Math.max(20, Math.min(100, Math.round((listing.floor_area_sqm / Math.max(...state.listings.map((item) => item.floor_area_sqm))) * 100))),
-      PUBLIC_TRANSPORT: factor.publicTransport,
-      DRIVING_ACCESS: factor.driving,
-      SCHOOLS: factor.schools,
-      LEASE: Math.min(100, Math.round((listing.remaining_lease_years / 75) * 100)),
-    };
-    const weights = priorities.map((_, priorityIndex) => [0.5, 0.3, 0.2][priorityIndex] ?? 0);
-    const totalWeight = weights.reduce((sum, weight) => sum + weight, 0) || 1;
-    return Math.round(priorities.reduce((sum, priority, priorityIndex) => sum + (scores[priority] ?? 70) * (weights[priorityIndex] ?? 0), 0) / totalWeight);
-  });
+  // Scored by the same rules as a real comparison, so the sample shows what buyers will get.
   const allPriorityScores = state.listings.map((listing, index) => {
     const factor = illustrativeFactors[index];
     const gain = standardNetGain({ ...valueInputs(listing, demoFairPrice(listing, index)), asking: listing.asking_price });
     return {
       FAIR_PRICE: valueScore(listing, index),
-      SPACE: Math.max(20, Math.min(100, Math.round((listing.floor_area_sqm / Math.max(...state.listings.map((item) => item.floor_area_sqm))) * 100))),
-      LEASE: Math.min(100, Math.round((listing.remaining_lease_years / 75) * 100)),
+      SPACE: Math.round(spaceScore(listing.floor_area_sqm)),
+      LEASE: Math.round(leaseScore(listing.remaining_lease_years)),
       PUBLIC_TRANSPORT: factor.publicTransport,
       DRIVING: factor.driving,
       SCHOOLS: factor.schools,
       FUTURE_VALUE: gain === null ? 0 : Math.round(futureValueScore(gain)),
     };
   });
+  const perListingFit = allPriorityScores.map((scores) => Math.round(weightedAverage(priorities.map((priority, rank) => ({
+    score: (scores as Record<string, number>)[priority] ?? null, weight: PRIORITY_WEIGHTS_BY_RANK[rank],
+  }))) ?? 0));
   const recommendedIndex = perListingFit.length ? perListingFit.indexOf(Math.max(...perListingFit)) : -1;
   const immediate_metrics = state.listings.flatMap((listing, index) => [
     { listing_id: listing.listing_id, metric_name: "asking_price", raw_value: listing.asking_price, unit: "SGD", status: "AVAILABLE", explanation: "Asking price provided in the property listing.", provenance: "property listing" },
