@@ -200,7 +200,7 @@ export class RailMap {
     return this.stops.map((stop) => {
       const size = stop.home ? 16 : 13;
       const weight = stop.order < 30 ? 700 : 600;
-      if (this.pen) this.pen.font = `${weight} ${size}px "Source Sans 3", system-ui, sans-serif`;
+      if (this.pen) this.pen.font = `${weight} ${size}px "DM Sans", system-ui, sans-serif`;
       const width = this.pen?.measureText(stop.name).width ?? stop.name.length * size * 0.5;
       const gap = stop.radius * 1.45 * grow * scale + 4;
       const [cx, cy] = [stop.x * scale, stop.y * scale];

@@ -194,7 +194,7 @@ export function HowWeCompare() {
           <div className="nh-hc-box nh-hc-up"><strong>{place(68)}</strong><BlockIcons betterThanPct={68} tone="better" size="lg" /><small>Better than 68% of blocks</small></div>
           <div className="nh-hc-box nh-hc-down"><strong>{place(41)}</strong><BlockIcons betterThanPct={41} tone="worse" size="lg" /><small>Better than 41% of blocks</small></div>
         </div>
-        <p className="nh-hc-fine">Each icon is a tenth of all HDB blocks. On the comparison page, green is the best flat on a line, red the weakest and amber in between. Blocks with the same result count as a tie, not as beaten.</p>
+        <p className="nh-hc-fine">Each icon is a tenth of all HDB blocks. On the comparison page, green is the best flat on a line, red the weakest and grey in between. Blocks with the same result count as a tie, not as beaten.</p>
       </Section>
 
       <Section id="value" title="Value for money">
@@ -282,7 +282,7 @@ export function HowWeCompare() {
         </dl>
       </Section>
 
-      <Link className="nh-hc-cta" href="/#start-comparison">Compare your flats →</Link>
+      <Link className="nh-hc-cta" href="/#start-comparison">Start comparing your flats →</Link>
       <p className="nh-hc-fine">Sample flats: {SAMPLE_FLATS.map(({ address }) => address).join(" and ")}. Their asking prices are made up, and their rankings are approximate. Maps © OpenStreetMap contributors.</p>
     </>
   );

@@ -85,7 +85,7 @@ export default function HelpPage() {
           <h2>Ready to compare your flats?</h2>
           <p>Free, no sign-up, about 5 minutes.</p>
         </div>
-        <Link className="nh-v2-button nh-help-cta-button" href="/#start-comparison">Compare your flats <span aria-hidden="true">→</span></Link>
+        <Link className="nh-v2-button nh-help-cta-button" href="/#start-comparison">Start comparing your flats <span aria-hidden="true">→</span></Link>
       </section>
     </div>
   );

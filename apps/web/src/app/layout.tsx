@@ -3,6 +3,7 @@ import { Providers } from "@/components/providers";
 import { SiteHeader } from "@/components/site-header";
 import { DemoShell } from "@/demo/demo-shell";
 import "./globals.css";
+import "./laundry.css";
 
 export const metadata: Metadata = {
   title: "NearHome — HDB resale decision support",
@@ -11,7 +12,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en">
+    <html lang="en" className="laundry">
       <body>
         <Providers>
           <DemoShell>

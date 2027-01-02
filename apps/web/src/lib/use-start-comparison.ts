@@ -18,5 +18,5 @@ export function useStartComparison() {
     },
     onError: (failure) => setError(failure instanceof Error ? failure.message : "Could not create a comparison."),
   });
-  return { start: () => create.mutate(), pending: create.isPending, error, label: create.isPending ? "Getting things ready…" : "Compare your flats" };
+  return { start: () => create.mutate(), pending: create.isPending, error, label: create.isPending ? "Getting things ready…" : "Start comparing your flats" };
 }

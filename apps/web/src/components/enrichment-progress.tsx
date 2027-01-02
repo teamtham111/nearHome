@@ -1,9 +1,14 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { estateClass } from "@/components/laundry/blocks";
+import { Grandma, Louvre, Pole, Sun, VoidDeck } from "@/components/laundry/drawings";
 import { getEnrichmentJob, getEnrichmentStatus } from "@/lib/api";
 import type { SessionListing } from "@/lib/api";
+import { flatName, flatType } from "@/lib/flat-name";
 import { deriveEnrichmentProgress, expectedStageTypes, flatStages, type EnrichmentProgressSnapshot } from "@/lib/enrichment-progress";
+
+const STATE_WORDS = { done: "Done", running: "Checking…", waiting: "Waiting" };
 
 export function EnrichmentProgress({
   sessionId,
@@ -88,35 +93,52 @@ export function EnrichmentProgress({
     : progress.terminal ? "The check didn't finish"
       : current?.label ?? (percent > 0 ? "Finishing up" : "Getting started");
 
+  // Flats with reused results stand first, with all their washing already out.
+  const blocks = [
+    ...checkedListings.map((listing) => ({ listing, reused: true, stages: (flats[0]?.stages ?? []).map((stage) => ({ ...stage, state: "done" as const })) })),
+    ...flats.map((flat) => ({ ...flat, reused: false })),
+  ];
+  const nameOf = (listing: SessionListing) => flatName(listing.display_name || listing.address);
+
   return (
-    <section data-demo-id="enrichment-progress" className="nh-card nh-checking" aria-label="Checking your flats">
-      <div className="nh-checking-head"><h3 aria-live="polite">{title}</h3><span className="nh-checking-percent">{percent}%</span></div>
-      <div data-demo-id="enrichment-progress-bar" className="nh-checking-bar" role="progressbar" aria-label="Progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent} aria-valuetext={`${percent}%, ${title}`}><i style={{ width: `${percent}%` }} /></div>
-      {pollingIssue && !progress.terminal
-        ? <p role="status">We lost the connection for a moment. Trying again…</p>
-        : <p>You can go back while this runs. It won&apos;t stop, and it won&apos;t start again.</p>}
-      <ul className="nh-checking-flats">
-        {flats.map(({ listing, stages }) => (
-          <li key={listing.listing_id}>
-            <h4>{listing.display_name || listing.address}</h4>
-            <ol>
-              {stages.map((stage) => (
-                <li key={stage.label} className={`is-${stage.state}`}>
-                  <i aria-hidden="true">{stage.state === "done" ? "✓" : ""}</i>{stage.label}
-                  <span className="sr-only">{{ done: ", done", running: ", checking now", waiting: ", waiting" }[stage.state]}</span>
-                </li>
-              ))}
-            </ol>
-          </li>
+    <section data-demo-id="enrichment-progress" className="ld-drying" aria-label="Checking your flats">
+      <div className="ld-sky">
+        <h3 aria-live="polite">{title}</h3>
+        <strong>{percent}%</strong>
+        {pollingIssue && !progress.terminal
+          ? <p role="status">We lost the connection for a moment. Trying again…</p>
+          : <p>You can go back while this runs. It won&apos;t stop, and it won&apos;t start again.</p>}
+        <div data-demo-id="enrichment-progress-bar" className="ld-sunway" style={{ "--at": `${percent}%` } as CSSProperties} role="progressbar" aria-label="Progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent} aria-valuetext={`${percent}%, ${title}`}>
+          <i /><svg viewBox="-62 -62 124 124" aria-hidden="true"><Sun /></svg>
+        </div>
+      </div>
+      <div className={estateClass(blocks.length)} style={{ "--n": blocks.length } as CSSProperties}>
+        <div className="ld-floor ld-roofs">
+          <span className="ld-lab" />
+          {blocks.map(({ listing, reused }, i) => (
+            <div key={listing.listing_id} className={`ld-roof ld-b${i}`}>
+              {reused && <b className="ld-sign">Already checked</b>}
+              <div className="ld-face"><strong>{nameOf(listing).number || i + 1}</strong><span><b>{nameOf(listing).street}</b>{flatType(listing.flat_type)}</span>{i === 0 && <Grandma sitting={!progress.successful} />}</div>
+            </div>
+          ))}
+        </div>
+        {(blocks[0]?.stages ?? []).map(({ label }, row) => (
+          <div key={label} className="ld-floor">
+            <div className="ld-lab"><span>{label}</span></div>
+            {blocks.map(({ listing, stages }, i) => {
+              const state = stages[row]?.state ?? "waiting";
+              return (
+                <div key={listing.listing_id} className={`ld-wall ld-b${i} is-${state}`}>
+                  <div className="ld-facade"><p><span className="sr-only">{nameOf(listing).short}: </span><b>{STATE_WORDS[state]}</b></p><Louvre /></div>
+                  {/* The washing stays white until the results say better or weaker. */}
+                  <div className="ld-out" aria-hidden="true"><Pole score={{ done: 100, running: 50, waiting: 0 }[state]} tone="fresh" len={blocks.length > 2 ? 200 : 254} /></div>
+                </div>
+              );
+            })}
+          </div>
         ))}
-        {checkedListings.map((listing) => (
-          <li key={listing.listing_id} className="is-reused">
-            <h4>{listing.display_name || listing.address}</h4>
-            <p className="nh-flat-tag">✓ Already checked</p>
-            <p>We&apos;re using the results you have.</p>
-          </li>
-        ))}
-      </ul>
+        <VoidDeck flats={blocks.map(({ listing }) => listing.listing_id)} />
+      </div>
     </section>
   );
 }

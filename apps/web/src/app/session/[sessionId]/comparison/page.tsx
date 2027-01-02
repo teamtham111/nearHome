@@ -5,7 +5,7 @@ import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { startTransition, useCallback, useEffect, useRef, useState } from "react";
 import { ComparisonView } from "@/components/comparison-view";
-import { ResultsTopBar } from "@/components/save-comparison";
+import { SaveActions } from "@/components/save-comparison";
 import { EnrichmentProgress } from "@/components/enrichment-progress";
 import { RatingPrompt } from "@/components/rating-prompt";
 import { WorkflowStepper, stepperState, type WorkflowStep } from "@/components/workflow-stepper";
@@ -177,8 +177,9 @@ export default function SessionComparisonPage() {
   const profile = session.buyer_profile;
   const problem = enrichError ?? (endedJob?.status === "failed" && fresh.length > 0 ? "The last check didn't finish. Please try again." : null);
 
-  let title = "Here's how your flats compare";
-  let lead = "Best match first, then every measure side by side.";
+  const comparison = !isChecking && !loadingResults && ready.length >= 2 && !comparisonQuery.isError ? comparisonQuery.data : undefined;
+  let title = "Your comparison";
+  let lead = "";
   if (isChecking) {
     title = reused.length ? `Checking your new flat${checking.length === 1 ? "" : "s"}` : "Checking your flats";
     lead = reused.length
@@ -199,23 +200,20 @@ export default function SessionComparisonPage() {
         })}
         onGo={isDemo ? undefined : (step) => void goTo(step)}
       />
-      <div className="nh-workflow-grid space-y-7 py-8 sm:py-10">
-        <div className="space-y-4">
-          {openedFromLink && !isChecking && ready.length >= 2 && (
-            <p className="nh-saved-banner"><b>Your saved comparison</b>Your flats and priorities are as you left them.</p>
-          )}
-          <ResultsTopBar
-            sessionId={sessionId}
-            onBack={() => void goTo("listings")}
-            showSave={!isDemo && !isChecking && ready.length >= 2 && Boolean(comparisonQuery.data)}
-            onFeedback={comparisonQuery.data?.demo_mode ? undefined : () => setFeedbackRequests((count) => count + 1)}
-          />
-          <div className="mt-1">
-            <p className="nh-section-kicker">Step 3 of 3</p>
-            <h2 className="mt-1 text-3xl font-bold tracking-tight text-blue-950">{title}</h2>
-            <p className="mt-1 text-slate-600">{lead}</p>
+      {/* The comparison opens straight on the best match, so its heading is for screen readers only. */}
+      {comparison && <h2 className="sr-only">{title}</h2>}
+      <div className={`nh-workflow-grid space-y-7 ${comparison ? "nh-results pb-8 sm:pb-10" : "py-8 sm:py-10"}`}>
+        {comparison ? (
+          openedFromLink && <p className="nh-saved-banner"><b>Your saved comparison</b>Your flats and priorities are as you left them.</p>
+        ) : (
+          <div className="space-y-4">
+            <button type="button" className="nh-back" onClick={() => void goTo("listings")}>← Back to your flats</button>
+            <div className="mt-1">
+              <h2 className="mt-1 text-3xl font-bold tracking-tight text-blue-950">{title}</h2>
+              {lead && <p className="mt-1 text-slate-600">{lead}</p>}
+            </div>
           </div>
-        </div>
+        )}
 
         {isChecking ? (
           job ? (
@@ -243,7 +241,7 @@ export default function SessionComparisonPage() {
               <button type="button" className="nh-primary" onClick={() => enrich.mutate()}>Check {flatCount(fresh.length)}</button>
             )}
           </section>
-        ) : comparisonQuery.isError || !comparisonQuery.data ? (
+        ) : !comparison ? (
           <div className="nh-card text-sm text-red-600" role="alert">
             {String(comparisonQuery.error?.message ?? "Unable to load comparison")}
           </div>
@@ -267,8 +265,14 @@ export default function SessionComparisonPage() {
               </div>
             )}
             {timingTrips > 0 && <p className="nh-news" role="status"><span><span className="nh-busy" aria-hidden="true" />Working out {timingTrips} trip{timingTrips === 1 ? "" : "s"}. Everything else is ready.</span></p>}
-            <ComparisonView data={comparisonQuery.data} session={session} onPriorities={isDemo || !profile ? undefined : priorities.save} tripsSessionId={isDemo || !profile ? undefined : sessionId} />
-            {!isDemo && !comparisonQuery.data.demo_mode && <RatingPrompt sessionId={sessionId} requests={feedbackRequests} />}
+            <ComparisonView
+              data={comparison}
+              session={session}
+              onPriorities={isDemo || !profile ? undefined : priorities.save}
+              tripsSessionId={isDemo || !profile ? undefined : sessionId}
+              actions={isDemo ? undefined : <SaveActions sessionId={sessionId} onFeedback={comparison.demo_mode ? undefined : () => setFeedbackRequests((count) => count + 1)} />}
+            />
+            {!isDemo && !comparison.demo_mode && <RatingPrompt sessionId={sessionId} requests={feedbackRequests} />}
           </>
         )}
       </div>

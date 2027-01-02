@@ -87,7 +87,6 @@ export function FeatureCards() {
           <h2 className="nh-v2-h2" id="features-heading">What the listing doesn’t tell you</h2>
           <p className="nh-v2-sub">NearHome works these out for every flat you paste. Here’s how two flats compare. Tap a card to see it in full.</p>
         </div>
-        <Link className="nh-v2-button nh-v2-button-secondary" href="/sample-comparison">See a full sample comparison <span aria-hidden="true">→</span></Link>
       </div>
       <div className="nh-features">
         {cards.map((card) => {
@@ -110,7 +109,6 @@ export function FeatureCards() {
           );
         })}
       </div>
-      <p className="nh-v2-footnote">Sample flats: Blk 470 Segar Rd and Blk 206 Serangoon Ctrl. The map pictures show Blk 470. The blocks, past sales and maps are real. The asking prices are made up and the rankings are approximate. Maps © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>. Schools: MOE.</p>
     </section>
   );
 }

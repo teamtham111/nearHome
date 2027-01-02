@@ -3,6 +3,17 @@
 Project changes are recorded newest first. Each entry uses the local timestamp
 and briefly describes the files or behavior changed.
 
+## 2027-01-03 00:55:00 +08:00 (Asia/Singapore)
+
+- The laundry day look, on every page. The comparison's box, chips and table are now HDB blocks with one
+  floor per measure and the scores hung out as washing: one shirt is one point out of 10
+  (components/laundry). The best match is the tallest block, with the sun and a cheering grandma.
+- "Change priorities" opens a list, and nothing moves until "Use these".
+- New styles are in app/laundry.css, loaded after globals.css; the colours, DM Sans and Gabarito are
+  tokens in globals.css and tailwind.config.js. New logo (public/logo.svg) and sun tab icons.
+- Nearby amenities and trips have no score from the API, so their shirts are display only: 20 places fill
+  the line, and a trip uses the same scale as journeyScore. Web only, no migration.
+
 ## 2026-12-27 19:20:00 +08:00 (Asia/Singapore)
 
 - "How we compare flats" is one page again: each rule appears once, with a score graph for the two sample

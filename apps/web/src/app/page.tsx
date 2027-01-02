@@ -7,7 +7,7 @@ import { getSession } from "@/lib/api";
 import { DemoVideo } from "@/components/demo-video";
 import { FeatureCards } from "@/components/feature-cards";
 import { useStartComparison } from "@/lib/use-start-comparison";
-import { BlockIcons, topBottomLabel } from "@/components/result-cards";
+import { HeroBlocks } from "@/components/laundry/hero-blocks";
 
 type ReturningSession = { id: string; names: string[]; hasFlats: boolean };
 
@@ -48,7 +48,6 @@ export default function HomePage() {
       )}
       <section className="nh-v2-shell nh-v2-hero">
         <div className="nh-v2-hero-copy">
-          <p className="nh-v2-eyebrow">BUYING AN HDB RESALE FLAT?</p>
           <h1>A home is more than its asking price.</h1>
           <p className="nh-v2-lede">
             Got a few flats in mind? Paste the listings and see how they really compare on price, getting around and schools, sorted by what matters most to you.
@@ -63,41 +62,20 @@ export default function HomePage() {
           {createError && <p className="nh-landing-error" role="alert">{createError}</p>}
         </div>
 
-        <Link className="nh-v2-hero-card nh-prev" href="/sample-comparison" aria-label="See the full comparison of Blk 470 Segar Rd and Blk 206 Serangoon Ctrl">
-          <div className="nh-prev-head">
-            <b>Two flats, compared</b>
-            <span className="nh-prev-corner">See it in full <span aria-hidden="true">→</span></span>
-          </div>
-          <div className="nh-prev-banner">
-            <span>Best match</span>
-            <b>Blk 470 Segar Rd</b>
-            <small>vs Blk 206 Serangoon Ctrl</small>
-          </div>
-          <table className="nh-prev-table">
-            <thead><tr><th scope="col"><span className="sr-only">Measure</span></th><th scope="col">Segar</th><th scope="col">Serangoon</th></tr></thead>
-            <tbody>
-              <tr><th scope="row">Asking price</th><td className="nh-rc-better">$480,000</td><td className="nh-rc-worse">$548,000</td></tr>
-              <tr><th scope="row">Floor area</th><td className="nh-rc-better">90 sqm</td><td className="nh-rc-worse">64 sqm</td></tr>
-              <tr><th scope="row">Net gain after 10 years</th><td className="nh-rc-better">+$24,800</td><td className="nh-rc-worse">−$121,600</td></tr>
-              <tr><th scope="row">Public transport connectivity</th><td className="nh-rc-worse">{topBottomLabel(14.6)}<BlockIcons betterThanPct={14.6} tone="worse" /></td><td className="nh-rc-better">{topBottomLabel(85.8)}<BlockIcons betterThanPct={85.8} tone="better" /></td></tr>
-              <tr><th scope="row">Driving connectivity</th><td className="nh-rc-worse">{topBottomLabel(14)}<BlockIcons betterThanPct={14} tone="worse" /></td><td className="nh-rc-better">{topBottomLabel(58.3)}<BlockIcons betterThanPct={58.3} tone="better" /></td></tr>
-            </tbody>
-          </table>
-          <p className="nh-prev-more">Plus value for money, investment potential, nearby amenities, schools and your trips.</p>
-        </Link>
+        <HeroBlocks />
       </section>
 
       <section className="nh-v2-shell nh-v2-steps" aria-label="How NearHome works">
-        <article><small>STEP 1 · 1 MIN</small><h2>Tell us what matters</h2><p>Your budget, your top 3 priorities, where you go often, and any schools you care about.</p></article>
-        <article><small>STEP 2 · 2 MIN</small><h2>Paste your listings</h2><p>Copy each listing from any property site. We pull out the price, size and address for you to check.</p></article>
-        <article><small>STEP 3 · 1 MIN</small><h2>See them side by side</h2><p>One table, sorted by your priorities, with the source behind every number.</p></article>
+        <article><small>Step 1 · 1 min</small><h2>Tell us what matters</h2><p>Your budget, your top 3 priorities, where you go often, and any schools you care about.</p></article>
+        <article><small>Step 2 · 2 min</small><h2>Paste your listings</h2><p>Copy each listing from any property site. We pull out the price, size and address for you to check.</p></article>
+        <article><small>Step 3 · 1 min</small><h2>See them side by side</h2><p>One table, sorted by your priorities, with the source behind every number.</p></article>
       </section>
 
       <section className="nh-v2-shell nh-v2-section" id="why-nearhome">
         <h2 className="nh-v2-h2">Stop juggling ten tabs.</h2>
         <div className="nh-why-contrast">
           <div className="nh-why-diy">
-            <p className="nh-why-label">DOING IT YOURSELF</p>
+            <p className="nh-why-label">Doing it yourself</p>
             <ul>
               <li><Globe size={16} aria-hidden="true" /> A transport map in one tab</li>
               <li><Globe size={16} aria-hidden="true" /> Recent resale prices in another</li>
@@ -106,7 +84,7 @@ export default function HomePage() {
             </ul>
           </div>
           <div className="nh-why-with">
-            <p className="nh-why-label nh-why-label-teal">WITH NEARHOME</p>
+            <p className="nh-why-label nh-why-label-teal">With NearHome</p>
             <ul>
               <li><ClipboardPaste size={16} aria-hidden="true" /> Paste each listing</li>
               <li><SlidersHorizontal size={16} aria-hidden="true" /> Tell us what matters</li>
@@ -134,8 +112,9 @@ export default function HomePage() {
       <footer className="nh-v2-footer">
         <div className="nh-v2-shell nh-v2-footer-grid">
           <div>
-            <Link className="nh-landing-brand" href="/">nearhome<span>.</span></Link>
+            <Link className="nh-landing-brand" href="/">nearhome</Link>
             <p>Compare the flat. Understand the trade-offs.</p>
+            <p className="ld-credit">Maps © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a></p>
           </div>
           <nav aria-label="Footer">
             <b>Product</b>

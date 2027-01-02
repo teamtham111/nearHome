@@ -1,11 +1,11 @@
 "use client";
 
 import { findMissingResults, missingResultSentence } from "@/lib/missing-results";
-import { useMemo, useState, type CSSProperties, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 
 import type { ComparisonResponse, SessionListing } from "@/lib/api";
 import { benchmarksEnabled, measurementFor } from "@/lib/location-benchmarks";
-import { TIE_THRESHOLD } from "@/lib/methodology-scoring";
+import { TIE_THRESHOLD, journeyScore } from "@/lib/methodology-scoring";
 import { buildTrips } from "@/lib/trips";
 import { FUTURE_VALUE_NAME, leaseTooShort, valueInputs } from "@/lib/future-value";
 import { standardNetGain } from "@/lib/purchase";
@@ -21,8 +21,10 @@ import { formatValuationDifference, resolveAskingPrice } from "@/lib/fair-price"
 import { displayScore, formatDisplayScore } from "@/lib/public-transport";
 import { displayDrivingScore, formatDrivingScore } from "@/lib/driving";
 import { AMENITY_GROUPS } from "@/lib/nearby-amenities";
-import { DRIVING_MEASURES, TRANSPORT_MEASURES, groupPct, topBottomLabel, tonesFor, type Tone } from "@/components/result-cards";
-import { toneClass } from "@/lib/percentile-labels";
+import { DRIVING_MEASURES, TRANSPORT_MEASURES, groupPct, topBottomLabel } from "@/components/result-cards";
+import { LaundryBlocks, SHIRT_WORDS, type Block, type Floor } from "@/components/laundry/blocks";
+import { PriorityResults } from "@/components/laundry/priority-results";
+import { flatName, flatType } from "@/lib/flat-name";
 
 interface Props {
   data: ComparisonResponse;
@@ -30,6 +32,8 @@ interface Props {
   onPriorities?: (priorities: string[]) => void;
   /** The comparison whose trips can be added to and changed. Left out for samples and the demo. */
   tripsSessionId?: string;
+  /** Buttons that stand beside the best match. */
+  actions?: ReactNode;
   session?: {
     listings: SessionListing[];
     buyer_profile?: {
@@ -65,16 +69,6 @@ const PRIORITY_NAMES: Record<string, string> = {
   FUTURE_VALUE: FUTURE_VALUE_NAME,
 };
 
-function MarkedValue({ mark, children }: { mark: Tone; children: ReactNode }) {
-  if (!mark) return <span className="font-medium text-slate-900">{children}</span>;
-  return (
-    <span className={`font-semibold ${toneClass(mark)}`}>
-      <span className="sr-only">{{ better: "Better: ", middle: "In between: ", worse: "Weaker: " }[mark]}</span>
-      {children}
-    </span>
-  );
-}
-
 function dayTimeLabel(dayType: string, time: string) {
   const [hours, minutes] = time.split(":").map(Number);
   const suffix = hours >= 12 ? "pm" : "am";
@@ -98,11 +92,11 @@ function formatSchoolDistance(distanceKm: number | null | undefined) {
   return `${Math.round(distanceKm * 100) / 100} km`;
 }
 
-function budgetDifferenceClass(value: unknown) {
-  const amount = Number(value);
-  if (!Number.isFinite(amount) || amount === 0) return "text-slate-700";
-  return amount > 0 ? "text-green-700" : "text-red-700";
-}
+/** Nearby amenities has no score from the API: 20 places within a walk fill the line. */
+const amenityScore = (places: number) => Math.min(100, places * 5);
+
+/** "Work" reads as "Trip to work"; a place's own name keeps its capitals. */
+const tripLabel = (label: string) => `Trip to ${/^(Work|Office|School|Home|Gym)$/.test(label) ? label.toLowerCase() : label}`;
 
 function ResultSection({
   headingId,
@@ -135,7 +129,7 @@ function ResultSection({
   );
 }
 
-export function ComparisonView({ data, session, onPriorities, tripsSessionId }: Props) {
+export function ComparisonView({ data, session, onPriorities, tripsSessionId, actions }: Props) {
   const listingIds = [...new Set(data.immediate_metrics.map((m) => m.listing_id))];
   const listingNames = Object.fromEntries(
     (session?.listings ?? []).map((l) => [l.listing_id, l.display_name]),
@@ -196,7 +190,6 @@ export function ComparisonView({ data, session, onPriorities, tripsSessionId }: 
 
   const WEIGHTS = [0.45, 0.35, 0.2];
   const [chosen, setChosen] = useState<string[]>(priorities);
-  const [atFirst] = useState(priorities);
   // The API's own ranking is for the priorities saved when it was asked, so once the buyer picks here, rank here.
   const [picked, setPicked] = useState(false);
   const scoreSet = (id: string): Record<string, number> => {
@@ -230,17 +223,9 @@ export function ComparisonView({ data, session, onPriorities, tripsSessionId }: 
   const isProvisional = changed
     ? missingResults.length > 0
     : Boolean(rec?.is_provisional);
-  // The priorities on which the best match scores strictly higher than every other flat.
-  const wonPriorities = isClose || !bestId ? [] : chosen.filter((priority) => {
-    const own = scoreSet(bestId)[priority];
-    const others = listingIds.filter((id) => id !== bestId).map((id) => scoreSet(id)[priority]);
-    // A flat with no result for this priority could still be better, so make no claim.
-    return typeof own === "number" && others.length > 0 && others.every((score) => typeof score === "number" && own > score);
-  });
   // An API that doesn't score this priority yet would make the chip do nothing.
   const isOffered = (priority: string) => priority !== "FUTURE_VALUE" || priorities.includes(priority) || listingIds.some((id) => typeof scoreSet(id)[priority] === "number");
   const pick = (next: string[]) => { setChosen(next); setPicked(true); onPriorities?.(next); };
-  const toggle = (priority: string) => { if (chosen.includes(priority)) pick(chosen.filter((item) => item !== priority)); else if (chosen.length < 3) pick([...chosen, priority]); };
 
   const bench = useBenchmarks ? locationBenchmarks : {};
   const flats = useMemo(() => {
@@ -262,21 +247,11 @@ export function ComparisonView({ data, session, onPriorities, tripsSessionId }: 
   const valueFlats = listingIds.map((id) => ({ id, name: nameOf(id), ...valueInputs(listingsById[id], data.fair_price_by_listing[id]), asking: metricNumber(id, "asking_price") }));
   const netGains = valueFlats.map(standardNetGain);
 
-  type Line = { key: string; label: ReactNode; values: Array<number | null>; higherIsBetter: boolean; show: (id: string, index: number) => ReactNode; note?: (id: string) => ReactNode };
-  const priceLines: Line[] = [
-    { key: "asking_price", label: "Asking price", values: listingIds.map((id) => metricNumber(id, "asking_price")), higherIsBetter: false, show: (id) => formatCurrency(metricNumber(id, "asking_price")), note: (id) => <span className={budgetDifferenceClass(byListingMetric(id, "budget_difference")?.raw_value)}>{formatBudgetDifference(byListingMetric(id, "budget_difference")?.raw_value)}</span> },
-    { key: "price_per_sqm", label: "Price per sqm", values: listingIds.map((id) => metricNumber(id, "price_per_sqm")), higherIsBetter: false, show: (id) => formatCurrency(metricNumber(id, "price_per_sqm")) },
-    { key: "vs_estimate", label: <a href="#sec-fair-price">Asking price vs our estimate</a>, values: listingIds.map(valuationPercent), higherIsBetter: false, show: (id) => { const pct = valuationPercent(id); return pct === null ? "Estimate unavailable" : `${pct > 0 ? "+" : ""}${pct.toFixed(1)}%`; }, note: (id) => { const estimate = formatFiniteCurrency(data.fair_price_by_listing[id]?.central_estimate); return estimate ? `Estimate ${estimate}` : null; } },
-    // Coloured by gain or loss, not by the better flat, so a smaller loss never looks like a gain.
-    { key: "net_gain", label: <a href="#sec-value">Net gain</a>, values: [], higherIsBetter: true, show: (_, index) => { const gain = netGains[index]; return gain === null ? "Not available" : <span className={`font-semibold ${toneClass(gain > 0 ? "better" : gain < 0 ? "worse" : null)}`}>{gain < 0 ? "−" : gain > 0 ? "+" : ""}{formatCurrency(Math.abs(gain))}</span>; }, note: (id) => { const index = listingIds.indexOf(id); return netGains[index] !== null ? "if you sell after 10 years" : leaseTooShort(valueFlats[index].leaseYears) ? "Under 50 years of lease left" : null; } },
-    { key: "floor_area", label: "Floor area", values: listingIds.map((id) => metricNumber(id, "floor_area_sqm")), higherIsBetter: true, show: (id) => { const v = metricNumber(id, "floor_area_sqm"); return v === null ? "—" : `${Math.round(v)} sqm`; } },
-    { key: "lease", label: "Remaining lease", values: listingIds.map((id) => metricNumber(id, "remaining_lease_years")), higherIsBetter: true, show: (id) => { const v = metricNumber(id, "remaining_lease_years"); return v === null ? "Not provided" : `${Math.round(v)} years`; }, note: (id) => (listingsById[id]?.remaining_lease_source === "hdb_block_completion_year" ? "Estimated from build year" : null) },
-  ];
   const partialNote = (id: string, kind: "transport" | "driving") => {
     const rollup = kind === "transport" ? data.transport_by_listing[id] : data.driving_by_listing[id];
     // Parking is never assessed at the moment, so on its own it must not flag every flat.
     const missing = (rollup?.excluded_components ?? []).filter((name) => name !== "parking_convenience");
-    return rollup && !rollup.is_complete && missing.length > 0 ? <span className="text-amber-800">Partial result</span> : null;
+    return rollup && !rollup.is_complete && missing.length > 0 ? "Partial result" : null;
   };
   const fallbackText = (id: string, kind: "transport" | "driving") => {
     const rollup = kind === "transport" ? data.transport_by_listing[id] : data.driving_by_listing[id];
@@ -290,158 +265,126 @@ export function ComparisonView({ data, session, onPriorities, tripsSessionId }: 
     const measurement = measurementFor(bench[id], "drive_major_road_baseline_minutes");
     return measurement?.value_status === "measured" && typeof measurement.value === "number" ? measurement.value : null;
   };
-  const glanceLines: Line[] = [
-    {
-      key: "transport",
-      label: <a href="#sec-transport">Public transport connectivity</a>,
-      values: transportPct.some((pct) => pct !== null) ? transportPct : listingIds.map(transportScore),
-      higherIsBetter: true,
-      show: (id, index) => topBottomLabel(transportPct[index]) ?? fallbackText(id, "transport"),
-      note: (id) => partialNote(id, "transport") ?? (transportPct[listingIds.indexOf(id)] !== null ? "of HDB blocks" : null),
-    },
-    {
-      key: "driving",
-      label: <a href="#sec-driving">Driving connectivity</a>,
-      values: drivingPct.some((pct) => pct !== null) ? drivingPct : listingIds.map(drivingScore),
-      higherIsBetter: true,
-      show: (id, index) => topBottomLabel(drivingPct[index]) ?? fallbackText(id, "driving"),
-      note: (id) => partialNote(id, "driving") ?? (roadMinutes(id) !== null ? `${Math.round(roadMinutes(id) as number)} min to a major road` : null),
-    },
-    ...(places.some((count) => count !== null) ? [{
-      key: "amenities",
-      label: <a href="#sec-amenities">Nearby amenities</a>,
-      values: places,
-      higherIsBetter: true,
-      show: (_: string, index: number) => (places[index] === null ? "Block not found" : `${places[index]} places`),
-      note: (id: string) => (places[listingIds.indexOf(id)] === null ? null : "within a 15 min walk"),
-    }] : []),
-    ...(showSchools ? selectedSchools.map((school): Line => {
-      const distance = (id: string) => { const value = data.schools_by_listing?.[id]?.named_school_distances_km?.[school]; return typeof value === "number" ? value : null; };
-      return {
-        key: `school-${school}`,
-        label: <a href="#sec-schools">{school}</a>,
-        values: listingIds.map(distance),
-        higherIsBetter: false,
-        show: (id) => (distance(id) === null ? "Distance unavailable" : formatSchoolDistance(distance(id))),
-        note: (id) => (distance(id) === null ? null : (distance(id) as number) <= 1 ? "within 1 km" : (distance(id) as number) <= 2 ? "within 2 km" : "beyond 2 km"),
-      };
-    }) : []),
-    ...trips.map((trip): Line => {
-      const minutes = (id: string) => trip.values.find((value) => value.listingId === id)?.minutes ?? null;
-      return {
-        key: `journey-${trip.id}`,
-        label: <a href="#sec-trips">To {trip.label}, {dayTimeLabel(trip.dayType, trip.time)}</a>,
-        values: listingIds.map(minutes),
-        higherIsBetter: false,
-        show: (id: string) => { const value = minutes(id); return value === null ? "Unavailable" : `${value} min`; },
-        note: () => (trip.mode === "DRIVING" ? "by car" : "by public transport"),
-      };
+  const schoolCount = (id: string) => { const school = data.schools_by_listing?.[id]; return school?.schools_within_1km ?? school?.nearby_schools?.filter((item) => item.distance_km <= 1).length ?? null; };
+  const schoolNote = (id: string) => {
+    const near = selectedSchools.flatMap((school) => { const km = data.schools_by_listing?.[id]?.named_school_distances_km?.[school]; return typeof km === "number" ? [`${school.replace(/ School$/i, "")} is ${formatSchoolDistance(km)} away`] : []; });
+    return near.length ? [...near.slice(0, 2), ...(near.length > 2 ? [`and ${near.length - 2} more below`] : [])].join(", ") : null;
+  };
+  const many = listingIds.length > 2;
+  const floorOf = (key: string, label: string, priority: string | undefined, line: { section?: string; values: Array<number | null>; higherIsBetter: boolean; text: (id: string, index: number) => string; note?: (id: string, index: number) => string | null; score?: (value: number) => number }): Floor => ({
+    key, label, priority, section: line.section, values: line.values, higherIsBetter: line.higherIsBetter,
+    rank: priority ? chosen.indexOf(priority) : -1,
+    text: listingIds.map(line.text),
+    note: listingIds.map((id, index) => line.note?.(id, index) ?? null),
+    score: listingIds.map((id, index) => {
+      const value = line.values[index];
+      if (priority === "PUBLIC_TRANSPORT" || priority === "DRIVING") return scoreSet(id)[priority] ?? null;
+      // No shirts beside "Not available".
+      if (value === null) return null;
+      return priority ? scoreSet(id)[priority] ?? null : line.score?.(value) ?? null;
     }),
-  ];
-  if (drivingFirst) glanceLines.splice(0, 2, glanceLines[1], glanceLines[0]);
-  const groups: Array<{ title: string; lines: Line[] }> = [
-    { title: "Price and space", lines: priceLines },
-    { title: "At a glance", lines: glanceLines },
-  ];
+  });
+  const areas = listingIds.map((id) => metricNumber(id, "floor_area_sqm"));
+  const leases = listingIds.map((id) => metricNumber(id, "remaining_lease_years"));
+  const transportFloor = floorOf("transport", PRIORITY_NAMES.PUBLIC_TRANSPORT, "PUBLIC_TRANSPORT", {
+    section: "sec-transport", higherIsBetter: true,
+    values: transportPct.some((pct) => pct !== null) ? transportPct : listingIds.map(transportScore),
+    text: (id, index) => topBottomLabel(transportPct[index]) ?? fallbackText(id, "transport"),
+    note: (id, index) => partialNote(id, "transport") ?? (transportPct[index] !== null ? "of HDB blocks" : null),
+  });
+  const drivingFloor = floorOf("driving", PRIORITY_NAMES.DRIVING, "DRIVING", {
+    section: "sec-driving", higherIsBetter: true,
+    values: drivingPct.some((pct) => pct !== null) ? drivingPct : listingIds.map(drivingScore),
+    text: (id, index) => topBottomLabel(drivingPct[index]) ?? fallbackText(id, "driving"),
+    note: (id) => partialNote(id, "driving") ?? (roadMinutes(id) !== null ? `${Math.round(roadMinutes(id) as number)} min to a major road` : null),
+  });
+  const floors: Floor[] = [
+    floorOf("vs_estimate", PRIORITY_NAMES.FAIR_PRICE, "FAIR_PRICE", {
+      section: "sec-fair-price", higherIsBetter: false, values: listingIds.map(valuationPercent),
+      text: (id) => {
+        const pct = valuationPercent(id);
+        if (pct === null) return "Estimate unavailable";
+        return many ? `${Math.abs(pct).toFixed(1)}% ${pct < 0 ? "below" : "above"}` : `${pct > 0 ? "+" : ""}${pct.toFixed(1)}% vs our estimate`;
+      },
+      note: (id) => { const estimate = formatFiniteCurrency(data.fair_price_by_listing[id]?.central_estimate); return estimate ? `Estimate ${estimate}` : null; },
+    }),
+    floorOf("net_gain", PRIORITY_NAMES.FUTURE_VALUE, "FUTURE_VALUE", {
+      section: "sec-value", higherIsBetter: true, values: netGains,
+      text: (_, index) => { const gain = netGains[index]; return gain === null ? "Not available" : `${gain < 0 ? "−" : gain > 0 ? "+" : ""}${formatCurrency(Math.abs(gain))}`; },
+      note: (_, index) => (netGains[index] !== null ? "if you sell after 10 years" : leaseTooShort(valueFlats[index].leaseYears) ? "Under 50 years of lease left" : null),
+    }),
+    floorOf("floor_area", PRIORITY_NAMES.SPACE, "SPACE", { higherIsBetter: true, values: areas, text: (_, index) => { const area = areas[index]; return area === null ? "Not provided" : `${Math.round(area)} sqm`; } }),
+    floorOf("lease", PRIORITY_NAMES.LEASE, "LEASE", {
+      higherIsBetter: true, values: leases, text: (_, index) => { const years = leases[index]; return years === null ? "Not provided" : `${Math.round(years)} years`; },
+      note: (id) => (listingsById[id]?.remaining_lease_source === "hdb_block_completion_year" ? "Estimated from build year" : null),
+    }),
+    ...(drivingFirst ? [drivingFloor, transportFloor] : [transportFloor, drivingFloor]),
+    ...(showSchools || chosen.includes("SCHOOLS") ? [floorOf("school", PRIORITY_NAMES.SCHOOLS, "SCHOOLS", {
+      section: showSchools ? "sec-schools" : undefined, higherIsBetter: true, values: listingIds.map(schoolCount),
+      text: (id) => { const count = schoolCount(id); return count === null ? "Not available" : `${count} within 1 km`; }, note: schoolNote,
+    })] : []),
+    ...(places.some((count) => count !== null) ? [floorOf("amenities", "Nearby amenities", undefined, {
+      section: "sec-amenities", higherIsBetter: true, values: places, score: amenityScore,
+      text: (_, index) => (places[index] === null ? "Block not found" : `${places[index]} places`),
+      note: (_, index) => (places[index] === null ? null : "within a 15 min walk"),
+    })] : []),
+    ...trips.map((trip) => {
+      const minutes = listingIds.map((id) => trip.values.find((value) => value.listingId === id)?.minutes ?? null);
+      return floorOf(`journey-${trip.id}`, tripLabel(trip.label), undefined, {
+        section: "sec-trips", higherIsBetter: false, values: minutes, score: journeyScore,
+        text: (_, index) => (minutes[index] === null ? "Unavailable" : `${minutes[index]} min`),
+        note: () => `${trip.address ? `to ${trip.address.split(",")[0]}, ` : ""}${dayTimeLabel(trip.dayType, trip.time)}, ${trip.mode === "DRIVING" ? "by car" : "by public transport"}`,
+      });
+    }),
+  // The buyer's priorities take the top floors, in their order.
+  ].sort((a, b) => (a.rank < 0 ? 9 : a.rank) - (b.rank < 0 ? 9 : b.rank));
+
+  const blocks: Block[] = listingIds.map((id) => ({
+    id, name: nameOf(id), type: flatType(nameOf(id).split(" · ")[1] ?? listingsById[id]?.flat_type),
+    head: <div className="ld-price"><em>{formatCurrency(metricNumber(id, "asking_price"))}</em><span>{formatBudgetDifference(byListingMetric(id, "budget_difference")?.raw_value)}</span><span>{formatCurrency(metricNumber(id, "price_per_sqm"))} per sqm</span></div>,
+  }));
+  const winner = isClose || chosen.length === 0 || !bestId ? -1 : listingIds.indexOf(bestId);
+  const shortName = (id: string) => flatName(nameOf(id)).short;
+  const scaleNotes = [places.some((count) => count !== null) ? "nearby amenities gets all ten shirts at 20 places" : null, trips.length ? `${trips.length > 1 ? "a trip" : tripLabel(trips[0].label).replace("Trip", "trip")} at 15 minutes or less` : null].filter(Boolean).join(", and ");
 
   const transportCard = <TransportSection key="transport" {...opened} benchmarks={bench} rollups={data.transport_by_listing} />;
   const drivingCard = <DrivingSection key="driving" {...opened} benchmarks={bench} rollups={data.driving_by_listing} />;
 
   return (
     <div className="space-y-7">
-      <section data-demo-id="comparison-results" className="rounded-2xl bg-[var(--pine-dark)] p-6 text-[var(--surface)] sm:p-8" aria-labelledby="decision-overview-heading" aria-live="polite">
-        <p className="text-sm font-semibold text-[var(--pine-on)]">{isClose ? "Too close to call" : "Best match"}</p>
-        <h3 id="decision-overview-heading" className="mt-1 text-2xl font-bold tracking-tight sm:text-3xl">
-          {isClose
-            ? (closeIds.length > 1 ? closeIds : listingIds).map(nameOf).join(" and ")
-            : bestId ? nameOf(bestId) : "No best match yet"}
-        </h3>
-        {chosen.length === 0 && <p className="mt-2 text-[var(--pine-on)]">Pick a priority to see a best match.</p>}
-        {wonPriorities.length > 0 && (
-          <ul className="nh-won" aria-label="Priorities it wins on">
-            {wonPriorities.map((priority) => <li key={priority}><span aria-hidden="true">✓</span> {PRIORITY_NAMES[priority]}</li>)}
-          </ul>
-        )}
-        {missingResults.length > 0 ? (
-          <ul className="mt-3 space-y-1 text-sm font-semibold text-[var(--warn-mid)]" aria-label="Missing results">
-            {missingResults.map((item) => (
-              <li key={item.listingId}>{missingResultSentence(nameOf(item.listingId), item.priorities.map((priority) => PRIORITY_NAMES[priority]), item.unranked)}</li>
-            ))}
-          </ul>
-        ) : isProvisional && <p className="mt-3 text-sm font-semibold text-[var(--warn-mid)]">Some results are still missing.</p>}
-      </section>
+      <div className={`ld-top is-wide${many ? ` is-wide-${Math.min(4, listingIds.length)}` : ""}`}>
+        <section data-demo-id="comparison-results" className="ld-verdict" aria-labelledby="decision-overview-heading">
+          <p>{chosen.length === 0 ? "No priorities yet" : isClose ? "Too close to call" : "Best match"}</p>
+          <h3 id="decision-overview-heading" aria-live="polite">
+            {chosen.length === 0 ? "Pick what matters to you"
+              : isClose ? (closeIds.length > 1 ? closeIds : listingIds).map(shortName).join(" and ")
+                : bestId ? shortName(bestId) : "No best match yet"}
+          </h3>
+          {missingResults.length > 0 ? (
+            <ul className="ld-missing" aria-label="Missing results">
+              {missingResults.map((item) => (
+                <li key={item.listingId}>{missingResultSentence(shortName(item.listingId), item.priorities.map((priority) => PRIORITY_NAMES[priority]), item.unranked)}</li>
+              ))}
+            </ul>
+          ) : isProvisional && <p className="ld-missing">Some results are still missing.</p>}
+          <PriorityResults
+            choice={{ chosen, all: Object.keys(PRIORITY_NAMES).filter(isOffered), names: PRIORITY_NAMES, onPick: canRerank ? pick : undefined }}
+            blocks={blocks}
+            floors={floors}
+            best={winner}
+          />
+          {actions && <div className="ld-actions">{actions}</div>}
+        </section>
 
-      {canRerank ? (
-        <div className="nh-rc-chips" data-demo-id="comparison-priorities">
-          <p className="text-sm text-slate-700"><span className="font-semibold text-slate-900">Your priorities.</span> Tap to change them; the best match updates straight away. Pick up to 3, most important first.</p>
-          <div className="mt-2 flex flex-wrap gap-2">
-            {Object.keys(PRIORITY_NAMES).filter(isOffered).map((value) => {
-              const index = chosen.indexOf(value);
-              const full = index < 0 && chosen.length >= 3;
-              return (
-                <button key={value} type="button" className="nh-chip" aria-pressed={index >= 0} disabled={full} onClick={() => toggle(value)}>
-                  {index >= 0 && <span className="nh-chip-badge" aria-hidden="true">{index + 1}</span>}
-                  {PRIORITY_NAMES[value]}
-                </button>
-              );
-            })}
-            {chosen.join("|") !== atFirst.join("|") && <button type="button" className="text-sm font-semibold text-teal-700 hover:underline" onClick={() => pick(atFirst)}>Reset</button>}
-          </div>
-        </div>
-      ) : priorities.length > 0 && (
-        <div className="flex flex-wrap items-center gap-2 text-sm">
-          <span className="font-semibold text-slate-900">Your priorities:</span>
-          {priorities.map((value, index) => (
-            <span key={value} className="nh-chip pointer-events-none" aria-pressed="true">
-              <span className="nh-chip-badge" aria-hidden="true">{index + 1}</span>
-              {PRIORITY_NAMES[value]}
-            </span>
-          ))}
-        </div>
-      )}
-
-      <section data-demo-id="comparison-price" className="nh-card overflow-hidden !p-0" aria-labelledby="price-heading">
-        <h3 id="price-heading" className="sr-only">Every measure side by side</h3>
-        <div className="overflow-x-auto">
-          <table role="table" className="nh-rc-table min-w-full text-sm" style={{ "--flats": listingIds.length } as CSSProperties}>
-            <thead>
-              <tr role="row" className="nh-rc-table-flats border-b border-slate-200 text-left align-bottom">
-                <th role="columnheader" scope="col" className="sticky left-0 bg-[var(--surface)] px-4 py-3 font-medium text-slate-600">Measure</th>
-                {listingIds.map((id) => (
-                  <th key={id} role="columnheader" scope="col" className={`${listingIds.length > 2 ? "min-w-48" : "min-w-28 sm:min-w-48"} px-4 py-3`}>
-                    <span className="block font-semibold text-slate-900">{nameOf(id)}</span>
-                    {id === bestId && !isClose && <span className="sr-only">Best match</span>}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            {groups.map((group) => (
-              <tbody key={group.title} data-demo-id={group.title === "At a glance" ? "comparison-glance" : undefined}>
-                <tr role="row" className="nh-rc-table-group bg-[var(--paper)]">
-                  <th role="rowheader" scope="colgroup" colSpan={listingIds.length + 1} className="px-4 py-2 text-left text-xs font-semibold text-slate-600">{group.title}</th>
-                </tr>
-                {group.lines.map((line) => {
-                  const marks = tonesFor(line.values, line.higherIsBetter);
-                  return (
-                    <tr key={line.key} role="row" className="border-b border-slate-100 align-top">
-                      <th role="rowheader" scope="row" className="sticky left-0 bg-[var(--surface)] px-4 py-3 text-left font-medium text-slate-700">{line.label}</th>
-                      {listingIds.map((id, index) => (
-                        <td key={id} role="cell" className="px-4 py-3">
-                          <MarkedValue mark={marks[index]}>{line.show(id, index)}</MarkedValue>
-                          {line.note && line.note(id) && <span className="mt-0.5 block text-xs text-slate-500">{line.note(id)}</span>}
-                        </td>
-                      ))}
-                    </tr>
-                  );
-                })}
-              </tbody>
-            ))}
-          </table>
-        </div>
-        <p className="border-t border-slate-200 px-4 py-3 text-xs text-slate-500">
-          Green is the better flat on each line, red the weaker{listingIds.length > 2 ? ", and amber is in between" : ""}.{netGains.some((gain) => gain !== null) ? " Net gain is green for a gain and red for a loss." : ""}{transportPct.some((pct) => pct !== null) || drivingPct.some((pct) => pct !== null) ? " \"Top 32%\" means the block does better than 68% of HDB blocks in Singapore." : ""} Tap an underlined name to jump to its section.
-        </p>
-      </section>
+        <section data-demo-id="comparison-price" className="ld-first" aria-labelledby="price-heading">
+          <h3 id="price-heading" className="sr-only">Every measure side by side</h3>
+          {winner < 0 && <p className="ld-legend">{SHIRT_WORDS}</p>}
+          <LaundryBlocks blocks={blocks} floors={floors} best={winner} />
+          <p className="ld-key">
+            On each line, green is the {many ? "best" : "better"} flat and red the {many ? "weakest" : "weaker"}.{scaleNotes ? ` ${scaleNotes[0].toUpperCase()}${scaleNotes.slice(1)}.` : ""} Your priorities come first.
+          </p>
+        </section>
+      </div>
 
       <div className="space-y-5">
         {flats.length > 0 && <FairPriceSection

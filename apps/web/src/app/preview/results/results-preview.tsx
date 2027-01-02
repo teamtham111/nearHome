@@ -51,7 +51,6 @@ export function ResultsPreview() {
       </div>
 
       <div>
-        <p className="nh-section-kicker">Step 3 of 3 · Compare results</p>
         <h2 className="mt-1 text-3xl font-bold tracking-tight text-blue-950">Your comparison is ready</h2>
         <p className="mt-1 text-sm text-slate-600">Review the available factor results, trade-offs and supporting evidence across your shortlisted flats.</p>
       </div>
