@@ -25,7 +25,8 @@ import { isOnlyLink } from "@/lib/smart-paste";
 import { SmartPasteProgress } from "@/components/smart-paste-progress";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { PasteHelpDialog } from "@/components/paste-help-dialog";
-import { PriorityChips } from "@/components/priority-chips";
+import { Shortlist } from "@/components/laundry/shortlist";
+import { PriorityList } from "@/components/priority-list";
 import { PRIORITY_WEIGHTS_BY_RANK } from "@/lib/methodology-scoring";
 import { FUTURE_VALUE_NAME } from "@/lib/future-value";
 import { needsCheck, newFlats, readyFlats } from "@/lib/flat-checks";
@@ -601,14 +602,12 @@ export default function SessionPage() {
     <WorkflowStepper current={step} {...bar} onGo={isDemo ? undefined : (target) => void goTo(target)} />
     <div className="nh-workflow-grid flex flex-col gap-5 py-8 sm:py-10">
       <div className="order-0">
-        {step === "listings" && <button type="button" className="nh-back mb-4" onClick={() => void goTo("profile")}>← Back to your priorities</button>}
-        <p className="nh-section-kicker">Step {step === "profile" ? "1" : "2"} of 3</p>
         <h2 ref={stepHeadingRef} tabIndex={-1} className="mt-1 text-3xl font-bold tracking-tight text-blue-950 focus:outline-none">{step === "profile" ? "What matters most to you?" : listingCount < 2 ? "Add the flats you're looking at" : "Your flats"}</h2>
-        <p className="mt-1 max-w-2xl text-slate-600">
+        {(step === "listings" || readyIds.size > 1) && <p className="mt-1 max-w-2xl text-slate-600">
           {step === "profile"
-            ? readyIds.size > 1 ? "Change anything you like. Your comparison is kept." : "About a minute. You can change all of this later."
+            ? "Change anything you like. Your comparison is kept."
             : listingCount >= 5 ? "Five is the most you can add." : `Add 2 to 5 flats.${listingCount > 1 ? ` There's room for ${5 - listingCount} more.` : ""}`}
-        </p>
+        </p>}
       </div>
 
       {step === "profile" && (
@@ -617,7 +616,7 @@ export default function SessionPage() {
             <h3 id="decision-priorities-heading">Pick up to three, most important first</h3>
             <p>Your first pick counts most ({Math.round(PRIORITY_WEIGHTS_BY_RANK[0] * 100)}%, then {Math.round(PRIORITY_WEIGHTS_BY_RANK[1] * 100)}% and {Math.round(PRIORITY_WEIGHTS_BY_RANK[2] * 100)}%).</p>
             <div data-demo-id="priority-ranking">
-              <PriorityChips
+              <PriorityList
                 priorities={priorities}
                 options={PRIORITY_VALUES.map((value) => ({
                   value,
@@ -730,36 +729,16 @@ export default function SessionPage() {
           {listingSavedMsg && (
             <p className="mt-2 text-sm text-green-700" role="status">{listingSavedMsg}</p>
           )}
-          {savedListings.length > 0 && <ul className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-            {savedListings.map((l) => (
-              <li key={l.listing_id} className={`flex flex-col justify-between rounded-xl border bg-white p-4 text-sm ${readyIds.size && !readyIds.has(l.listing_id) ? "border-[var(--pine)]" : "border-slate-200"}`}>
-                <div>
-                  {checkingIds.has(l.listing_id)
-                    ? <span className="nh-flat-tag is-new">Checking now</span>
-                    : readyIds.has(l.listing_id)
-                      ? <span className="nh-flat-tag">✓ Checked</span>
-                      : readyIds.size > 0 && <span className="nh-flat-tag is-new">New, not checked yet</span>}
-                  <p className="font-medium text-slate-900">{l.display_name || l.address}</p>
-                  {l.display_name && l.display_name !== l.address && <p className="text-slate-600">{l.address}</p>}
-                  <p className="mt-1 text-slate-700">
-                    {formatPrice(l.asking_price)} · {l.floor_area_sqm} sqm · {l.flat_type}
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  className="mt-4 self-start rounded-lg border border-slate-300 px-3 py-2 text-xs font-medium text-slate-600 hover:border-red-300 hover:text-red-700 disabled:opacity-50"
-                  aria-label={`Remove flat ${l.address}`}
-                  onClick={() => {
-                    removeListing.reset();
-                    setPendingRemoval(l);
-                  }}
-                  disabled={removeListing.isPending}
-                >
-                  Remove
-                </button>
-              </li>
-            ))}
-          </ul>}
+          {savedListings.length > 0 && <Shortlist
+            flats={savedListings}
+            ready={readyIds}
+            checking={checkingIds}
+            busy={removeListing.isPending}
+            onRemove={(flat) => {
+              removeListing.reset();
+              setPendingRemoval(flat);
+            }}
+          />}
         </section>
       )}
 

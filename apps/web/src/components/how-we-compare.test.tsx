@@ -5,6 +5,7 @@ import { afterEach, expect, it } from "vitest";
 import { COMPARE_SECTIONS, HowWeCompare, SAMPLE_FLATS } from "@/components/how-we-compare";
 import { DRIVING_MEASURES, TRANSPORT_MEASURES } from "@/components/result-cards";
 import { buildResultsPreview } from "@/demo/fixtures";
+import { leaseScore, spaceScore } from "@/lib/methodology-scoring";
 
 afterEach(cleanup);
 
@@ -19,6 +20,17 @@ it("uses the same figures as the sample comparison", () => {
     const beats = (measures: Array<{ key: string }>) => measures.map(({ key }) => rankings(comparison)[index][key]);
     expect(beats(TRANSPORT_MEASURES)).toEqual(flat.transport);
     expect(beats(DRIVING_MEASURES)).toEqual(flat.driving);
+  });
+});
+
+it("scores the sample flats like a real comparison", () => {
+  const scores = buildResultsPreview().comparison.preference_scores.map((entry) => entry.all_priority_scores as Record<string, number>);
+  SAMPLE_FLATS.forEach((flat, index) => {
+    const average = (pcts: number[]) => Math.round(pcts.reduce((sum, pct) => sum + pct, 0) / pcts.length);
+    expect(scores[index]).toMatchObject({
+      SPACE: Math.round(spaceScore(flat.area)), LEASE: Math.round(leaseScore(flat.lease)),
+      PUBLIC_TRANSPORT: average(flat.transport), DRIVING: average(flat.driving),
+    });
   });
 });
 

@@ -1,7 +1,7 @@
 "use client";
 
 import { MessageSquare } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 function BookmarkIcon() {
   return (
@@ -40,40 +40,41 @@ export function comparisonLink(sessionId: string) {
 }
 
 /**
- * The row above the results: the back button on the left and, once the
- * comparison is ready, "Save this comparison" on the right. Saving copies a
- * link that reopens this comparison on any device; there are no accounts.
- * "Feedback" sits beside it.
+ * "Feedback" and "Save this comparison", beside the best match. Saving copies a link that reopens this
+ * comparison on any device; there are no accounts. The note under the buttons floats, so a tap
+ * anywhere else or Esc closes it.
  */
-export function ResultsTopBar({ sessionId, onBack, showSave, onFeedback }: { sessionId: string; onBack: () => void; showSave: boolean; onFeedback?: () => void }) {
+export function SaveActions({ sessionId, onFeedback }: { sessionId: string; onFeedback?: () => void }) {
   const [state, setState] = useState<"idle" | "copied" | "failed">("idle");
+  const [noteOpen, setNoteOpen] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
 
   async function save() {
     setState((await copyText(comparisonLink(sessionId))) ? "copied" : "failed");
+    setNoteOpen(true);
   }
 
+  useEffect(() => {
+    if (!noteOpen) return;
+    const tap = (event: Event) => { if (!box.current?.contains(event.target as Node)) setNoteOpen(false); };
+    const key = (event: KeyboardEvent) => { if (event.key === "Escape") setNoteOpen(false); };
+    document.addEventListener("click", tap, true);
+    document.addEventListener("keydown", key);
+    return () => { document.removeEventListener("click", tap, true); document.removeEventListener("keydown", key); };
+  }, [noteOpen]);
+
+  const saveLabel = state === "copied" ? "Link copied" : "Save this comparison";
   return (
-    <div className="nh-results-top">
-      <div className="nh-results-top-row">
-        <button type="button" className="nh-back" onClick={onBack}>← Back to your flats</button>
-        {showSave && (
-          <div className="nh-save">
-            {onFeedback && <button type="button" className="nh-give-feedback" onClick={onFeedback}><MessageSquare size={16} aria-hidden="true" /> Feedback</button>}
-            <button type="button" className={state === "copied" ? "nh-save-button is-done" : "nh-save-button"} onClick={save} aria-describedby="nh-save-hint">
-              <BookmarkIcon /> {state === "copied" ? "Link copied" : "Save this comparison"}
-            </button>
-            <small id="nh-save-hint" className="nh-save-hint">Get a link to reopen it later</small>
-          </div>
-        )}
-      </div>
-      {showSave && state === "copied" && (
+    <div className="nh-save" ref={box}>
+      {onFeedback && <button type="button" className="nh-give-feedback" aria-label="Feedback" onClick={onFeedback}><MessageSquare size={16} aria-hidden="true" /> Feedback</button>}
+      <button type="button" className={state === "copied" ? "nh-save-button is-done" : "nh-save-button"} aria-label={saveLabel} onClick={save}>
+        <BookmarkIcon /> {saveLabel}
+      </button>
+      {noteOpen && (
         <p className="nh-save-note" role="status">
-          <b>Link copied.</b> Paste it into your notes or a chat with yourself. It opens this comparison again on any phone or computer, no account needed. Anyone with the link can see it.
-        </p>
-      )}
-      {showSave && state === "failed" && (
-        <p className="nh-save-note" role="status">
-          <b>Copy this link to save your comparison:</b> <span className="nh-save-link">{comparisonLink(sessionId)}</span> It opens this comparison again on any phone or computer. Anyone with the link can see it.
+          {state === "copied"
+            ? <><b>Link copied.</b> Paste it into your notes or a chat with yourself. It opens this comparison again on any phone or computer, no account needed. Anyone with the link can see it.</>
+            : <><b>Copy this link to save your comparison:</b> <span className="nh-save-link">{comparisonLink(sessionId)}</span> It opens this comparison again on any phone or computer. Anyone with the link can see it.</>}
         </p>
       )}
     </div>
